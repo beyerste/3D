@@ -1,0 +1,120 @@
+"""Web-App zum Verwalten von 3D-Druckvorlagen."""
+
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from .db import get_session
+from .models import STATUSES, File, Model, Tag
+from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, store_file
+
+BASE_DIR = Path(__file__).parent
+
+app = FastAPI(title="3D-Druckvorlagen")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def _filesize(num: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if num < 1024 or unit == "GB":
+            return f"{num:.0f} {unit}" if unit == "B" else f"{num:.1f} {unit}".replace(".", ",")
+        num /= 1024
+    return str(num)
+
+
+templates.env.filters["filesize"] = _filesize
+
+DbSession = Annotated[Session, Depends(get_session)]
+
+
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request, session: DbSession):
+    models = session.scalars(
+        select(Model)
+        .options(selectinload(Model.tags), selectinload(Model.files))
+        .order_by(Model.created_at.desc(), Model.id.desc())
+    ).all()
+    return templates.TemplateResponse(request, "index.html", {"models": models})
+
+
+@app.get("/models/new", response_class=HTMLResponse)
+def new_model(request: Request, session: DbSession):
+    all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+    return templates.TemplateResponse(
+        request,
+        "new.html",
+        {"statuses": STATUSES, "all_tags": all_tags, "error": None, "form": {}},
+    )
+
+
+@app.post("/models", response_class=HTMLResponse)
+def create_model(
+    request: Request,
+    session: DbSession,
+    title: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+    status: Annotated[str, Form()] = "",
+    files: list[UploadFile] | None = None,
+):
+    uploads = [f for f in (files or []) if f.filename]
+    title = title.strip()
+    if not title and uploads:
+        title = Path(uploads[0].filename).stem
+    error = None
+    if not uploads:
+        error = "Bitte mindestens eine Datei auswählen."
+    elif status not in STATUSES:
+        error = "Unbekannter Status."
+    if error:
+        all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+        form = {"title": title, "description": description, "tags": tags, "status": status}
+        return templates.TemplateResponse(
+            request,
+            "new.html",
+            {"statuses": STATUSES, "all_tags": all_tags, "error": error, "form": form},
+            status_code=400,
+        )
+
+    model = Model(title=title[:300], description=description.strip(), status=status)
+    model.tags = get_or_create_tags(session, parse_tags(tags))
+    session.add(model)
+    session.flush()  # ID für den Ablageordner
+    for upload in uploads:
+        stored_path, size = store_file(model.id, upload.filename, upload.file)
+        model.files.append(
+            File(
+                filename=Path(stored_path).name,
+                stored_path=stored_path,
+                size=size,
+                kind=file_kind(upload.filename),
+            )
+        )
+    session.commit()
+    return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+@app.get("/models/{model_id}", response_class=HTMLResponse)
+def model_detail(model_id: int, request: Request, session: DbSession):
+    model = session.get(Model, model_id)
+    if model is None:
+        raise HTTPException(404, "Modell nicht gefunden")
+    return templates.TemplateResponse(request, "detail.html", {"model": model})
+
+
+@app.get("/files/{file_id}/download")
+def download_file(file_id: int, session: DbSession):
+    file = session.get(File, file_id)
+    if file is None:
+        raise HTTPException(404, "Datei nicht gefunden")
+    path = absolute_path(file.stored_path)
+    if not path.is_file():
+        raise HTTPException(404, "Datei fehlt im Speicher")
+    return FileResponse(path, filename=file.filename)

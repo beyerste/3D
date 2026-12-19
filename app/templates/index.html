@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Alle Modelle <span class="muted">({{ models|length }})</span></h1>
+{% if not models %}
+  <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen.</a></p>
+{% else %}
+<ul class="grid">
+  {% for model in models %}
+  <li class="card">
+    <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
+    {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
+    {% if model.description %}<p class="desc">{{ model.description|truncate(140) }}</p>{% endif %}
+    <div class="tags">
+      {% for tag in model.tags %}<span class="tag">{{ tag.name }}</span>{% endfor %}
+    </div>
+    <p class="muted small">{{ model.files|length }} Datei{{ "" if model.files|length == 1 else "en" }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

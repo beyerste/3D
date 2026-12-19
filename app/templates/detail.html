@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ model.title }} – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<p><a href="/">← Zur Übersicht</a></p>
+<h1>{{ model.title }}</h1>
+<div class="meta">
+  {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
+  {% for tag in model.tags %}<span class="tag">{{ tag.name }}</span>{% endfor %}
+</div>
+<section class="preview-placeholder">3D-Vorschau folgt in Schritt 3</section>
+{% if model.description %}
+<section class="description">{{ model.description }}</section>
+{% endif %}
+<h2>Dateien</h2>
+<table class="files">
+  <thead><tr><th>Name</th><th>Art</th><th>Größe</th><th></th></tr></thead>
+  <tbody>
+  {% for file in model.files %}
+    <tr>
+      <td>{{ file.filename }}</td>
+      <td>{{ {"model": "3D-Modell", "image": "Bild", "other": "Sonstiges"}[file.kind] }}</td>
+      <td>{{ file.size|filesize }}</td>
+      <td><a class="button small" href="/files/{{ file.id }}/download">Download</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}</p>
+{% endblock %}

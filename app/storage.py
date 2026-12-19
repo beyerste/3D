@@ -1,0 +1,75 @@
+"""Ablage hochgeladener Dateien und Hilfsfunktionen für Tags."""
+
+import re
+import shutil
+import unicodedata
+from pathlib import Path
+from typing import BinaryIO
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .config import files_dir
+from .models import IMAGE_EXTENSIONS, MODEL_EXTENSIONS, Tag
+
+
+def safe_filename(name: str) -> str:
+    """Nur den Dateinamen behalten und problematische Zeichen ersetzen (Umlaute bleiben)."""
+    name = unicodedata.normalize("NFC", name.replace("\\", "/").split("/")[-1]).strip()
+    name = re.sub(r"[^\w.\- ()]", "_", name)
+    name = name.lstrip(".")
+    return name or "datei"
+
+
+def file_kind(filename: str) -> str:
+    ext = Path(filename).suffix.lower()
+    if ext in MODEL_EXTENSIONS:
+        return "model"
+    if ext in IMAGE_EXTENSIONS:
+        return "image"
+    return "other"
+
+
+def store_file(model_id: int, filename: str, src: BinaryIO) -> tuple[str, int]:
+    """Speichert die Datei unter files/<model_id>/ und gibt (relativer Pfad, Größe) zurück."""
+    target_dir = files_dir() / str(model_id)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    name = safe_filename(filename)
+    target = target_dir / name
+    stem, suffix, n = target.stem, target.suffix, 1
+    while target.exists():
+        n += 1
+        target = target_dir / f"{stem} ({n}){suffix}"
+    with target.open("wb") as out:
+        shutil.copyfileobj(src, out)
+    return str(target.relative_to(files_dir())), target.stat().st_size
+
+
+def absolute_path(stored_path: str) -> Path:
+    base = files_dir().resolve()
+    path = (base / stored_path).resolve()
+    if not path.is_relative_to(base):
+        raise ValueError("Ungültiger Dateipfad")
+    return path
+
+
+def parse_tags(raw: str) -> list[str]:
+    """'Autos, Mazda MX5 , autos' -> ['Autos', 'Mazda MX5'] (ohne Duplikate, Groß/klein egal)."""
+    seen: dict[str, str] = {}
+    for part in raw.split(","):
+        name = " ".join(part.split())
+        if name and name.lower() not in seen:
+            seen[name.lower()] = name[:100]
+    return list(seen.values())
+
+
+def get_or_create_tags(session: Session, names: list[str]) -> list[Tag]:
+    tags = []
+    for name in names:
+        key = name.lower()
+        tag = session.scalar(select(Tag).where(Tag.key == key))
+        if tag is None:
+            tag = Tag(name=name, key=key)
+            session.add(tag)
+        tags.append(tag)
+    return tags

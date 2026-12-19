@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Hochladen – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Modell hochladen</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/models" enctype="multipart/form-data" class="form">
+  <label>Dateien (STL, 3MF, Bilder, …)
+    <input type="file" name="files" multiple required>
+  </label>
+  <label>Titel <span class="muted small">(leer = Name der ersten Datei)</span>
+    <input type="text" name="title" maxlength="300" value="{{ form.title or '' }}">
+  </label>
+  <label>Beschreibung
+    <textarea name="description" rows="5">{{ form.description or '' }}</textarea>
+  </label>
+  <label>Tags <span class="muted small">(durch Komma getrennt)</span>
+    <input type="text" name="tags" list="tag-list" value="{{ form.tags or '' }}" placeholder="z. B. Küche, Halter">
+    <datalist id="tag-list">
+      {% for name in all_tags %}<option value="{{ name }}">{% endfor %}
+    </datalist>
+  </label>
+  {% if all_tags %}
+  <p class="muted small">Vorhandene Tags: {{ all_tags|join(", ") }}</p>
+  {% endif %}
+  <label>Status
+    <select name="status">
+      {% for key, label in statuses.items() %}
+      <option value="{{ key }}" {% if form.status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

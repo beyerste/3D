@@ -1,0 +1,79 @@
+"""Datenmodell: Modelle (ein Druckobjekt), Dateien und Tags."""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+model_tags = Table(
+    "model_tags",
+    Base.metadata,
+    Column("model_id", ForeignKey("models.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+)
+
+STATUSES = {
+    "": "–",
+    "zu_drucken": "zu drucken",
+    "gedruckt": "gedruckt",
+}
+
+MODEL_EXTENSIONS = {".stl", ".3mf", ".obj", ".step", ".stp", ".glb", ".gltf"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Model(Base):
+    __tablename__ = "models"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    files: Mapped[list["File"]] = relationship(
+        back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
+    )
+    tags: Mapped[list["Tag"]] = relationship(
+        secondary=model_tags, back_populates="models", order_by="Tag.name"
+    )
+
+    @property
+    def status_label(self) -> str:
+        return STATUSES.get(self.status, self.status)
+
+    @property
+    def model_files(self) -> list["File"]:
+        return [f for f in self.files if f.kind == "model"]
+
+
+class File(Base):
+    __tablename__ = "files"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(300))
+    stored_path: Mapped[str] = mapped_column(String(500))  # relativ zu files_dir()
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(20), default="other")  # model | image | other
+
+    model: Mapped[Model] = relationship(back_populates="files")
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    key: Mapped[str] = mapped_column(String(100), unique=True)  # klein geschrieben, für Eindeutigkeit
+
+    models: Mapped[list[Model]] = relationship(secondary=model_tags, back_populates="tags")
