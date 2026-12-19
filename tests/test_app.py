@@ -102,3 +102,10 @@ def test_safe_filename_strips_paths():
 
 def test_parse_tags():
     assert parse_tags(" Autos ,  Mazda   MX5, autos,,") == ["Autos", "Mazda MX5"]
+
+
+def test_assets_use_relative_urls(client):
+    # Hinter einem HTTPS-Reverse-Proxy dürfen keine absoluten http://-Adressen entstehen
+    page = client.get("/", headers={"host": "3d.example.de"}).text
+    assert 'href="/static/style.css"' in page
+    assert "http://" not in page
