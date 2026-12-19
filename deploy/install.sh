@@ -48,9 +48,15 @@ fi
 "${APP_DIR}/.venv/bin/pip" install --quiet -r "${APP_DIR}/requirements.txt"
 
 log "Datenverzeichnis ${DATA_DIR}"
-mkdir -p "${DATA_DIR}"
-chown -R "${APP_USER}:${APP_USER}" "${DATA_DIR}"
+mkdir -p "${DATA_DIR}/files"
+# Nicht rekursiv über alles: ein Proxmox-Mountpoint enthält "lost+found", das dem Host gehört.
+chown "${APP_USER}:${APP_USER}" "${DATA_DIR}"
 chmod 750 "${DATA_DIR}"
+chown -R "${APP_USER}:${APP_USER}" "${DATA_DIR}/files"
+chmod 750 "${DATA_DIR}/files"
+for f in "${DATA_DIR}"/db.sqlite3*; do
+  [[ -e "$f" ]] && chown "${APP_USER}:${APP_USER}" "$f"
+done
 
 NEW_PASSWORD=""
 if [[ ! -f "${ENV_FILE}" ]]; then
