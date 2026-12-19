@@ -108,3 +108,10 @@ def test_password_protection(client, monkeypatch):
     assert client.get("/", headers={"Authorization": f"Basic {bad}"}).status_code == 401
     good = base64.b64encode(b"admin:geheim").decode()
     assert client.get("/", headers={"Authorization": f"Basic {good}"}).status_code == 200
+
+
+def test_sorting(client):
+    for title in ["teil 10", "Zange", "Teil 2", "Ärmel", "adapter"]:
+        create(client, title)
+    assert titles(client.get("/").text) == ["adapter", "Ärmel", "Teil 2", "teil 10", "Zange"]
+    assert titles(client.get("/?sort=neu").text) == ["adapter", "Ärmel", "Teil 2", "Zange", "teil 10"]  # zuletzt angelegt zuerst
