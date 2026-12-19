@@ -4,13 +4,15 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
 from .db import get_session
+from .importer import parse_renames, plan_import
 from .models import STATUSES, File, Model, Tag
 from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, store_file
 
@@ -83,7 +85,22 @@ def create_model(
             status_code=400,
         )
 
-    model = Model(title=title[:300], description=description.strip(), status=status)
+    model = _save_model(session, title, description, tags, status, uploads)
+    return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+def _save_model(
+    session: Session,
+    title: str,
+    description: str,
+    tags: str,
+    status: str,
+    uploads: list[UploadFile],
+    source_path: str | None = None,
+) -> Model:
+    model = Model(
+        title=title[:300], description=description.strip(), status=status, source_path=source_path
+    )
     model.tags = get_or_create_tags(session, parse_tags(tags))
     session.add(model)
     session.flush()  # ID für den Ablageordner
@@ -98,7 +115,54 @@ def create_model(
             )
         )
     session.commit()
-    return RedirectResponse(f"/models/{model.id}", status_code=303)
+    return model
+
+
+# --- Ordner-Import -----------------------------------------------------------
+
+
+@app.get("/import", response_class=HTMLResponse)
+def import_page(request: Request):
+    return templates.TemplateResponse(request, "import.html", {})
+
+
+class PlanRequest(BaseModel):
+    paths: list[str]
+    bundles: list[str] | None = None
+    renames: str = ""
+
+
+@app.post("/api/import/plan")
+def import_plan(body: PlanRequest, session: DbSession):
+    plan = plan_import(body.paths, bundles=body.bundles, renames=parse_renames(body.renames))
+    existing = set(
+        session.scalars(select(Model.source_path).where(Model.source_path.is_not(None))).all()
+    )
+    data = plan.as_dict()
+    for m in data["models"]:
+        m["exists"] = m["source_path"] in existing
+    return data
+
+
+@app.post("/api/import/model")
+def import_model(
+    session: DbSession,
+    source_path: Annotated[str, Form()],
+    title: Annotated[str, Form()],
+    tags: Annotated[str, Form()] = "",
+    status: Annotated[str, Form()] = "",
+    files: list[UploadFile] | None = None,
+):
+    uploads = [f for f in (files or []) if f.filename]
+    if not uploads:
+        return JSONResponse({"error": "Keine Dateien"}, status_code=400)
+    if status not in STATUSES:
+        return JSONResponse({"error": "Unbekannter Status"}, status_code=400)
+    existing = session.scalar(select(Model).where(Model.source_path == source_path))
+    if existing is not None:
+        return {"id": existing.id, "skipped": True}
+    model = _save_model(session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path)
+    return {"id": model.id, "skipped": False}
 
 
 @app.get("/models/{model_id}", response_class=HTMLResponse)

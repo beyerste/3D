@@ -38,6 +38,8 @@ class Model(Base):
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(30), default="")
+    # Herkunft beim Ordner-Import (relativer Pfad), verhindert doppelte Importe
+    source_path: Mapped[str | None] = mapped_column(String(1000), unique=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     files: Mapped[list["File"]] = relationship(
