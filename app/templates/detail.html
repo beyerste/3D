@@ -2,10 +2,16 @@
 {% block title %}{{ model.title }} – 3D-Druckvorlagen{% endblock %}
 {% block content %}
 <p><a href="/">← Zur Übersicht</a></p>
-<h1>{{ model.title }}</h1>
+<div class="title-row">
+  <h1>{{ model.title }}</h1>
+  <div class="actions">
+    <a class="button secondary" href="/models/{{ model.id }}/edit">Bearbeiten</a>
+    <a class="button danger" href="/models/{{ model.id }}/delete">Löschen</a>
+  </div>
+</div>
 <div class="meta">
   {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
-  {% for tag in model.tags %}<span class="tag">{{ tag.name }}</span>{% endfor %}
+  {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
 </div>
 {% if viewable %}
 <section class="viewer-wrap">
@@ -92,5 +98,10 @@
   {% endfor %}
   </tbody>
 </table>
-<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}</p>
+<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}
+{% if viewable and not images %}
+· <form method="post" action="/models/{{ model.id }}/thumbnail/reset" class="inline-form">
+    <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>
+  </form>
+{% endif %}</p>
 {% endblock %}

@@ -1,13 +1,46 @@
 {% extends "base.html" %}
+{% macro tag_url(add=None, remove=None) -%}
+/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}
+{%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
+{%- if add %}tag={{ add|urlencode }}{% endif %}
+{%- endmacro %}
 {% block content %}
+<form class="search" method="get" action="/">
+  <input type="search" name="q" value="{{ q }}" placeholder="Suchen nach Titel, Beschreibung, Dateiname …" aria-label="Suche">
+  <select name="status" aria-label="Status">
+    <option value="">Alle Status</option>
+    {% for key, label in statuses.items() if key %}
+    <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
+  <button type="submit">Suchen</button>
+  {% if filtered %}<a href="/" class="small">Filter zurücksetzen</a>{% endif %}
+</form>
+
 <div class="title-row">
-  <h1>Alle Modelle <span class="muted">({{ models|length }})</span></h1>
-  {% if models|length > previews|length %}
+  <h1>{% if filtered %}{{ models|length }} von {{ total }} Modellen{% else %}Alle Modelle <span class="muted">({{ total }})</span>{% endif %}</h1>
+  {% if not filtered and models|length > previews|length %}
   <a class="small" href="/thumbnails">{{ models|length - previews|length }} ohne Vorschaubild – jetzt erzeugen</a>
   {% endif %}
 </div>
-{% if not models %}
-  <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen.</a></p>
+
+{% if facets %}
+<div class="facets">
+  {% for f in facets %}
+    {% if f.selected %}
+    <a class="tag selected" href="{{ tag_url(remove=f.name) }}" title="Filter entfernen">{{ f.name }} ×</a>
+    {% else %}
+    <a class="tag" href="{{ tag_url(add=f.name) }}">{{ f.name }} <span class="count">{{ f.count }}</span></a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not total %}
+  <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a> oder <a href="/import">einen Ordner importieren</a>.</p>
+{% elif not models %}
+  <p class="empty">Keine Treffer. <a href="/">Filter zurücksetzen</a></p>
 {% else %}
 <ul class="grid">
   {% for model in models %}
@@ -19,7 +52,7 @@
     {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
     {% if model.description %}<p class="desc">{{ model.description|truncate(140) }}</p>{% endif %}
     <div class="tags">
-      {% for tag in model.tags %}<span class="tag">{{ tag.name }}</span>{% endfor %}
+      {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
     </div>
     <p class="muted small">{{ model.files|length }} Datei{{ "" if model.files|length == 1 else "en" }}</p>
   </li>

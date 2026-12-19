@@ -7,7 +7,36 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 - [x] Schritt 1: Grundgerüst (Hochladen, Übersicht, Detailseite, Download, Tags, Status)
 - [x] Schritt 2: Ordner-Import (Ordner → Tags, Bündel-Ordner, Status „zu drucken“)
 - [x] Schritt 3: 3D-Vorschau (STL, 3MF, OBJ) und Vorschaubilder
-- [ ] Schritt 4: Filter/Suche, Bearbeiten/Löschen, Installation als LXC-Container auf Proxmox
+- [x] Schritt 4: Suche und Tag-Filter, Bearbeiten/Löschen, Passwortschutz, Installation als LXC-Container auf Proxmox
+
+## Installation auf Proxmox (LXC)
+
+1. In Proxmox einen Container anlegen: Vorlage **Debian 12** (oder 13), 1 CPU-Kern, 512 MB bis 1 GB RAM,
+   8 GB Disk. Netzwerk per DHCP oder feste IP. „Unprivilegiert“ ist in Ordnung.
+2. Empfohlen: eine eigene Disk bzw. einen **Mountpoint** für die Daten anlegen und im Container unter
+   `/var/lib/3d-druckvorlagen` einhängen (Ressourcen → Hinzufügen → Mountpoint). Dann lassen sich die Modelle
+   getrennt sichern und der Container jederzeit neu aufsetzen.
+3. Container starten, Konsole öffnen und als root ausführen:
+
+   ```bash
+   apt-get update && apt-get install -y wget
+   bash -c "$(wget -qO- https://raw.githubusercontent.com/beyerste/3D/main/deploy/install.sh)"
+   ```
+
+   Am Ende stehen die Adresse (`http://<ip>:8000`) und das erzeugte Passwort (Benutzer `admin`).
+
+**Update:** denselben Befehl erneut ausführen. Daten und Passwort bleiben erhalten.
+
+**Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):
+`PORT`, `APP_USER`, `APP_PASSWORD` (leer = kein Passwortschutz).
+
+**Logs:** `journalctl -u 3d-druckvorlagen -f`
+
+**Backup:** Alles liegt in `/var/lib/3d-druckvorlagen` (Datenbank `db.sqlite3` und Ordner `files/`).
+Proxmox-Backups des Containers (inkl. Mountpoint, falls „Backup“ angehakt) sichern also alles.
+
+Der Passwortschutz ist für das Heimnetz gedacht. Soll die Seite von außen erreichbar sein, bitte
+einen Reverse-Proxy mit HTTPS davorschalten (z. B. Nginx Proxy Manager oder Caddy).
 
 ## Lokal starten
 
@@ -17,7 +46,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Dann http://localhost:8000 öffnen. Datenbank (SQLite) und Dateien landen im Ordner `data/`
+Dann http://localhost:8000 öffnen. Mit `APP_PASSWORD=geheim` wird ein Passwort verlangt (Benutzer `admin`). Datenbank (SQLite) und Dateien landen im Ordner `data/`
 (änderbar über die Umgebungsvariable `DATA_DIR`).
 
 ## Ordner importieren

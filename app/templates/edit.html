@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Bearbeiten – {{ model.title }}{% endblock %}
+{% block content %}
+<p><a href="/models/{{ model.id }}">← Zurück zum Modell</a></p>
+<h1>Modell bearbeiten</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/models/{{ model.id }}/edit" enctype="multipart/form-data" class="form">
+  <label>Titel
+    <input type="text" name="title" maxlength="300" required value="{{ model.title }}">
+  </label>
+  <label>Beschreibung
+    <textarea name="description" rows="6">{{ model.description }}</textarea>
+  </label>
+  <label>Tags <span class="muted small">(durch Komma getrennt)</span>
+    <input type="text" name="tags" list="tag-list" value="{{ model.tags|map(attribute='name')|join(', ') }}">
+    <datalist id="tag-list">
+      {% for name in all_tags %}<option value="{{ name }}">{% endfor %}
+    </datalist>
+  </label>
+  <label>Status
+    <select name="status">
+      {% for key, label in statuses.items() %}
+      <option value="{{ key }}" {% if model.status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <fieldset class="file-list">
+    <legend>Dateien <span class="muted small">(Haken = entfernen)</span></legend>
+    {% for f in model.files %}
+    <label class="check"><input type="checkbox" name="remove_files" value="{{ f.id }}"> {{ f.filename }} <span class="muted small">{{ f.size|filesize }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <label>Dateien hinzufügen
+    <input type="file" name="files" multiple>
+  </label>
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Installiert oder aktualisiert die 3D-Druckvorlagen-App in einem Debian-LXC (Proxmox).
+# Aufruf als root im Container:
+#   bash -c "$(wget -qO- https://raw.githubusercontent.com/beyerste/3D/main/deploy/install.sh)"
+# Erneut ausführen = Update (Code holen, Abhängigkeiten aktualisieren, Dienst neu starten).
+set -euo pipefail
+
+APP_NAME="3d-druckvorlagen"
+REPO_URL="${REPO_URL:-https://github.com/beyerste/3D.git}"
+BRANCH="${BRANCH:-main}"
+APP_DIR="${APP_DIR:-/opt/${APP_NAME}}"
+DATA_DIR="${DATA_DIR:-/var/lib/${APP_NAME}}"
+ENV_FILE="/etc/${APP_NAME}.env"
+SERVICE_FILE="/etc/systemd/system/${APP_NAME}.service"
+APP_USER="druck3d"
+PORT="${PORT:-8000}"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Bitte als root ausführen." >&2
+  exit 1
+fi
+
+log "Pakete installieren"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq python3 python3-venv git ca-certificates >/dev/null
+
+log "Benutzer ${APP_USER} anlegen"
+if ! id "${APP_USER}" >/dev/null 2>&1; then
+  useradd --system --home-dir "${DATA_DIR}" --no-create-home --shell /usr/sbin/nologin "${APP_USER}"
+fi
+
+log "Code nach ${APP_DIR} holen (${BRANCH})"
+if [[ -d "${APP_DIR}/.git" ]]; then
+  git -C "${APP_DIR}" fetch --quiet origin "${BRANCH}"
+  git -C "${APP_DIR}" reset --quiet --hard "origin/${BRANCH}"
+else
+  git clone --quiet --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
+fi
+
+log "Python-Umgebung einrichten"
+if [[ ! -x "${APP_DIR}/.venv/bin/python" ]]; then
+  python3 -m venv "${APP_DIR}/.venv"
+fi
+"${APP_DIR}/.venv/bin/pip" install --quiet --upgrade pip
+"${APP_DIR}/.venv/bin/pip" install --quiet -r "${APP_DIR}/requirements.txt"
+
+log "Datenverzeichnis ${DATA_DIR}"
+mkdir -p "${DATA_DIR}"
+chown -R "${APP_USER}:${APP_USER}" "${DATA_DIR}"
+chmod 750 "${DATA_DIR}"
+
+NEW_PASSWORD=""
+if [[ ! -f "${ENV_FILE}" ]]; then
+  log "Konfiguration ${ENV_FILE} anlegen"
+  NEW_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')"
+  umask 077
+  cat > "${ENV_FILE}" <<CONF
+# Konfiguration der 3D-Druckvorlagen-App. Nach Änderungen: systemctl restart ${APP_NAME}
+DATA_DIR=${DATA_DIR}
+PORT=${PORT}
+APP_USER=admin
+# Leer lassen, um den Passwortschutz abzuschalten
+APP_PASSWORD=${NEW_PASSWORD}
+CONF
+  umask 022
+  chown root:"${APP_USER}" "${ENV_FILE}"
+  chmod 640 "${ENV_FILE}"
+fi
+
+log "systemd-Dienst einrichten"
+install -m 644 "${APP_DIR}/deploy/${APP_NAME}.service" "${SERVICE_FILE}"
+systemctl daemon-reload
+systemctl enable --quiet "${APP_NAME}"
+systemctl restart "${APP_NAME}"
+
+sleep 2
+PORT_NOW="$(grep -E '^PORT=' "${ENV_FILE}" | cut -d= -f2)"
+IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+if systemctl is-active --quiet "${APP_NAME}"; then
+  log "Fertig: http://${IP:-<ip>}:${PORT_NOW:-8000}"
+else
+  echo "Dienst läuft nicht. Details: journalctl -u ${APP_NAME} -n 50" >&2
+  exit 1
+fi
+if [[ -n "${NEW_PASSWORD}" ]]; then
+  echo
+  echo "  Benutzer: admin"
+  echo "  Passwort: ${NEW_PASSWORD}"
+  echo "  (steht auch in ${ENV_FILE})"
+fi

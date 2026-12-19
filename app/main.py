@@ -3,21 +3,29 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
+import base64
+import os
+import secrets
+import shutil
+import unicodedata
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, select
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from .db import get_session
 from .importer import parse_renames, plan_import
 from .models import STATUSES, File, Model, Tag
+from .config import files_dir
 from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, store_file
 from .thumbnails import (
     MAX_THUMBNAIL_BYTES,
     extract_3mf_thumbnail,
+    delete_thumbnail,
     has_thumbnail,
     save_thumbnail,
     thumbnail_ids,
@@ -27,6 +35,32 @@ from .thumbnails import (
 BASE_DIR = Path(__file__).parent
 
 app = FastAPI(title="3D-Druckvorlagen")
+
+
+@app.middleware("http")
+async def password_protection(request: Request, call_next):
+    """Einfacher Passwortschutz (HTTP Basic), aktiv wenn APP_PASSWORD gesetzt ist."""
+    password = os.environ.get("APP_PASSWORD", "")
+    if password:
+        user = os.environ.get("APP_USER", "admin")
+        ok = False
+        header = request.headers.get("authorization", "")
+        if header.lower().startswith("basic "):
+            try:
+                given_user, _, given_pw = base64.b64decode(header[6:]).decode("utf-8").partition(":")
+                ok = secrets.compare_digest(given_user.encode(), user.encode()) & secrets.compare_digest(
+                    given_pw.encode(), password.encode()
+                )
+            except (ValueError, UnicodeDecodeError):
+                ok = False
+        if not ok:
+            return Response(
+                "Anmeldung erforderlich",
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="3D-Druckvorlagen", charset="UTF-8"'},
+            )
+    return await call_next(request)
+
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -44,17 +78,66 @@ templates.env.filters["filesize"] = _filesize
 DbSession = Annotated[Session, Depends(get_session)]
 
 
+def _norm(text: str) -> str:
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def _matches(model: Model, words: list[str]) -> bool:
+    haystack = _norm(
+        " ".join([model.title, model.description, *(t.name for t in model.tags), *(f.filename for f in model.files)])
+    ).replace("+", " ").replace("_", " ")
+    return all(w in haystack for w in words)
+
+
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, session: DbSession):
+def index(
+    request: Request,
+    session: DbSession,
+    q: str = "",
+    tag: Annotated[list[str], Query()] = [],  # noqa: B006
+    status: str = "",
+):
     models = session.scalars(
         select(Model)
         .options(selectinload(Model.tags), selectinload(Model.files))
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
+    total = len(models)
+    words = [w.replace("+", " ").replace("_", " ") for w in _norm(q).split()]
+    selected = {_norm(t) for t in tag if t.strip()}
+    if words:
+        models = [m for m in models if _matches(m, words)]
+    if selected:
+        models = [m for m in models if selected <= {t.key for t in m.tags}]
+    if status:
+        models = [m for m in models if m.status == status]
+
+    counts: dict[str, list] = {}
+    for m in models:
+        for t in m.tags:
+            counts.setdefault(t.key, [t.name, 0])[1] += 1
+    all_tags = session.scalars(select(Tag).order_by(func.lower(Tag.name))).all()
+    facets = [
+        {"name": t.name, "key": t.key, "count": counts.get(t.key, [t.name, 0])[1], "selected": t.key in selected}
+        for t in all_tags
+        if t.key in counts or t.key in selected
+    ]
     thumbs = thumbnail_ids()
     previews = {m.id for m in models if m.id in thumbs or _first_image(m)}
     return templates.TemplateResponse(
-        request, "index.html", {"models": models, "previews": previews}
+        request,
+        "index.html",
+        {
+            "models": models,
+            "total": total,
+            "previews": previews,
+            "facets": facets,
+            "q": q,
+            "selected_tags": [t for t in tag if t.strip()],
+            "status": status,
+            "statuses": STATUSES,
+            "filtered": bool(words or selected or status),
+        },
     )
 
 
@@ -129,7 +212,7 @@ def _save_model(
     source_path: str | None = None,
 ) -> Model:
     model = Model(
-        title=title[:300], description=description.strip(), status=status, source_path=source_path
+        title=unicodedata.normalize("NFC", title)[:300], description=description.strip(), status=status, source_path=source_path
     )
     model.tags = get_or_create_tags(session, parse_tags(tags))
     session.add(model)
@@ -195,6 +278,113 @@ def import_model(
         return {"id": existing.id, "skipped": True}
     model = _save_model(session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path)
     return {"id": model.id, "skipped": False}
+
+
+def _get_model(session: Session, model_id: int) -> Model:
+    model = session.get(Model, model_id)
+    if model is None:
+        raise HTTPException(404, "Modell nicht gefunden")
+    return model
+
+
+def _remove_file(file: File) -> None:
+    try:
+        absolute_path(file.stored_path).unlink(missing_ok=True)
+    except ValueError:
+        pass
+
+
+def _delete_orphan_tags(session: Session) -> None:
+    for tag in session.scalars(select(Tag)).all():
+        if not tag.models:
+            session.delete(tag)
+
+
+@app.get("/models/{model_id}/edit", response_class=HTMLResponse)
+def edit_model(model_id: int, request: Request, session: DbSession):
+    model = _get_model(session, model_id)
+    all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+    return templates.TemplateResponse(
+        request,
+        "edit.html",
+        {"model": model, "statuses": STATUSES, "all_tags": all_tags, "error": None},
+    )
+
+
+@app.post("/models/{model_id}/edit", response_class=HTMLResponse)
+def update_model(
+    model_id: int,
+    request: Request,
+    session: DbSession,
+    title: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+    status: Annotated[str, Form()] = "",
+    remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
+    files: list[UploadFile] | None = None,
+):
+    model = _get_model(session, model_id)
+    uploads = [f for f in (files or []) if f.filename]
+    remaining = [f for f in model.files if f.id not in remove_files]
+    error = None
+    if not title.strip():
+        error = "Bitte einen Titel angeben."
+    elif status not in STATUSES:
+        error = "Unbekannter Status."
+    elif not remaining and not uploads:
+        error = "Ein Modell braucht mindestens eine Datei."
+    if error:
+        all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+        return templates.TemplateResponse(
+            request,
+            "edit.html",
+            {"model": model, "statuses": STATUSES, "all_tags": all_tags, "error": error},
+            status_code=400,
+        )
+    model.title = unicodedata.normalize("NFC", title.strip())[:300]
+    model.description = description.strip()
+    model.status = status
+    model.tags = get_or_create_tags(session, parse_tags(tags))
+    for f in list(model.files):
+        if f.id in remove_files:
+            _remove_file(f)
+            model.files.remove(f)
+    for upload in uploads:
+        stored_path, size = store_file(model.id, upload.filename, upload.file)
+        model.files.append(
+            File(filename=Path(stored_path).name, stored_path=stored_path, size=size, kind=file_kind(upload.filename))
+        )
+    session.flush()
+    _delete_orphan_tags(session)
+    session.commit()
+    if not (has_thumbnail(model.id) or _first_image(model)):
+        _try_3mf_thumbnail(model)
+    return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+@app.post("/models/{model_id}/thumbnail/reset")
+def reset_thumbnail(model_id: int, session: DbSession):
+    _get_model(session, model_id)
+    delete_thumbnail(model_id)
+    return RedirectResponse(f"/models/{model_id}", status_code=303)
+
+
+@app.get("/models/{model_id}/delete", response_class=HTMLResponse)
+def confirm_delete(model_id: int, request: Request, session: DbSession):
+    model = _get_model(session, model_id)
+    return templates.TemplateResponse(request, "delete.html", {"model": model})
+
+
+@app.post("/models/{model_id}/delete")
+def delete_model(model_id: int, session: DbSession):
+    model = _get_model(session, model_id)
+    session.delete(model)
+    session.flush()
+    _delete_orphan_tags(session)
+    session.commit()
+    shutil.rmtree(files_dir() / str(model_id), ignore_errors=True)
+    delete_thumbnail(model_id)
+    return RedirectResponse("/", status_code=303)
 
 
 @app.get("/models/{model_id}", response_class=HTMLResponse)
