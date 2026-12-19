@@ -119,3 +119,15 @@ body.selecting main { padding-bottom: 14rem; }
 .tag-table th, .tag-table td { text-align: left; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--border); }
 .inline-row { display: flex; gap: 0.4rem; }
 .inline-row input { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; flex: 1; min-width: 8rem; }
+/* Fester Kopfbereich: Menü oben, in der Übersicht zusätzlich Suche und Filter */
+header { position: sticky; top: 0; z-index: 40; }
+.list-head { position: sticky; top: var(--header-h, 64px); z-index: 35; background: var(--bg); margin: -1.5rem -1.5rem 0; padding: 1rem 1.5rem 0.5rem; border-bottom: 1px solid transparent; }
+.list-head.stuck { border-bottom-color: var(--border); box-shadow: 0 6px 12px -10px rgba(0, 0, 0, 0.25); }
+.list-head .search { margin-bottom: 0.5rem; }
+.list-title { margin: 0.2rem 0; font-size: 1.6rem; }
+.list-head .facets { max-height: 4.4rem; overflow-y: auto; margin-bottom: 0.25rem; }
+.list-head + .grid, .list-head + .empty { margin-top: 1rem; }
+@media (max-width: 640px) {
+  /* Auf dem Handy wäre der feste Bereich zu hoch: dort scrollt die Leiste mit */
+  .list-head { position: static; }
+}

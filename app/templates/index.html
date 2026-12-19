@@ -5,6 +5,7 @@
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
 {% block content %}
+<div class="list-head" id="list-head">
 <form class="search" method="get" action="/">
   <input type="search" name="q" value="{{ q }}" placeholder="Suchen nach Titel, Beschreibung, Dateiname …" aria-label="Suche">
   <select name="status" aria-label="Status">
@@ -23,7 +24,7 @@
 </form>
 
 <div class="title-row">
-  <h1>{% if filtered %}{{ models|length }} von {{ total }} Modellen{% else %}Alle Modelle <span class="muted">({{ total }})</span>{% endif %}</h1>
+  <h1 class="list-title">{% if filtered %}{{ models|length }} von {{ total }} Modellen{% else %}Alle Modelle <span class="muted">({{ total }})</span>{% endif %}</h1>
   <div class="actions">
   {% if models %}<button type="button" class="button secondary" id="select-toggle">Auswählen</button>{% endif %}
   {% if not filtered and models|length > previews|length %}
@@ -43,6 +44,7 @@
   {% endfor %}
 </div>
 {% endif %}
+</div>
 
 {% if not total %}
   <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a> oder <a href="/import">einen Ordner importieren</a>.</p>
@@ -100,6 +102,12 @@
 </div>
 
 <script>
+  (() => {
+    const head = document.getElementById("list-head");
+    const onScroll = () => head.classList.toggle("stuck", window.scrollY > 4);
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  })();
   document.getElementById("sort-select").addEventListener("change", (e) => e.target.form.submit());
 </script>
 <script type="module">
