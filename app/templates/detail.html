@@ -7,7 +7,74 @@
   {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
   {% for tag in model.tags %}<span class="tag">{{ tag.name }}</span>{% endfor %}
 </div>
-<section class="preview-placeholder">3D-Vorschau folgt in Schritt 3</section>
+{% if viewable %}
+<section class="viewer-wrap">
+  <div id="viewer" class="viewer"
+       data-model-id="{{ model.id }}"
+       data-needs-thumbnail="{{ 'true' if needs_thumbnail else 'false' }}"></div>
+  <p id="viewer-msg" class="viewer-msg"></p>
+  {% if viewable|length > 1 %}
+  <div class="file-switch" id="file-switch">
+    {% for f in viewable %}
+    <button type="button" class="chip" data-file-id="{{ f.id }}" data-name="{{ f.filename }}" data-size="{{ f.size }}">{{ f.filename }}</button>
+    {% endfor %}
+  </div>
+  {% else %}
+  {% set f = viewable[0] %}
+  <div hidden id="file-switch"><button type="button" class="chip" data-file-id="{{ f.id }}" data-name="{{ f.filename }}" data-size="{{ f.size }}">{{ f.filename }}</button></div>
+  {% endif %}
+  <p class="muted small">Ziehen zum Drehen, Mausrad zum Zoomen, rechte Maustaste zum Verschieben.</p>
+</section>
+<script type="module">
+  import { Viewer, loadObject, extOf } from "/static/viewer.js";
+  const box = document.getElementById("viewer");
+  const msg = document.getElementById("viewer-msg");
+  const buttons = [...document.querySelectorAll("#file-switch button")];
+  const viewer = new Viewer(box, { preserveDrawingBuffer: true });
+  viewer.animate();
+  let needsThumb = box.dataset.needsThumbnail === "true";
+  const BIG = 60 * 1024 * 1024;
+
+  async function show(btn, force = false) {
+    buttons.forEach((b) => b.classList.toggle("active", b === btn));
+    const size = Number(btn.dataset.size);
+    if (size > BIG && !force) {
+      msg.replaceChildren(
+        document.createTextNode("Große Datei (" + Math.round(size / 1048576) + " MB). "),
+      );
+      const load = document.createElement("button");
+      load.type = "button"; load.className = "button small"; load.textContent = "Trotzdem laden";
+      load.addEventListener("click", () => show(btn, true));
+      msg.append(load);
+      return;
+    }
+    msg.textContent = "Lade " + btn.dataset.name + " …";
+    try {
+      const obj = await loadObject("/files/" + btn.dataset.fileId + "/view", extOf(btn.dataset.name));
+      viewer.setObject(obj);
+      msg.textContent = "";
+      if (needsThumb) {
+        needsThumb = false;
+        const blob = await viewer.toBlob();
+        if (blob) fetch("/api/models/" + box.dataset.modelId + "/thumbnail", { method: "POST", body: blob });
+      }
+    } catch (e) {
+      console.error(e);
+      msg.textContent = "Vorschau für diese Datei nicht möglich (" + e.message + ").";
+    }
+  }
+  buttons.forEach((b) => b.addEventListener("click", () => show(b)));
+  const first = buttons.find((b) => b.dataset.name.toLowerCase().endsWith(".3mf")) || buttons[0];
+  if (first) show(first);
+</script>
+{% endif %}
+{% if images %}
+<section class="gallery">
+  {% for img in images %}
+  <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
+  {% endfor %}
+</section>
+{% endif %}
 {% if model.description %}
 <section class="description">{{ model.description }}</section>
 {% endif %}

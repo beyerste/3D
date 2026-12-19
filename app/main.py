@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -15,6 +15,14 @@ from .db import get_session
 from .importer import parse_renames, plan_import
 from .models import STATUSES, File, Model, Tag
 from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, store_file
+from .thumbnails import (
+    MAX_THUMBNAIL_BYTES,
+    extract_3mf_thumbnail,
+    has_thumbnail,
+    save_thumbnail,
+    thumbnail_ids,
+    thumbnail_path,
+)
 
 BASE_DIR = Path(__file__).parent
 
@@ -43,7 +51,29 @@ def index(request: Request, session: DbSession):
         .options(selectinload(Model.tags), selectinload(Model.files))
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
-    return templates.TemplateResponse(request, "index.html", {"models": models})
+    thumbs = thumbnail_ids()
+    previews = {m.id for m in models if m.id in thumbs or _first_image(m)}
+    return templates.TemplateResponse(
+        request, "index.html", {"models": models, "previews": previews}
+    )
+
+
+VIEWABLE = {".stl", ".3mf", ".obj"}
+
+
+def _first_image(model: Model) -> File | None:
+    images = [f for f in model.files if f.kind == "image" and not f.filename.lower().endswith(".svg")]
+    return images[0] if images else None
+
+
+def _try_3mf_thumbnail(model: Model) -> bool:
+    for f in model.files:
+        if f.filename.lower().endswith(".3mf"):
+            data = extract_3mf_thumbnail(absolute_path(f.stored_path))
+            if data:
+                save_thumbnail(model.id, data)
+                return True
+    return False
 
 
 @app.get("/models/new", response_class=HTMLResponse)
@@ -115,6 +145,8 @@ def _save_model(
             )
         )
     session.commit()
+    if not _first_image(model):
+        _try_3mf_thumbnail(model)
     return model
 
 
@@ -170,7 +202,83 @@ def model_detail(model_id: int, request: Request, session: DbSession):
     model = session.get(Model, model_id)
     if model is None:
         raise HTTPException(404, "Modell nicht gefunden")
-    return templates.TemplateResponse(request, "detail.html", {"model": model})
+    viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
+    images = [f for f in model.files if f.kind == "image"]
+    return templates.TemplateResponse(
+        request,
+        "detail.html",
+        {
+            "model": model,
+            "viewable": viewable,
+            "images": images,
+            "needs_thumbnail": not (has_thumbnail(model.id) or _first_image(model)),
+        },
+    )
+
+
+@app.get("/models/{model_id}/preview")
+def model_preview(model_id: int, session: DbSession):
+    """Vorschaubild: Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
+    model = session.get(Model, model_id)
+    if model is None:
+        raise HTTPException(404, "Modell nicht gefunden")
+    image = _first_image(model)
+    if image:
+        return FileResponse(absolute_path(image.stored_path), content_disposition_type="inline")
+    if has_thumbnail(model_id):
+        return FileResponse(thumbnail_path(model_id), media_type="image/png")
+    raise HTTPException(404, "Kein Vorschaubild")
+
+
+@app.post("/api/models/{model_id}/thumbnail")
+async def upload_thumbnail(model_id: int, request: Request, session: DbSession):
+    if session.get(Model, model_id) is None:
+        raise HTTPException(404, "Modell nicht gefunden")
+    data = await request.body()
+    if len(data) > MAX_THUMBNAIL_BYTES:
+        raise HTTPException(413, "Bild zu groß")
+    try:
+        save_thumbnail(model_id, data)
+    except ValueError:
+        raise HTTPException(400, "Kein gültiges PNG") from None
+    return Response(status_code=204)
+
+
+@app.get("/api/thumbnails/missing")
+def missing_thumbnails(session: DbSession):
+    """Modelle ohne Vorschaubild. 3MF-Vorschaubilder werden dabei direkt ausgelesen."""
+    thumbs = thumbnail_ids()
+    result = []
+    models = session.scalars(select(Model).options(selectinload(Model.files))).all()
+    for model in models:
+        if model.id in thumbs or _first_image(model):
+            continue
+        if _try_3mf_thumbnail(model):
+            continue
+        viewable = [
+            {"id": f.id, "filename": f.filename, "size": f.size}
+            for f in model.files
+            if Path(f.filename).suffix.lower() in VIEWABLE
+        ]
+        if viewable:
+            result.append({"id": model.id, "title": model.title, "files": viewable})
+    return {"models": result}
+
+
+@app.get("/thumbnails", response_class=HTMLResponse)
+def thumbnails_page(request: Request):
+    return templates.TemplateResponse(request, "thumbnails.html", {})
+
+
+@app.get("/files/{file_id}/view")
+def view_file(file_id: int, session: DbSession):
+    file = session.get(File, file_id)
+    if file is None:
+        raise HTTPException(404, "Datei nicht gefunden")
+    path = absolute_path(file.stored_path)
+    if not path.is_file():
+        raise HTTPException(404, "Datei fehlt im Speicher")
+    return FileResponse(path, content_disposition_type="inline")
 
 
 @app.get("/files/{file_id}/download")
