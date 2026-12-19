@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Annotated
 
 import base64
+import re
 import os
 import secrets
 import shutil
@@ -99,6 +100,14 @@ def _matches(model: Model, words: list[str]) -> bool:
     return all(w in haystack for w in words)
 
 
+def _title_sort_key(model: Model) -> list:
+    """Alphabetisch, ohne Groß/klein, Zahlen natürlich sortiert ("Teil 2" vor "Teil 10")."""
+    title = _norm(model.title).replace("+", " ").replace("_", " ").strip()
+    # Umlaute wie im Telefonbuch einsortieren: "Ärmel" bei A, nicht hinter Z
+    title = "".join(c for c in unicodedata.normalize("NFD", title) if not unicodedata.combining(c))
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", title) if part]
+
+
 @app.get("/", response_class=HTMLResponse)
 def index(
     request: Request,
@@ -106,6 +115,7 @@ def index(
     q: str = "",
     tag: Annotated[list[str], Query()] = [],  # noqa: B006
     status: str = "",
+    sort: str = "az",
 ):
     models = session.scalars(
         select(Model)
@@ -113,6 +123,9 @@ def index(
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
     total = len(models)
+    if sort != "neu":
+        sort = "az"
+        models = sorted(models, key=_title_sort_key)
     words = [w.replace("+", " ").replace("_", " ") for w in _norm(q).split()]
     selected = {tag_key(t) for t in tag if t.strip()}
     if words:
@@ -147,6 +160,7 @@ def index(
             "status": status,
             "statuses": STATUSES,
             "filtered": bool(words or selected or status),
+            "sort": sort,
         },
     )
 

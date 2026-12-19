@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% macro tag_url(add=None, remove=None) -%}
-/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}
+/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if sort != "az" %}sort={{ sort }}&{% endif %}
 {%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
@@ -13,9 +13,13 @@
     <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <select name="sort" aria-label="Sortierung" id="sort-select">
+    <option value="az" {% if sort == "az" %}selected{% endif %}>A–Z</option>
+    <option value="neu" {% if sort == "neu" %}selected{% endif %}>Neueste zuerst</option>
+  </select>
   {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
   <button type="submit">Suchen</button>
-  {% if filtered %}<a href="/" class="small">Filter zurücksetzen</a>{% endif %}
+  {% if filtered %}<a href="/{% if sort != 'az' %}?sort={{ sort }}{% endif %}" class="small">Filter zurücksetzen</a>{% endif %}
 </form>
 
 <div class="title-row">
@@ -95,6 +99,9 @@
   <p class="small" id="bulk-msg"></p>
 </div>
 
+<script>
+  document.getElementById("sort-select").addEventListener("change", (e) => e.target.form.submit());
+</script>
 <script type="module">
   import { TagEditor } from "/static/tags.js";
   const $ = (id) => document.getElementById(id);
