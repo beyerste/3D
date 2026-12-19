@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Ordner importieren – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Ordner importieren</h1>
+<div class="steps">
+  <section class="panel">
+    <h2>1. Ordner wählen</h2>
+    <p class="muted small">Wähle deinen Modell-Ordner (z. B. „3D Modelle“ aus der iCloud). Liegen Dateien nur in der Cloud,
+      lade den Ordner vorher im Finder über „Jetzt laden“ herunter.</p>
+    <input type="file" id="folder" webkitdirectory directory multiple>
+    <p id="folder-info" class="muted small"></p>
+  </section>
+
+  <section class="panel" id="rules" hidden>
+    <h2>2. Regeln prüfen</h2>
+    <p class="muted small">Ordnernamen werden zu Tags. Ordner mit „zu drucken“ im Namen setzen den Status „zu drucken“.
+      Haken = ganzer Ordner wird <strong>ein</strong> Modell (z. B. Thingiverse-Downloads, Teile-Sammlungen).</p>
+    <div class="folders" id="folders"></div>
+    <label for="renames"><strong>Umbenennen</strong> <span class="muted small">(eine Zeile pro Ordner: „Alt = Neu“, „Alt =“ heißt kein Tag)</span></label>
+    <textarea id="renames" class="renames" rows="3" placeholder="Sontiges = Sonstiges"></textarea>
+    <p><button type="button" id="refresh">Vorschau aktualisieren</button></p>
+  </section>
+
+  <section class="panel" id="preview" hidden>
+    <h2>3. Vorschau und Import</h2>
+    <div class="summary" id="summary"></div>
+    <div class="plan-wrap">
+      <table class="plan">
+        <thead><tr><th>Titel</th><th>Tags</th><th>Status</th><th>Dateien</th></tr></thead>
+        <tbody id="plan-body"></tbody>
+      </table>
+    </div>
+    <details id="skipped-box"><summary>Nicht importierte Dateien</summary><ul id="skipped"></ul></details>
+    <p><button type="button" id="start">Import starten</button></p>
+    <progress id="progress" value="0" max="1" hidden></progress>
+    <p id="status" class="small"></p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let fileMap = new Map();   // relativer Pfad -> File
+  let bundles = null;        // null = automatische Erkennung
+  let plan = null;
+
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  $("folder").addEventListener("change", (ev) => {
+    fileMap = new Map();
+    for (const f of ev.target.files) fileMap.set(f.webkitRelativePath || f.name, f);
+    bundles = null;
+    $("folder-info").textContent = fileMap.size + " Dateien gefunden.";
+    if (fileMap.size) loadPlan();
+  });
+
+  $("refresh").addEventListener("click", () => {
+    bundles = [...document.querySelectorAll("#folders input:checked")].map((c) => c.value);
+    loadPlan();
+  });
+
+  async function loadPlan() {
+    $("status").textContent = "";
+    const res = await fetch("/api/import/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: [...fileMap.keys()], bundles, renames: $("renames").value }),
+    });
+    if (!res.ok) { $("status").textContent = "Fehler beim Erstellen der Vorschau."; return; }
+    plan = await res.json();
+    renderFolders();
+    renderPlan();
+  }
+
+  function renderFolders() {
+    const box = $("folders");
+    box.replaceChildren();
+    for (const f of plan.folders) {
+      const depth = f.path.split("/").length - 1;
+      const label = el("label", undefined, "depth-" + Math.min(depth, 4));
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.value = f.path; cb.checked = f.bundle;
+      label.append(cb, " " + f.path.split("/").pop());
+      if (f.auto_bundle) label.append(el("span", " (automatisch erkannt)", "muted small"));
+      box.append(label);
+    }
+    $("rules").hidden = false;
+  }
+
+  function renderPlan() {
+    const body = $("plan-body");
+    body.replaceChildren();
+    const fresh = plan.models.filter((m) => !m.exists);
+    const fileCount = fresh.reduce((n, m) => n + m.files.length, 0);
+    $("summary").replaceChildren(
+      el("span", plan.models.length + " Modelle"),
+      el("span", fresh.length + " neu"),
+      el("span", (plan.models.length - fresh.length) + " schon vorhanden"),
+      el("span", fileCount + " Dateien zum Hochladen"),
+    );
+    for (const m of plan.models) {
+      const tr = document.createElement("tr");
+      if (m.exists) tr.className = "exists";
+      tr.append(
+        el("td", m.title + (m.exists ? " (schon importiert)" : "")),
+        el("td", m.tags.join(", ")),
+        el("td", m.status ? "zu drucken" : ""),
+        el("td", String(m.files.length)),
+      );
+      tr.title = m.source_path;
+      body.append(tr);
+    }
+    const sk = $("skipped");
+    sk.replaceChildren(...plan.skipped.map((p) => el("li", p)));
+    $("skipped-box").hidden = plan.skipped.length === 0;
+    $("start").disabled = fresh.length === 0;
+    $("preview").hidden = false;
+  }
+
+  $("start").addEventListener("click", async () => {
+    const todo = plan.models.filter((m) => !m.exists);
+    const btn = $("start");
+    btn.disabled = true; $("refresh").disabled = true;
+    const bar = $("progress");
+    bar.hidden = false; bar.max = todo.length; bar.value = 0;
+    let ok = 0, failed = [];
+    for (const m of todo) {
+      $("status").textContent = "Importiere „" + m.title + "“ (" + (bar.value + 1) + " von " + todo.length + ") …";
+      const fd = new FormData();
+      fd.append("source_path", m.source_path);
+      fd.append("title", m.title);
+      fd.append("tags", m.tags.join(", "));
+      fd.append("status", m.status);
+      for (const p of m.files) {
+        const f = fileMap.get(p);
+        if (f) fd.append("files", f, p.split("/").pop());
+      }
+      try {
+        const res = await fetch("/api/import/model", { method: "POST", body: fd });
+        if (res.ok) { ok++; m.exists = true; } else failed.push(m.title);
+      } catch (e) {
+        failed.push(m.title);
+      }
+      bar.value += 1;
+    }
+    $("status").textContent = ok + " Modelle importiert." +
+      (failed.length ? " Fehlgeschlagen: " + failed.join(", ") + ". Einfach erneut starten, Vorhandenes wird übersprungen." : "");
+    $("refresh").disabled = false;
+    renderPlan();
+  });
+})();
+</script>
+{% endblock %}

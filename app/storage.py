@@ -16,7 +16,7 @@ from .models import IMAGE_EXTENSIONS, MODEL_EXTENSIONS, Tag
 def safe_filename(name: str) -> str:
     """Nur den Dateinamen behalten und problematische Zeichen ersetzen (Umlaute bleiben)."""
     name = unicodedata.normalize("NFC", name.replace("\\", "/").split("/")[-1]).strip()
-    name = re.sub(r"[^\w.\- ()]", "_", name)
+    name = re.sub(r"[^\w.\- ()+,]", "_", name)
     name = name.lstrip(".")
     return name or "datei"
 
