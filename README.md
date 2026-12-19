@@ -59,7 +59,9 @@ vorher, welche Modelle mit welchen Tags entstehen:
 - Thingiverse-Downloads (Ordner mit `files/`) und Printables-Downloads (`…_files`) werden automatisch
   ein Modell; weitere Ordner lassen sich per Haken zu einem Modell zusammenfassen.
 - Ordner umbenennen: `Alt = Neu` (oder `Alt =` für „kein Tag“).
-- Bereits importierte Dateien werden beim erneuten Import übersprungen.
+- Bereits importierte Dateien werden beim erneuten Import übersprungen: zuerst über den Pfad, dann über
+  den Inhalt (SHA-256). Verschobene oder umbenannte Dateien werden so ebenfalls erkannt.
+- Die Detailseite weist darauf hin, wenn es eine Datei mit gleichem Inhalt in einem anderen Modell gibt.
 
 Regeln im Detail: `app/importer.py`.
 

@@ -14,6 +14,7 @@
   <section class="panel" id="rules" hidden>
     <h2>2. Regeln prüfen</h2>
     <p class="muted small">Ordnernamen werden zu Tags. Ordner mit „zu drucken“ im Namen setzen den Status „zu drucken“.
+      Bereits vorhandene Dateien werden übersprungen, auch wenn sie inzwischen verschoben oder umbenannt wurden.
       Haken = ganzer Ordner wird <strong>ein</strong> Modell (z. B. Thingiverse-Downloads, Teile-Sammlungen).</p>
     <div class="folders" id="folders"></div>
     <label for="renames"><strong>Umbenennen</strong> <span class="muted small">(eine Zeile pro Ordner: „Alt = Neu“, „Alt =“ heißt kein Tag)</span></label>
@@ -128,7 +129,7 @@
     btn.disabled = true; $("refresh").disabled = true;
     const bar = $("progress");
     bar.hidden = false; bar.max = todo.length; bar.value = 0;
-    let ok = 0, failed = [];
+    let ok = 0, failed = [], dup = [];
     for (const m of todo) {
       $("status").textContent = "Importiere „" + m.title + "“ (" + (bar.value + 1) + " von " + todo.length + ") …";
       const fd = new FormData();
@@ -142,13 +143,18 @@
       }
       try {
         const res = await fetch("/api/import/model", { method: "POST", body: fd });
-        if (res.ok) { ok++; m.exists = true; } else failed.push(m.title);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.reason === "content") dup.push(m.title); else ok++;
+          m.exists = true;
+        } else failed.push(m.title);
       } catch (e) {
         failed.push(m.title);
       }
       bar.value += 1;
     }
     $("status").textContent = ok + " Modelle importiert." +
+      (dup.length ? " " + dup.length + " übersprungen, weil der gleiche Inhalt schon vorhanden ist (verschoben oder umbenannt): " + dup.join(", ") + "." : "") +
       (failed.length ? " Fehlgeschlagen: " + failed.join(", ") + ". Einfach erneut starten, Vorhandenes wird übersprungen." : "");
     $("refresh").disabled = false;
     renderPlan();

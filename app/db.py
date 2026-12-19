@@ -28,8 +28,22 @@ def get_engine():
 
 def _migrate(engine) -> None:
     """Kleine Schema-Ergänzungen für bestehende Datenbanken."""
+    from .storage import absolute_path, sha256_file
+
     columns = {c["name"] for c in inspect(engine).get_columns("models")}
+    file_columns = {c["name"] for c in inspect(engine).get_columns("files")}
     with engine.begin() as conn:
+        if "sha256" not in file_columns:
+            conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files (sha256)"))
+        # Prüfsummen für bereits gespeicherte Dateien nachberechnen
+        missing = conn.execute(text("SELECT id, stored_path FROM files WHERE sha256 IS NULL")).all()
+        for file_id, stored_path in missing:
+            try:
+                digest = sha256_file(absolute_path(stored_path))
+            except (OSError, ValueError):
+                continue
+            conn.execute(text("UPDATE files SET sha256 = :d WHERE id = :i"), {"d": digest, "i": file_id})
         if "source_path" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN source_path VARCHAR(1000)"))
             conn.execute(

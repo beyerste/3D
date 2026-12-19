@@ -73,3 +73,5 @@ a.tag:hover { background: #e0e7ff; }
 .form label.check { display: block; font-weight: normal; }
 .inline-form { display: inline; }
 .linklike { background: none; color: var(--accent); padding: 0; text-decoration: underline; font-size: inherit; }
+.notice { background: #fef9c3; color: #713f12; border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; }
+.notice ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }

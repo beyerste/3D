@@ -1,7 +1,7 @@
 """Ablage hochgeladener Dateien und Hilfsfunktionen für Tags."""
 
+import hashlib
 import re
-import shutil
 import unicodedata
 from pathlib import Path
 from typing import BinaryIO
@@ -30,8 +30,26 @@ def file_kind(filename: str) -> str:
     return "other"
 
 
-def store_file(model_id: int, filename: str, src: BinaryIO) -> tuple[str, int]:
-    """Speichert die Datei unter files/<model_id>/ und gibt (relativer Pfad, Größe) zurück."""
+CHUNK = 1024 * 1024
+
+
+def sha256_of(src: BinaryIO) -> str:
+    """Prüfsumme eines Datei-Objekts; die Leseposition wird danach zurückgesetzt."""
+    digest = hashlib.sha256()
+    src.seek(0)
+    while chunk := src.read(CHUNK):
+        digest.update(chunk)
+    src.seek(0)
+    return digest.hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    with path.open("rb") as fh:
+        return sha256_of(fh)
+
+
+def store_file(model_id: int, filename: str, src: BinaryIO) -> tuple[str, int, str]:
+    """Speichert die Datei unter files/<model_id>/; gibt (relativer Pfad, Größe, SHA-256) zurück."""
     target_dir = files_dir() / str(model_id)
     target_dir.mkdir(parents=True, exist_ok=True)
     name = safe_filename(filename)
@@ -40,9 +58,12 @@ def store_file(model_id: int, filename: str, src: BinaryIO) -> tuple[str, int]:
     while target.exists():
         n += 1
         target = target_dir / f"{stem} ({n}){suffix}"
+    digest = hashlib.sha256()
     with target.open("wb") as out:
-        shutil.copyfileobj(src, out)
-    return str(target.relative_to(files_dir())), target.stat().st_size
+        while chunk := src.read(CHUNK):
+            digest.update(chunk)
+            out.write(chunk)
+    return str(target.relative_to(files_dir())), target.stat().st_size, digest.hexdigest()
 
 
 def absolute_path(stored_path: str) -> Path:
