@@ -104,7 +104,7 @@ def test_import_api_roundtrip(client):
 
     first = send()
     assert first["skipped"] is False
-    assert send() == {"id": first["id"], "skipped": True}
+    assert send() == {"id": first["id"], "skipped": True, "reason": "path"}
 
     plan = client.post("/api/import/plan", json={"paths": PATHS}).json()
     m = next(x for x in plan["models"] if x["title"] == "Schale Astra L")
@@ -118,3 +118,48 @@ def test_import_page_renders(client):
     r = client.get("/import")
     assert r.status_code == 200
     assert "webkitdirectory" in r.text
+
+
+def _import(client, source_path, files, title="X"):
+    return client.post(
+        "/api/import/model",
+        data={"source_path": source_path, "title": title, "tags": "", "status": ""},
+        files=[("files", (name, io.BytesIO(content))) for name, content in files],
+    ).json()
+
+
+def test_import_skips_moved_file_by_content(client):
+    first = _import(client, "Alt/teil.3mf", [("teil.3mf", b"inhalt-a")])
+    assert first["skipped"] is False
+    # gleiche Datei, neuer Ordner und neuer Name
+    moved = _import(client, "Neu/teil umbenannt.3mf", [("teil umbenannt.3mf", b"inhalt-a")])
+    assert moved == {"id": first["id"], "skipped": True, "reason": "content"}
+    # anderer Inhalt wird importiert
+    other = _import(client, "Neu/anders.3mf", [("anders.3mf", b"inhalt-b")])
+    assert other["skipped"] is False
+    # Bilder zählen nicht: gleiche 3D-Datei mit neuem Foto ist trotzdem ein Duplikat
+    again = _import(client, "Neu2/teil.3mf", [("teil.3mf", b"inhalt-a"), ("foto.jpg", b"\xff\xd8neu")])
+    assert again["reason"] == "content"
+
+
+def test_detail_shows_duplicates(client):
+    a = client.post("/models", data={"title": "Eins"}, files=[("files", ("x.stl", io.BytesIO(b"same")))], follow_redirects=False)
+    b = client.post("/models", data={"title": "Zwei"}, files=[("files", ("y.stl", io.BytesIO(b"same")))], follow_redirects=False)
+    page = client.get(b.headers["location"]).text
+    assert "Gleicher Inhalt auch hier" in page and "Eins" in page
+    assert "Gleicher Inhalt" not in client.get("/models/new").text
+
+
+def test_backfill_hashes_for_existing_files(client, tmp_path):
+    import hashlib
+    import sqlite3
+
+    _import(client, "a.stl", [("a.stl", b"alt")])
+    db.reset_engine()
+    con = sqlite3.connect(tmp_path / "db.sqlite3")
+    con.execute("UPDATE files SET sha256 = NULL")
+    con.commit()
+    con.close()
+    client.get("/")  # Engine neu aufbauen -> Migration läuft
+    con = sqlite3.connect(tmp_path / "db.sqlite3")
+    assert con.execute("SELECT sha256 FROM files").fetchone()[0] == hashlib.sha256(b"alt").hexdigest()

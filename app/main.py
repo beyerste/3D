@@ -21,7 +21,7 @@ from .db import get_session
 from .importer import parse_renames, plan_import
 from .models import STATUSES, File, Model, Tag
 from .config import files_dir
-from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, store_file
+from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, sha256_of, store_file
 from .thumbnails import (
     MAX_THUMBNAIL_BYTES,
     extract_3mf_thumbnail,
@@ -202,6 +202,27 @@ def create_model(
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
 
+def _add_file(model: Model, upload: UploadFile) -> File:
+    stored_path, size, digest = store_file(model.id, upload.filename, upload.file)
+    file = File(
+        filename=Path(stored_path).name,
+        stored_path=stored_path,
+        size=size,
+        kind=file_kind(upload.filename),
+        sha256=digest,
+    )
+    model.files.append(file)
+    return file
+
+
+def _known_model_ids(session: Session, digests: list[str]) -> dict[str, int]:
+    """Prüfsumme -> ID eines Modells, das eine Datei mit diesem Inhalt schon hat."""
+    if not digests:
+        return {}
+    rows = session.execute(select(File.sha256, File.model_id).where(File.sha256.in_(digests))).all()
+    return {digest: model_id for digest, model_id in rows}
+
+
 def _save_model(
     session: Session,
     title: str,
@@ -218,15 +239,7 @@ def _save_model(
     session.add(model)
     session.flush()  # ID für den Ablageordner
     for upload in uploads:
-        stored_path, size = store_file(model.id, upload.filename, upload.file)
-        model.files.append(
-            File(
-                filename=Path(stored_path).name,
-                stored_path=stored_path,
-                size=size,
-                kind=file_kind(upload.filename),
-            )
-        )
+        _add_file(model, upload)
     session.commit()
     if not _first_image(model):
         _try_3mf_thumbnail(model)
@@ -275,9 +288,15 @@ def import_model(
         return JSONResponse({"error": "Unbekannter Status"}, status_code=400)
     existing = session.scalar(select(Model).where(Model.source_path == source_path))
     if existing is not None:
-        return {"id": existing.id, "skipped": True}
+        return {"id": existing.id, "skipped": True, "reason": "path"}
+    # Gleicher Inhalt schon vorhanden (z. B. Datei verschoben oder umbenannt)?
+    model_uploads = [u for u in uploads if file_kind(u.filename) == "model"] or uploads
+    digests = [sha256_of(u.file) for u in model_uploads]
+    known = _known_model_ids(session, digests)
+    if digests and all(d in known for d in digests):
+        return {"id": known[digests[0]], "skipped": True, "reason": "content"}
     model = _save_model(session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path)
-    return {"id": model.id, "skipped": False}
+    return {"id": model.id, "skipped": False, "reason": None}
 
 
 def _get_model(session: Session, model_id: int) -> Model:
@@ -350,10 +369,7 @@ def update_model(
             _remove_file(f)
             model.files.remove(f)
     for upload in uploads:
-        stored_path, size = store_file(model.id, upload.filename, upload.file)
-        model.files.append(
-            File(filename=Path(stored_path).name, stored_path=stored_path, size=size, kind=file_kind(upload.filename))
-        )
+        _add_file(model, upload)
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
@@ -394,6 +410,16 @@ def model_detail(model_id: int, request: Request, session: DbSession):
         raise HTTPException(404, "Modell nicht gefunden")
     viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
     images = [f for f in model.files if f.kind == "image"]
+    digests = [f.sha256 for f in model.files if f.sha256]
+    duplicates = []
+    if digests:
+        rows = session.execute(
+            select(File.filename, Model.id, Model.title)
+            .join(Model, File.model_id == Model.id)
+            .where(File.sha256.in_(digests), File.model_id != model.id)
+            .order_by(Model.title)
+        ).all()
+        duplicates = [{"filename": r[0], "model_id": r[1], "title": r[2]} for r in rows]
     return templates.TemplateResponse(
         request,
         "detail.html",
@@ -401,6 +427,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "model": model,
             "viewable": viewable,
             "images": images,
+            "duplicates": duplicates,
             "needs_thumbnail": not (has_thumbnail(model.id) or _first_image(model)),
         },
     )

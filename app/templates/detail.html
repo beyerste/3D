@@ -85,6 +85,14 @@
 <section class="description">{{ model.description }}</section>
 {% endif %}
 <h2>Dateien</h2>
+{% if duplicates %}
+<div class="notice">
+  <strong>Gleicher Inhalt auch hier:</strong>
+  <ul>
+    {% for d in duplicates %}<li>{{ d.filename }} in <a href="/models/{{ d.model_id }}">{{ d.title }}</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
 <table class="files">
   <thead><tr><th>Name</th><th>Art</th><th>Größe</th><th></th></tr></thead>
   <tbody>

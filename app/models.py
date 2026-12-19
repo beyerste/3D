@@ -67,6 +67,7 @@ class File(Base):
     stored_path: Mapped[str] = mapped_column(String(500))  # relativ zu files_dir()
     size: Mapped[int] = mapped_column(Integer, default=0)
     kind: Mapped[str] = mapped_column(String(20), default="other")  # model | image | other
+    sha256: Mapped[str | None] = mapped_column(String(64), index=True, default=None)
 
     model: Mapped[Model] = relationship(back_populates="files")
 
