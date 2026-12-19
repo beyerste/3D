@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #f6f7f9; --fg: #1d2330; --muted: #6b7280; --card: #fff;
   --accent: #2563eb; --border: #e3e6eb; --tag: #eef2ff; --tag-fg: #3730a3;
@@ -75,3 +76,46 @@ a.tag:hover { background: #e0e7ff; }
 .linklike { background: none; color: var(--accent); padding: 0; text-decoration: underline; font-size: inherit; }
 .notice { background: #fef9c3; color: #713f12; border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; }
 .notice ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+/* Tag-Editor */
+.tag-editor { position: relative; font-weight: normal; }
+.tag-box { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; min-height: 2.4rem; padding: 0.3rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: text; }
+.tag-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+.tag-field { flex: 1 1 8rem; border: 0; outline: 0; font: inherit; padding: 0.2rem; min-width: 6rem; }
+.chip-tag { display: inline-flex; align-items: center; gap: 0.2rem; background: var(--tag); color: var(--tag-fg); border-radius: 999px; padding: 0.1rem 0.25rem 0.1rem 0.65rem; font-size: 0.85rem; }
+.chip-x { background: none; color: inherit; padding: 0 0.35rem; font-size: 1rem; line-height: 1; border-radius: 999px; }
+.chip-x:hover { background: #c7d2fe; }
+.tag-menu { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); list-style: none; margin: 0; padding: 0.25rem; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); max-height: 260px; overflow: auto; }
+.tag-menu li { display: flex; justify-content: space-between; padding: 0.35rem 0.55rem; border-radius: 4px; cursor: pointer; }
+.tag-menu li.active, .tag-menu li:hover { background: #eef2ff; }
+.tag-menu .count { color: var(--muted); font-size: 0.8rem; }
+.tag-popular { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin-top: 0.4rem; }
+.tag-suggest { background: #fff; color: var(--tag-fg); border: 1px dashed #a5b4fc; border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.8rem; }
+.tag-suggest:hover { background: var(--tag); }
+.form-field { display: grid; gap: 0.3rem; }
+.field-label { font-weight: 600; }
+.navlink { margin-right: 0.75rem; color: var(--fg); text-decoration: none; font-weight: 500; }
+.navlink:hover { color: var(--accent); }
+.tag-inline { display: grid; gap: 0.5rem; max-width: 640px; margin: 0.4rem 0 0.8rem; }
+/* Auswahl-Modus */
+.card { position: relative; }
+.select-box { display: none; position: absolute; top: 0.7rem; left: 0.7rem; width: 1.2rem; height: 1.2rem; z-index: 2; pointer-events: none; }
+body.selecting .select-box { display: block; }
+body.selecting .card { cursor: pointer; }
+body.selecting .card a { pointer-events: none; }
+.card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+body.selecting main { padding-bottom: 14rem; }
+.bulk-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.06); padding: 0.75rem 1.5rem; display: grid; gap: 0.6rem; }
+.bulk-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; max-width: 1100px; margin: 0 auto; width: 100%; }
+.bulk-row .spacer { flex: 1; }
+.bulk-tags { flex: 1 1 280px; }
+.bulk-bar select { font: inherit; padding: 0.45rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.bulk-bar .tag-menu { top: auto; bottom: calc(100% + 2px); }
+.merge-options { display: grid; gap: 0.2rem; margin: 0.4rem 0 0.6rem; max-height: 140px; overflow: auto; }
+.merge-options label { font-weight: normal; }
+#bulk-msg:empty { display: none; }
+.success { background: #dcfce7; color: #166534; padding: 0.6rem 0.9rem; border-radius: 6px; }
+.tag-filter { font: inherit; padding: 0.45rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; width: min(100%, 320px); margin-bottom: 0.75rem; }
+.tag-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); }
+.tag-table th, .tag-table td { text-align: left; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--border); }
+.inline-row { display: flex; gap: 0.4rem; }
+.inline-row input { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; flex: 1; min-width: 8rem; }

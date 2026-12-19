@@ -11,12 +11,10 @@
   <label>Beschreibung
     <textarea name="description" rows="6">{{ model.description }}</textarea>
   </label>
-  <label>Tags <span class="muted small">(durch Komma getrennt)</span>
-    <input type="text" name="tags" list="tag-list" value="{{ model.tags|map(attribute='name')|join(', ') }}">
-    <datalist id="tag-list">
-      {% for name in all_tags %}<option value="{{ name }}">{% endfor %}
-    </datalist>
-  </label>
+  <div class="form-field">
+    <span class="field-label">Tags</span>
+    <input type="text" name="tags" data-tag-input value="{{ model.tags|map(attribute='name')|join(', ') }}">
+  </div>
   <label>Status
     <select name="status">
       {% for key, label in statuses.items() %}

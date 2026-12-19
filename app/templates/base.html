@@ -15,10 +15,14 @@
 <body>
   <header>
     <a class="brand" href="/">3D-Druckvorlagen</a>
-    <nav><a class="button secondary" href="/import">Ordner importieren</a> <a class="button" href="/models/new">+ Hochladen</a></nav>
+    <nav><a class="navlink" href="/tags">Tags</a> <a class="button secondary" href="/import">Ordner importieren</a> <a class="button" href="/models/new">+ Hochladen</a></nav>
   </header>
   <main>
     {% block content %}{% endblock %}
   </main>
+  <script type="module">
+    import { enhanceAll } from "/static/tags.js";
+    enhanceAll();
+  </script>
 </body>
 </html>

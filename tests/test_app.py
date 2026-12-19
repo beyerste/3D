@@ -59,8 +59,8 @@ def test_create_and_view_model(client):
 def test_tags_are_shared_between_models(client):
     upload(client, [("a.stl", b"a")], tags="Küche")
     upload(client, [("b.3mf", b"b")], tags="küche, Bad")
-    page = client.get("/models/new").text
-    assert "Vorhandene Tags: Bad, Küche" in page
+    tags = client.get("/api/tags").json()["tags"]
+    assert [(t["name"], t["count"]) for t in tags] == [("Bad", 1), ("Küche", 2)]
 
 
 def test_title_defaults_to_filename(client):

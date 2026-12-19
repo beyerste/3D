@@ -20,9 +20,12 @@
 
 <div class="title-row">
   <h1>{% if filtered %}{{ models|length }} von {{ total }} Modellen{% else %}Alle Modelle <span class="muted">({{ total }})</span>{% endif %}</h1>
+  <div class="actions">
+  {% if models %}<button type="button" class="button secondary" id="select-toggle">Auswählen</button>{% endif %}
   {% if not filtered and models|length > previews|length %}
   <a class="small" href="/thumbnails">{{ models|length - previews|length }} ohne Vorschaubild – jetzt erzeugen</a>
   {% endif %}
+  </div>
 </div>
 
 {% if facets %}
@@ -44,7 +47,8 @@
 {% else %}
 <ul class="grid">
   {% for model in models %}
-  <li class="card">
+  <li class="card" data-id="{{ model.id }}" data-title="{{ model.title }}">
+    <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen">
     <a href="/models/{{ model.id }}" class="thumb">
       {% if model.id in previews %}<img src="/models/{{ model.id }}/preview" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
     </a>
@@ -59,4 +63,121 @@
   {% endfor %}
 </ul>
 {% endif %}
+
+<div class="bulk-bar" id="bulk-bar" hidden>
+  <div class="bulk-row">
+    <strong id="bulk-count">0 ausgewählt</strong>
+    <button type="button" class="linklike small" id="bulk-all">Alle angezeigten auswählen</button>
+    <button type="button" class="linklike small" id="bulk-none">Auswahl leeren</button>
+    <span class="spacer"></span>
+    <button type="button" class="button secondary" id="bulk-done">Fertig</button>
+  </div>
+  <div class="bulk-row">
+    <div class="bulk-tags"><input type="text" id="bulk-tag-input" data-placeholder="Tags wählen …"></div>
+    <button type="button" id="bulk-add">Tags hinzufügen</button>
+    <button type="button" class="button secondary" id="bulk-remove">Tags entfernen</button>
+    <select id="bulk-status" aria-label="Status">
+      <option value="">Status setzen …</option>
+      {% for key, label in statuses.items() %}<option value="{{ key or '-' }}">{{ label if key else 'kein Status' }}</option>{% endfor %}
+    </select>
+    <button type="button" class="button secondary" id="bulk-merge">Zusammenführen …</button>
+  </div>
+  <div class="bulk-row" id="merge-panel" hidden>
+    <div>
+      <p><strong>Zu einem Modell zusammenführen.</strong> Alle Dateien, Tags und Beschreibungen landen im Modell, dessen Titel du behältst:</p>
+      <div id="merge-options" class="merge-options"></div>
+      <div class="actions">
+        <button type="button" id="merge-confirm">Zusammenführen</button>
+        <button type="button" class="button secondary" id="merge-cancel">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+  <p class="small" id="bulk-msg"></p>
+</div>
+
+<script type="module">
+  import { TagEditor } from "/static/tags.js";
+  const $ = (id) => document.getElementById(id);
+  const bar = $("bulk-bar");
+  const toggle = $("select-toggle");
+  if (toggle) {
+    const cards = [...document.querySelectorAll(".card[data-id]")];
+    const selected = new Set();
+    let editor = null;
+
+    function update() {
+      cards.forEach((c) => {
+        const on = selected.has(c.dataset.id);
+        c.classList.toggle("selected", on);
+        c.querySelector(".select-box").checked = on;
+      });
+      $("bulk-count").textContent = selected.size + " ausgewählt";
+      const none = selected.size === 0;
+      ["bulk-add", "bulk-remove", "bulk-status"].forEach((id) => ($(id).disabled = none));
+      $("bulk-merge").disabled = selected.size < 2;
+      if (selected.size < 2) $("merge-panel").hidden = true;
+    }
+    function setMode(on) {
+      document.body.classList.toggle("selecting", on);
+      bar.hidden = !on;
+      toggle.textContent = on ? "Auswahl beenden" : "Auswählen";
+      if (on && !editor) editor = new TagEditor($("bulk-tag-input"), { popular: 6 });
+      if (!on) { selected.clear(); update(); }
+    }
+    toggle.addEventListener("click", () => setMode(bar.hidden));
+    $("bulk-done").addEventListener("click", () => setMode(false));
+    $("bulk-all").addEventListener("click", () => { cards.forEach((c) => selected.add(c.dataset.id)); update(); });
+    $("bulk-none").addEventListener("click", () => { selected.clear(); update(); });
+
+    for (const card of cards) {
+      card.addEventListener("click", (e) => {
+        if (!document.body.classList.contains("selecting")) return;
+        e.preventDefault();
+        const id = card.dataset.id;
+        selected.has(id) ? selected.delete(id) : selected.add(id);
+        update();
+      });
+    }
+
+    async function send(url, body) {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { $("bulk-msg").textContent = "Fehler: " + res.status; return null; }
+      return res.json();
+    }
+    const ids = () => [...selected].map(Number);
+    async function tags(mode) {
+      editor.commitPending();
+      if (!editor.tags.length) { $("bulk-msg").textContent = "Bitte zuerst Tags wählen."; return; }
+      const body = { ids: ids(), add_tags: mode === "add" ? editor.tags : [], remove_tags: mode === "remove" ? editor.tags : [] };
+      if (await send("/api/models/bulk", body)) location.reload();
+    }
+    $("bulk-add").addEventListener("click", () => tags("add"));
+    $("bulk-remove").addEventListener("click", () => tags("remove"));
+    $("bulk-status").addEventListener("change", async (e) => {
+      const v = e.target.value;
+      if (!v) return;
+      if (await send("/api/models/bulk", { ids: ids(), status: v === "-" ? "" : v })) location.reload();
+    });
+
+    $("bulk-merge").addEventListener("click", () => {
+      const box = $("merge-options");
+      box.replaceChildren();
+      cards.filter((c) => selected.has(c.dataset.id)).forEach((c, i) => {
+        const label = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio"; radio.name = "merge-target"; radio.value = c.dataset.id; radio.checked = i === 0;
+        label.append(radio, " " + c.dataset.title);
+        box.append(label);
+      });
+      $("merge-panel").hidden = false;
+    });
+    $("merge-cancel").addEventListener("click", () => ($("merge-panel").hidden = true));
+    $("merge-confirm").addEventListener("click", async () => {
+      const target = Number(document.querySelector("input[name=merge-target]:checked").value);
+      const data = await send("/api/models/merge", { ids: ids(), target_id: target });
+      if (data) location.href = "/models/" + data.id;
+    });
+    update();
+  }
+</script>
 {% endblock %}

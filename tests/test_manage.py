@@ -69,7 +69,7 @@ def test_edit_model(client):
     assert r.status_code == 303
     page = client.get(f"/models/{model_id}").text
     assert "<h1>Neu</h1>" in page and "Text" in page and "Zwei" in page and "foto.jpg" in page
-    assert "Eins" not in client.get("/models/new").text  # verwaister Tag entfernt
+    assert "Eins" not in client.get("/api/tags").text  # verwaister Tag entfernt
 
     # Datei entfernen
     r = client.post(
@@ -97,7 +97,7 @@ def test_delete_model(client):
     assert r.status_code == 303
     assert client.get(f"/models/{model_id}").status_code == 404
     assert not (client.data_dir / "files" / str(model_id)).exists()
-    assert "Temp" not in client.get("/models/new").text
+    assert "Temp" not in client.get("/api/tags").text
 
 
 def test_password_protection(client, monkeypatch):
