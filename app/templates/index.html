@@ -1,12 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Alle Modelle <span class="muted">({{ models|length }})</span></h1>
+<div class="title-row">
+  <h1>Alle Modelle <span class="muted">({{ models|length }})</span></h1>
+  {% if models|length > previews|length %}
+  <a class="small" href="/thumbnails">{{ models|length - previews|length }} ohne Vorschaubild – jetzt erzeugen</a>
+  {% endif %}
+</div>
 {% if not models %}
   <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen.</a></p>
 {% else %}
 <ul class="grid">
   {% for model in models %}
   <li class="card">
+    <a href="/models/{{ model.id }}" class="thumb">
+      {% if model.id in previews %}<img src="/models/{{ model.id }}/preview" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
+    </a>
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
     {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
     {% if model.description %}<p class="desc">{{ model.description|truncate(140) }}</p>{% endif %}

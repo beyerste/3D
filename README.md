@@ -6,7 +6,7 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 
 - [x] Schritt 1: Grundgerüst (Hochladen, Übersicht, Detailseite, Download, Tags, Status)
 - [x] Schritt 2: Ordner-Import (Ordner → Tags, Bündel-Ordner, Status „zu drucken“)
-- [ ] Schritt 3: 3D-Vorschau und Vorschaubilder
+- [x] Schritt 3: 3D-Vorschau (STL, 3MF, OBJ) und Vorschaubilder
 - [ ] Schritt 4: Filter/Suche, Bearbeiten/Löschen, Installation als LXC-Container auf Proxmox
 
 ## Lokal starten
@@ -34,6 +34,13 @@ vorher, welche Modelle mit welchen Tags entstehen:
 
 Regeln im Detail: `app/importer.py`.
 
+## 3D-Vorschau und Vorschaubilder
+
+- Die Detailseite zeigt STL-, 3MF- und OBJ-Dateien drehbar an (three.js, lokal unter `app/static/vendor/three`).
+- Vorschaubilder in der Übersicht: Foto aus den Dateien, sonst das in 3MF-Dateien eingebettete
+  Plattenbild (Bambu Studio, OrcaSlicer, PrusaSlicer), sonst ein vom Browser gerendertes Bild.
+- „ohne Vorschaubild – jetzt erzeugen“ in der Übersicht rendert alle fehlenden Bilder auf einmal.
+
 ## Tests
 
 ```bash
@@ -45,5 +52,7 @@ Regeln im Detail: `app/importer.py`.
 - `app/main.py` – Routen (FastAPI)
 - `app/models.py` – Datenmodell: Modell, Datei, Tag
 - `app/importer.py` – Regeln für den Ordner-Import
+- `app/thumbnails.py` – Vorschaubilder (3MF auslesen, gerenderte Bilder speichern)
+- `app/static/viewer.js` – 3D-Ansicht
 - `app/storage.py` – Dateiablage unter `data/files/<modell-id>/`, Tag-Hilfen
 - `app/templates/`, `app/static/` – Oberfläche
