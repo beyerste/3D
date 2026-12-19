@@ -56,7 +56,7 @@ def absolute_path(stored_path: str) -> Path:
 def parse_tags(raw: str) -> list[str]:
     """'Autos, Mazda MX5 , autos' -> ['Autos', 'Mazda MX5'] (ohne Duplikate, Groß/klein egal)."""
     seen: dict[str, str] = {}
-    for part in raw.split(","):
+    for part in unicodedata.normalize("NFC", raw).split(","):
         name = " ".join(part.split())
         if name and name.lower() not in seen:
             seen[name.lower()] = name[:100]

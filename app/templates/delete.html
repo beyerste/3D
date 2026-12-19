@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Löschen – {{ model.title }}{% endblock %}
+{% block content %}
+<p><a href="/models/{{ model.id }}">← Zurück zum Modell</a></p>
+<h1>„{{ model.title }}“ löschen?</h1>
+<p>Das Modell und seine {{ model.files|length }} Datei{{ "" if model.files|length == 1 else "en" }} werden endgültig vom Server gelöscht.</p>
+<form method="post" action="/models/{{ model.id }}/delete" class="actions">
+  <button type="submit" class="danger">Endgültig löschen</button>
+  <a class="button secondary" href="/models/{{ model.id }}">Abbrechen</a>
+</form>
+{% endblock %}

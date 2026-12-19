@@ -1,0 +1,22 @@
+[Unit]
+Description=3D-Druckvorlagen (Web-App)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=druck3d
+Group=druck3d
+EnvironmentFile=/etc/3d-druckvorlagen.env
+WorkingDirectory=/opt/3d-druckvorlagen
+ExecStart=/bin/sh -c 'exec /opt/3d-druckvorlagen/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips="*"'
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/3d-druckvorlagen
+
+[Install]
+WantedBy=multi-user.target

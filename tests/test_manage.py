@@ -1,0 +1,110 @@
+import base64
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.main import app
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    db.reset_engine()
+    with TestClient(app) as c:
+        c.data_dir = tmp_path
+        yield c
+    db.reset_engine()
+
+
+def create(client, title, tags="", status="", name="teil.stl", content=b"solid\nendsolid\n", description=""):
+    r = client.post(
+        "/models",
+        data={"title": title, "tags": tags, "status": status, "description": description},
+        files=[("files", (name, io.BytesIO(content)))],
+        follow_redirects=False,
+    )
+    return int(r.headers["location"].rsplit("/", 1)[1])
+
+
+def titles(html):
+    import re
+    return re.findall(r'class="card-title">([^<]+)<', html)
+
+
+def test_search_and_filters(client):
+    create(client, "Ladekabelhalter", "Autos, Mazda 6e", description="Für den Mennekes-Stecker")
+    create(client, "Schlüsselanhänger", "Autos, Mazda MX5", status="zu_drucken")
+    create(client, "Lappenhalter", "Küche", name="Lappen+Halter.3mf")
+
+    assert set(titles(client.get("/?q=halter").text)) == {"Ladekabelhalter", "Lappenhalter"}
+    assert titles(client.get("/?q=mennekes").text) == ["Ladekabelhalter"]
+    assert titles(client.get("/?q=lappen halter").text) == ["Lappenhalter"]  # Dateiname mit +
+    assert set(titles(client.get("/?tag=Autos").text)) == {"Ladekabelhalter", "Schlüsselanhänger"}
+    assert titles(client.get("/?tag=autos&tag=Mazda+MX5").text) == ["Schlüsselanhänger"]
+    assert titles(client.get("/?status=zu_drucken").text) == ["Schlüsselanhänger"]
+    page = client.get("/?tag=Autos").text
+    assert "2 von 3 Modellen" in page
+    assert "Mazda 6e" in page and "Küche" not in page  # Facetten nur aus Treffern
+
+
+def test_umlaut_normalization(client):
+    nfd = "Ku\u0308che"  # so liefert macOS manche Ordnernamen
+    create(client, "A", nfd)
+    create(client, "B", "Küche")
+    assert set(titles(client.get("/?tag=Küche").text)) == {"A", "B"}
+
+
+def test_edit_model(client):
+    model_id = create(client, "Alt", "Eins")
+    r = client.post(
+        f"/models/{model_id}/edit",
+        data={"title": "Neu", "description": "Text", "tags": "Zwei", "status": "gedruckt"},
+        files=[("files", ("foto.jpg", io.BytesIO(b"\xff\xd8x")))],
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    page = client.get(f"/models/{model_id}").text
+    assert "<h1>Neu</h1>" in page and "Text" in page and "Zwei" in page and "foto.jpg" in page
+    assert "Eins" not in client.get("/models/new").text  # verwaister Tag entfernt
+
+    # Datei entfernen
+    r = client.post(
+        f"/models/{model_id}/edit",
+        data={"title": "Neu", "tags": "Zwei", "remove_files": "2"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "foto.jpg" not in client.get(f"/models/{model_id}").text
+    assert not list((client.data_dir / "files" / str(model_id)).glob("foto*"))
+
+
+def test_edit_validation(client):
+    model_id = create(client, "X")
+    r = client.post(f"/models/{model_id}/edit", data={"title": "X", "remove_files": "1"})
+    assert r.status_code == 400 and "mindestens eine Datei" in r.text
+    r = client.post(f"/models/{model_id}/edit", data={"title": "  "})
+    assert r.status_code == 400
+
+
+def test_delete_model(client):
+    model_id = create(client, "Weg", "Temp")
+    assert "endgültig" in client.get(f"/models/{model_id}/delete").text
+    r = client.post(f"/models/{model_id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+    assert client.get(f"/models/{model_id}").status_code == 404
+    assert not (client.data_dir / "files" / str(model_id)).exists()
+    assert "Temp" not in client.get("/models/new").text
+
+
+def test_password_protection(client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    assert client.get("/").status_code == 401
+    assert client.get("/static/style.css").status_code == 401
+    bad = base64.b64encode(b"admin:falsch").decode()
+    assert client.get("/", headers={"Authorization": f"Basic {bad}"}).status_code == 401
+    good = base64.b64encode(b"admin:geheim").decode()
+    assert client.get("/", headers={"Authorization": f"Basic {good}"}).status_code == 200
