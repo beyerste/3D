@@ -9,10 +9,37 @@
     <a class="button danger" href="/models/{{ model.id }}/delete">Löschen</a>
   </div>
 </div>
-<div class="meta">
+<div class="meta" id="tag-view">
   {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
   {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
+  <button type="button" class="linklike small" id="tag-edit-btn">{{ "Tags ändern" if model.tags else "+ Tags hinzufügen" }}</button>
 </div>
+<div id="tag-edit" class="tag-inline" hidden>
+  <input type="text" id="tag-edit-input" value="{{ model.tags|map(attribute='name')|join(', ') }}">
+  <div class="actions">
+    <button type="button" id="tag-save">Speichern</button>
+    <button type="button" class="button secondary" id="tag-cancel">Abbrechen</button>
+  </div>
+</div>
+<script type="module">
+  import { TagEditor } from "/static/tags.js";
+  const view = document.getElementById("tag-view"), edit = document.getElementById("tag-edit");
+  let editor = null;
+  document.getElementById("tag-edit-btn").addEventListener("click", () => {
+    view.hidden = true; edit.hidden = false;
+    if (!editor) editor = new TagEditor(document.getElementById("tag-edit-input"));
+    editor.field.focus();
+  });
+  document.getElementById("tag-cancel").addEventListener("click", () => { edit.hidden = true; view.hidden = false; });
+  document.getElementById("tag-save").addEventListener("click", async () => {
+    editor.commitPending();
+    const res = await fetch("/api/models/{{ model.id }}/tags", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tags: editor.tags }),
+    });
+    if (res.ok) location.reload();
+  });
+</script>
 {% if viewable %}
 <section class="viewer-wrap">
   <div id="viewer" class="viewer"

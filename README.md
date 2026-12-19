@@ -72,6 +72,14 @@ Regeln im Detail: `app/importer.py`.
   Plattenbild (Bambu Studio, OrcaSlicer, PrusaSlicer), sonst ein vom Browser gerendertes Bild.
 - „ohne Vorschaubild – jetzt erzeugen“ in der Übersicht rendert alle fehlenden Bilder auf einmal.
 
+## Tags und Zusammenführen
+
+- Tags werden als Chips eingegeben: tippen, Vorschlag mit Enter übernehmen, × entfernt. „Häufig“ zeigt die meistgenutzten Tags.
+- Auf der Detailseite lassen sich die Tags direkt über „Tags ändern“ anpassen.
+- In der Übersicht „Auswählen“ klicken, Karten anklicken und dann für alle Tags hinzufügen/entfernen, den Status setzen
+  oder sie **zu einem Modell zusammenführen** (Dateien, Tags und Beschreibungen wandern in das Modell, dessen Titel du behältst).
+- Unter „Tags“ (oben) Tags umbenennen, zusammenführen (auf einen vorhandenen Namen umbenennen) oder löschen.
+
 ## Tests
 
 ```bash

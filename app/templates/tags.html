@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Tags – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Tags <span class="muted">({{ tags|length }})</span></h1>
+<p class="muted">Umbenennen auf einen Namen, den es schon gibt, führt die beiden Tags zusammen.
+  Löschen entfernt den Tag nur von den Modellen, die Modelle bleiben erhalten.</p>
+{% if msg %}<p class="success">{{ msg }}</p>{% endif %}
+{% if not tags %}
+<p class="empty">Noch keine Tags.</p>
+{% else %}
+<input type="search" id="tag-filter" class="tag-filter" placeholder="Tags filtern …" aria-label="Tags filtern">
+<table class="tag-table">
+  <thead><tr><th>Tag</th><th>Modelle</th><th>Umbenennen / zusammenführen</th><th></th></tr></thead>
+  <tbody>
+  {% for t in tags %}
+    <tr data-name="{{ t.name|lower }}">
+      <td><a class="tag" href="/?tag={{ t.name|urlencode }}">{{ t.name }}</a></td>
+      <td>{{ t.count }}</td>
+      <td>
+        <form method="post" action="/tags/{{ t.id }}/rename" class="inline-row">
+          <input type="text" name="name" value="{{ t.name }}" list="tag-names" aria-label="Neuer Name für {{ t.name }}" required>
+          <button type="submit" class="button small">Speichern</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/tags/{{ t.id }}/delete">
+          <button type="submit" class="button small danger">Löschen</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<datalist id="tag-names">{% for t in tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+<script>
+  document.getElementById("tag-filter").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const row of document.querySelectorAll(".tag-table tbody tr")) {
+      row.hidden = q && !row.dataset.name.includes(q);
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

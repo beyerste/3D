@@ -1,0 +1,105 @@
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.main import app
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    db.reset_engine()
+    with TestClient(app) as c:
+        c.data_dir = tmp_path
+        yield c
+    db.reset_engine()
+
+
+def create(client, title, tags="", files=None, description="", status=""):
+    files = files or [(f"{title}.stl", title.encode())]
+    r = client.post(
+        "/models",
+        data={"title": title, "tags": tags, "description": description, "status": status},
+        files=[("files", (n, io.BytesIO(c))) for n, c in files],
+        follow_redirects=False,
+    )
+    return int(r.headers["location"].rsplit("/", 1)[1])
+
+
+def tag_names(client, model_id=None):
+    if model_id is None:
+        return {t["name"]: t["count"] for t in client.get("/api/tags").json()["tags"]}
+    return client.post(f"/api/models/{model_id}/tags", json={"tags": []}).json()
+
+
+def test_set_tags_api(client):
+    m = create(client, "A", "Alt")
+    r = client.post(f"/api/models/{m}/tags", json={"tags": ["Küche", "küche", " Halter "]})
+    assert r.json() == {"tags": ["Küche", "Halter"]}
+    assert tag_names(client) == {"Halter": 1, "Küche": 1}  # "Alt" ist verwaist und weg
+
+
+def test_bulk_add_remove_status(client):
+    a, b, c = create(client, "A", "X"), create(client, "B", "X, Y"), create(client, "C")
+    r = client.post("/api/models/bulk", json={"ids": [a, b], "add_tags": ["Neu"], "remove_tags": ["x"]})
+    assert r.json() == {"updated": 2}
+    assert tag_names(client) == {"Neu": 2, "Y": 1}
+    client.post("/api/models/bulk", json={"ids": [a, c], "status": "gedruckt"})
+    page = client.get("/?status=gedruckt").text
+    assert page.count('class="card"') == 2
+    assert client.post("/api/models/bulk", json={"ids": [a], "status": "quatsch"}).status_code == 400
+
+
+def test_merge_models(client):
+    a = create(client, "Teil A", "Autos", description="Erster", status="zu_drucken")
+    b = create(client, "Teil B", "Mazda, autos", files=[("b.stl", b"bbb"), ("foto.jpg", b"\xff\xd8x")], description="Zweiter")
+    c = create(client, "Teil C", "", files=[("Teil A.stl", b"ccc")])  # gleicher Dateiname wie in A
+    r = client.post("/api/models/merge", json={"ids": [a, b, c], "target_id": b})
+    assert r.json() == {"id": b}
+    assert client.get(f"/models/{a}").status_code == 404
+    assert client.get(f"/models/{c}").status_code == 404
+    page = client.get(f"/models/{b}").text
+    for name in ("Teil A.stl", "Teil A (2).stl", "b.stl", "foto.jpg"):
+        assert name in page
+    assert "Erster" in page and "Zweiter" in page and "zu drucken" in page
+    assert tag_names(client) == {"Autos": 1, "Mazda": 1}
+    assert not (client.data_dir / "files" / str(a)).exists()
+    # Dateien sind noch abrufbar
+    ids = [int(x) for x in __import__("re").findall(r"/files/(\d+)/download", page)]
+    contents = {client.get(f"/files/{i}/download").content for i in ids}
+    assert {b"Teil A", b"ccc", b"bbb"} <= contents
+
+
+def test_merge_validation(client):
+    a = create(client, "A")
+    assert client.post("/api/models/merge", json={"ids": [a], "target_id": a}).status_code == 400
+    assert client.post("/api/models/merge", json={"ids": [a, 99], "target_id": 5}).status_code == 400
+
+
+def test_rename_merge_delete_tag(client):
+    create(client, "A", "Sontiges")
+    create(client, "B", "Sonstiges")
+    create(client, "C", "Werkezug")
+    tags = {t["name"]: t["id"] for t in client.get("/api/tags").json()["tags"]}
+
+    r = client.post(f"/tags/{tags['Werkezug']}/rename", data={"name": "Werkzeug"})
+    assert "heißt jetzt" in r.text
+    r = client.post(f"/tags/{tags['Sontiges']}/rename", data={"name": "sonstiges"}, follow_redirects=True)
+    assert "zusammengeführt" in r.text
+    assert tag_names(client) == {"Sonstiges": 2, "Werkzeug": 1}
+
+    r = client.post(f"/tags/{tags['Werkezug']}/delete", follow_redirects=True)
+    assert "gelöscht" in r.text
+    assert tag_names(client) == {"Sonstiges": 2}
+    assert client.get("/").text.count('class="card"') == 3  # Modelle bleiben
+
+
+def test_tags_page_and_editor_assets(client):
+    create(client, "A", "Küche")
+    assert "Küche" in client.get("/tags").text
+    assert client.get("/static/tags.js").status_code == 200
+    assert "data-tag-input" in client.get("/models/new").text

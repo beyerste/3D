@@ -8,6 +8,7 @@ import os
 import secrets
 import shutil
 import unicodedata
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -19,9 +20,18 @@ from sqlalchemy.orm import Session, selectinload
 
 from .db import get_session
 from .importer import parse_renames, plan_import
-from .models import STATUSES, File, Model, Tag
+from .models import STATUSES, File, Model, Tag, model_tags
 from .config import files_dir
-from .storage import absolute_path, file_kind, get_or_create_tags, parse_tags, sha256_of, store_file
+from .storage import (
+    absolute_path,
+    file_kind,
+    get_or_create_tags,
+    parse_tags,
+    move_stored_file,
+    sha256_of,
+    store_file,
+    tag_key,
+)
 from .thumbnails import (
     MAX_THUMBNAIL_BYTES,
     extract_3mf_thumbnail,
@@ -104,7 +114,7 @@ def index(
     ).all()
     total = len(models)
     words = [w.replace("+", " ").replace("_", " ") for w in _norm(q).split()]
-    selected = {_norm(t) for t in tag if t.strip()}
+    selected = {tag_key(t) for t in tag if t.strip()}
     if words:
         models = [m for m in models if _matches(m, words)]
     if selected:
@@ -401,6 +411,146 @@ def delete_model(model_id: int, session: DbSession):
     shutil.rmtree(files_dir() / str(model_id), ignore_errors=True)
     delete_thumbnail(model_id)
     return RedirectResponse("/", status_code=303)
+
+
+# --- Tags ----------------------------------------------------------------------
+
+
+def _tag_counts(session: Session) -> list[dict]:
+    rows = session.execute(
+        select(Tag.id, Tag.name, func.count(model_tags.c.model_id))
+        .outerjoin(model_tags, model_tags.c.tag_id == Tag.id)
+        .group_by(Tag.id)
+        .order_by(func.lower(Tag.name))
+    ).all()
+    return [{"id": r[0], "name": r[1], "count": r[2]} for r in rows]
+
+
+@app.get("/api/tags")
+def api_tags(session: DbSession):
+    return {"tags": _tag_counts(session)}
+
+
+class TagsBody(BaseModel):
+    tags: list[str]
+
+
+@app.post("/api/models/{model_id}/tags")
+def api_set_tags(model_id: int, body: TagsBody, session: DbSession):
+    model = _get_model(session, model_id)
+    model.tags = get_or_create_tags(session, parse_tags(",".join(body.tags)))
+    session.flush()
+    _delete_orphan_tags(session)
+    session.commit()
+    return {"tags": [t.name for t in model.tags]}
+
+
+class BulkBody(BaseModel):
+    ids: list[int]
+    add_tags: list[str] = []
+    remove_tags: list[str] = []
+    status: str | None = None
+
+
+@app.post("/api/models/bulk")
+def api_bulk(body: BulkBody, session: DbSession):
+    if body.status is not None and body.status not in STATUSES:
+        raise HTTPException(400, "Unbekannter Status")
+    models = session.scalars(select(Model).where(Model.id.in_(body.ids))).all()
+    add = get_or_create_tags(session, parse_tags(",".join(body.add_tags)))
+    remove = {tag_key(t) for t in body.remove_tags}
+    for model in models:
+        current = [t for t in model.tags if t.key not in remove]
+        for tag in add:
+            if tag not in current:
+                current.append(tag)
+        model.tags = current
+        if body.status is not None:
+            model.status = body.status
+    session.flush()
+    _delete_orphan_tags(session)
+    session.commit()
+    return {"updated": len(models)}
+
+
+class MergeBody(BaseModel):
+    ids: list[int]
+    target_id: int
+
+
+@app.post("/api/models/merge")
+def api_merge(body: MergeBody, session: DbSession):
+    """Führt mehrere Modelle zu einem zusammen (Dateien, Tags, Beschreibungen)."""
+    ids = list(dict.fromkeys(body.ids))
+    if body.target_id not in ids or len(ids) < 2:
+        raise HTTPException(400, "Mindestens zwei Modelle inkl. Ziel auswählen")
+    target = _get_model(session, body.target_id)
+    sources = [m for m in session.scalars(select(Model).where(Model.id.in_(ids))).all() if m.id != target.id]
+    descriptions = [target.description] if target.description else []
+    for src in sources:
+        for f in list(src.files):
+            f.stored_path = move_stored_file(f.stored_path, target.id)
+            f.filename = Path(f.stored_path).name
+            f.model = target
+        for tag in src.tags:
+            if tag not in target.tags:
+                target.tags.append(tag)
+        if src.description and src.description not in descriptions:
+            descriptions.append(src.description)
+        if not target.status and src.status:
+            target.status = src.status
+        session.flush()
+        session.delete(src)
+        delete_thumbnail(src.id)
+        shutil.rmtree(files_dir() / str(src.id), ignore_errors=True)
+    target.description = "\n\n".join(descriptions)
+    session.commit()
+    if not (has_thumbnail(target.id) or _first_image(target)):
+        _try_3mf_thumbnail(target)
+    return {"id": target.id}
+
+
+@app.get("/tags", response_class=HTMLResponse)
+def tags_page(request: Request, session: DbSession, msg: str = ""):
+    return templates.TemplateResponse(
+        request, "tags.html", {"tags": _tag_counts(session), "msg": msg}
+    )
+
+
+@app.post("/tags/{tag_id}/rename")
+def rename_tag(tag_id: int, session: DbSession, name: Annotated[str, Form()] = ""):
+    tag = session.get(Tag, tag_id)
+    if tag is None:
+        raise HTTPException(404, "Tag nicht gefunden")
+    new_name = " ".join(unicodedata.normalize("NFC", name).split())[:100]
+    if not new_name:
+        return RedirectResponse("/tags?msg=" + quote("Bitte einen Namen angeben."), status_code=303)
+    key = tag_key(new_name)
+    other = session.scalar(select(Tag).where(Tag.key == key, Tag.id != tag.id))
+    if other is not None:
+        # Zusammenführen: alle Modelle bekommen den vorhandenen Tag
+        for model in list(tag.models):
+            if other not in model.tags:
+                model.tags.append(other)
+            model.tags.remove(tag)
+        session.delete(tag)
+        msg = f"„{tag.name}“ wurde mit „{other.name}“ zusammengeführt."
+    else:
+        msg = f"„{tag.name}“ heißt jetzt „{new_name}“."
+        tag.name, tag.key = new_name, key
+    session.commit()
+    return RedirectResponse("/tags?msg=" + quote(msg), status_code=303)
+
+
+@app.post("/tags/{tag_id}/delete")
+def delete_tag(tag_id: int, session: DbSession):
+    tag = session.get(Tag, tag_id)
+    if tag is None:
+        raise HTTPException(404, "Tag nicht gefunden")
+    name = tag.name
+    session.delete(tag)
+    session.commit()
+    return RedirectResponse("/tags?msg=" + quote(f"„{name}“ wurde gelöscht."), status_code=303)
 
 
 @app.get("/models/{model_id}", response_class=HTMLResponse)

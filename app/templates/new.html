@@ -13,15 +13,10 @@
   <label>Beschreibung
     <textarea name="description" rows="5">{{ form.description or '' }}</textarea>
   </label>
-  <label>Tags <span class="muted small">(durch Komma getrennt)</span>
-    <input type="text" name="tags" list="tag-list" value="{{ form.tags or '' }}" placeholder="z. B. Küche, Halter">
-    <datalist id="tag-list">
-      {% for name in all_tags %}<option value="{{ name }}">{% endfor %}
-    </datalist>
-  </label>
-  {% if all_tags %}
-  <p class="muted small">Vorhandene Tags: {{ all_tags|join(", ") }}</p>
-  {% endif %}
+  <div class="form-field">
+    <span class="field-label">Tags</span>
+    <input type="text" name="tags" data-tag-input value="{{ form.tags or '' }}" data-placeholder="Tag eingeben, z. B. Küche …">
+  </div>
   <label>Status
     <select name="status">
       {% for key, label in statuses.items() %}
