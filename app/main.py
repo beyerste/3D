@@ -108,6 +108,10 @@ def _title_sort_key(model: Model) -> list:
     return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", title) if part]
 
 
+FILTER_COOKIE = "uebersicht"
+FILTER_COOKIE_AGE = 365 * 24 * 3600
+
+
 @app.get("/", response_class=HTMLResponse)
 def index(
     request: Request,
@@ -118,6 +122,14 @@ def index(
     sort: str = "az",
     notags: str = "",
 ):
+    # Zuletzt gewählte Filter merken: "/" ohne Parameter (Logo, „Zur Übersicht“,
+    # nach dem Löschen) stellt sie wieder her. Links innerhalb der Übersicht
+    # tragen immer mindestens sort=…, setzen also bewusst neu.
+    query = request.url.query
+    if not query:
+        saved = request.cookies.get(FILTER_COOKIE, "")
+        if saved:
+            return RedirectResponse("/?" + saved, status_code=303)
     models = session.scalars(
         select(Model)
         .options(selectinload(Model.tags), selectinload(Model.files))
@@ -152,7 +164,7 @@ def index(
     ]
     thumbs = thumbnail_ids()
     previews = {m.id for m in models if m.id in thumbs or _first_image(m)}
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request,
         "index.html",
         {
@@ -170,6 +182,8 @@ def index(
             "sort": sort,
         },
     )
+    response.set_cookie(FILTER_COOKIE, query, max_age=FILTER_COOKIE_AGE, httponly=True, samesite="lax")
+    return response
 
 
 VIEWABLE = {".stl", ".3mf", ".obj"}

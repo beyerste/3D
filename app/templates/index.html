@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% macro tag_url(add=None, remove=None) -%}
-/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if sort != "az" %}sort={{ sort }}&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}
 {%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
 {% macro notags_url(on) -%}
-/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if sort != "az" %}sort={{ sort }}&{% endif %}{% if on %}notags=1{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if on %}notags=1{% endif %}
 {%- endmacro %}
 {% block content %}
 <div class="list-head" id="list-head">
@@ -24,7 +24,7 @@
   {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
   {% if notags %}<input type="hidden" name="notags" value="1">{% endif %}
   <button type="submit">Suchen</button>
-  {% if filtered %}<a href="/{% if sort != 'az' %}?sort={{ sort }}{% endif %}" class="small">Filter zurücksetzen</a>{% endif %}
+  {% if filtered %}<a href="/?sort={{ sort }}" class="small">Filter zurücksetzen</a>{% endif %}
 </form>
 
 <div class="title-row">
@@ -58,7 +58,7 @@
 {% if not total %}
   <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a> oder <a href="/import">einen Ordner importieren</a>.</p>
 {% elif not models %}
-  <p class="empty">Keine Treffer. <a href="/">Filter zurücksetzen</a></p>
+  <p class="empty">Keine Treffer. <a href="/?sort={{ sort }}">Filter zurücksetzen</a></p>
 {% else %}
 <ul class="grid">
   {% for model in models %}
