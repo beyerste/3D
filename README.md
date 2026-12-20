@@ -109,6 +109,15 @@ GitHub Actions (`.github/workflows/ci.yml`) führt bei jedem Push auf `main` und
 unter Python 3.11 (Debian 12) und 3.13 (Debian 13) aus und prüft `deploy/install.sh` mit shellcheck sowie die
 JavaScript-Dateien auf Syntaxfehler.
 
+## Versionen und Releases
+
+Versionen verwaltet [release-please](https://github.com/googleapis/release-please):
+
+- PR-Titel folgen [Conventional Commits](https://www.conventionalcommits.org/de/), z. B. `feat: Suche nach Material` oder `fix: Absturz beim Import`. Beim Squash-Merge wird der Titel zur Commit-Nachricht; die Prüfung „PR-Titel“ achtet darauf.
+- `feat:` erhöht die mittlere Stelle (1.**1**.0), `fix:`/`perf:` die letzte (1.0.**1**), `feat!:` oder `BREAKING CHANGE:` die erste. `docs:`, `chore:`, `ci:`, `test:`, `refactor:` erzeugen kein Release.
+- Nach jedem Merge auf `main` hält release-please einen PR „chore: Release x.y.z“ mit `CHANGELOG.md` und neuer Version aktuell. Wird er gemergt, entstehen Tag `vX.Y.Z` und ein GitHub-Release.
+- Die Version steht in `app/__init__.py`, unten auf jeder Seite und in der Ausgabe von `install.sh`.
+
 ## Aufbau
 
 - `app/main.py` – Routen (FastAPI)

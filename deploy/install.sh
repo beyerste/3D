@@ -97,6 +97,7 @@ fi
 # Installierten Stand anzeigen: letzter Merge (Commit) auf ${BRANCH}
 NEW_REV="$(git -C "${APP_DIR}" rev-parse --short HEAD)"
 echo
+echo "  Version:             $(sed -n 's/^__version__ = "\(.*\)".*/\1/p' "${APP_DIR}/app/__init__.py")"
 echo "  Installierter Stand: $(git -C "${APP_DIR}" log -1 --date=format:'%d.%m.%Y %H:%M' --format='%h vom %cd')"
 echo "  Letzter Merge:       $(git -C "${APP_DIR}" log -1 --format='%s')"
 if [[ -n "${OLD_REV}" && "${OLD_REV}" != "${NEW_REV}" ]]; then

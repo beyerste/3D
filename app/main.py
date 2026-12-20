@@ -32,6 +32,7 @@ from .auth import (
     validate_password,
     verify_password,
 )
+from . import __version__
 from .db import get_session, open_session
 from .importer import parse_renames, plan_import
 from .models import STATUSES, File, Model, Tag, User, model_tags
@@ -58,7 +59,7 @@ from .thumbnails import (
 
 BASE_DIR = Path(__file__).parent
 
-app = FastAPI(title="3D-Druckvorlagen")
+app = FastAPI(title="3D-Druckvorlagen", version=__version__)
 
 
 PUBLIC_PATHS = {"/login"}
@@ -102,6 +103,7 @@ def _asset_version() -> str:
 
 
 templates.env.globals["asset_version"] = _asset_version()
+templates.env.globals["app_version"] = __version__
 
 
 def _filesize(num: int) -> str:
