@@ -15,6 +15,9 @@
     <span class="field-label">Tags</span>
     <input type="text" name="tags" data-tag-input value="{{ model.tags|map(attribute='name')|join(', ') }}">
   </div>
+  <label>Filament <span class="muted small">(kommagetrennt, z. B. „PLA, PETG“)</span>
+    <input type="text" name="filaments" maxlength="200" value="{{ model.filament_list|join(', ') }}">
+  </label>
   <label>Status
     <select name="status">
       {% for key, label in statuses.items() %}

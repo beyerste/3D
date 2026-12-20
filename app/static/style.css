@@ -188,3 +188,12 @@ body.lb-open { overflow: hidden; }
   .lb-next { right: 1rem; margin: 0; }
   .lb-img { max-height: calc(100vh - 9rem); }
 }
+
+/* Filament: eigene Kennzeichnung, getrennt von den Tags */
+.filament { display: inline-block; border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.8rem; font-weight: 600; background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; text-decoration: none; }
+.filament:hover { background: #fed7aa; }
+.filament.selected { background: #ea580c; color: #fff; border-color: #ea580c; }
+.filament .count { font-weight: normal; opacity: 0.75; }
+.filament-facets { align-items: center; margin-bottom: 0.5rem; }
+.facet-label { font-size: 0.8rem; color: var(--muted); margin-right: 0.2rem; }
+.card .filament + .filament { margin-left: 0.25rem; }

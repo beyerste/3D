@@ -1,15 +1,19 @@
 {% extends "base.html" %}
 {% macro tag_url(add=None, remove=None) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}
 {%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
 {% macro private_url(on) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}
 {%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if on %}privat=1{% endif %}
 {%- endmacro %}
 {% macro notags_url(on) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}{% if on %}notags=1{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}{% if on %}notags=1{% endif %}
+{%- endmacro %}
+{% macro filament_url(value) -%}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}{% if private_only %}privat=1&{% endif %}
+{%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if value %}filament={{ value|urlencode }}{% endif %}
 {%- endmacro %}
 {% block content %}
 <div class="list-head" id="list-head">
@@ -27,6 +31,7 @@
   </select>
   {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
   {% if notags %}<input type="hidden" name="notags" value="1">{% endif %}
+  {% if filament %}<input type="hidden" name="filament" value="{{ filament }}">{% endif %}
   {% if private_only %}<input type="hidden" name="privat" value="1">{% endif %}
   <button type="submit">Suchen</button>
   {% if filtered %}<a href="/?sort={{ sort }}" class="small">Filter zurücksetzen</a>{% endif %}
@@ -42,6 +47,17 @@
   </div>
 </div>
 
+{% if filament_facets or filament %}
+<div class="facets filament-facets">
+  <span class="facet-label">Filament</span>
+  {% if filament %}
+  <a class="filament selected" href="{{ filament_url(none) }}" title="Filter entfernen">{{ filament }} ×</a>
+  {% endif %}
+  {% for name, count in filament_facets if name != filament %}
+  <a class="filament" href="{{ filament_url(name) }}">{{ name }} <span class="count">{{ count }}</span></a>
+  {% endfor %}
+</div>
+{% endif %}
 {% if facets or notags or (untagged and not selected_tags) or private_count %}
 <div class="facets">
   {% if private_only %}
@@ -81,6 +97,7 @@
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
     {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
     {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
+    {% for f in model.filament_list %}<a class="filament" href="{{ filament_url(f) }}" title="Filament">{{ f }}</a>{% endfor %}
     {% if model.description %}<p class="desc">{{ model.description|truncate(140) }}</p>{% endif %}
     <div class="tags">
       {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
