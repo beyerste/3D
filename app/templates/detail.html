@@ -53,6 +53,7 @@
     </button>
     {% endif %}
   </div>
+  <div id="plate-switch" class="file-switch plate-switch" hidden></div>
   <div id="viewer-tools" class="viewer-tools" hidden>
     <div class="viewer-tool"><span class="viewer-tool-label">Farbe</span><span id="vt-colors" class="swatches"></span></div>
     <label class="viewer-tool"><span class="viewer-tool-label">Material</span><select id="vt-material"></select></label>
@@ -157,6 +158,26 @@
     document.getElementById("viewer-tools").hidden = false;
   }
 
+  // Projekte mit mehreren Druckplatten: Platte auswählen (Standard: Platte 1).
+  function buildPlates() {
+    const box = document.getElementById("plate-switch");
+    box.replaceChildren();
+    box.hidden = !viewer.plates.length;
+    if (!viewer.plates.length) return;
+    const entries = viewer.plates.map((p, i) => [p.name, i]).concat([["Alle Platten", -1]]);
+    for (const [name, index] of entries) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = name;
+      b.classList.toggle("active", index === viewer.plate);
+      b.addEventListener("click", () => {
+        viewer.showPlate(index);
+        box.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+        updateInfo();
+      });
+      box.append(b);
+    }
+  }
+
   async function ensureViewer() {
     if (viewer) return;
     lib = await import("/static/viewer.js?v={{ asset_version }}");
@@ -193,6 +214,7 @@
       await ensureViewer();
       const obj = await lib.loadObject("/files/" + btn.dataset.fileId + "/view", lib.extOf(btn.dataset.name));
       viewer.setObject(obj);
+      buildPlates();
       updateInfo();
       msg.textContent = "";
       if (needsThumb) {
