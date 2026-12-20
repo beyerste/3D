@@ -107,5 +107,10 @@ def test_parse_tags():
 def test_assets_use_relative_urls(client):
     # Hinter einem HTTPS-Reverse-Proxy dürfen keine absoluten http://-Adressen entstehen
     page = client.get("/", headers={"host": "3d.example.de"}).text
-    assert 'href="/static/style.css"' in page
+    assert 'href="/static/style.css?v=' in page
     assert "http://" not in page
+
+
+def test_static_files_are_revalidated(client):
+    response = client.get("/static/viewer.js")
+    assert response.headers["cache-control"] == "no-cache"

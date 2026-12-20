@@ -1,5 +1,6 @@
 """Web-App zum Verwalten von 3D-Druckvorlagen."""
 
+import hashlib
 from pathlib import Path
 from typing import Annotated
 
@@ -69,7 +70,11 @@ async def login_required(request: Request, call_next):
     request.state.user = None
     request.state.auth_active = False
     if request.url.path.startswith("/static/"):
-        return await call_next(request)
+        response = await call_next(request)
+        # Browser (v. a. Safari) sollen nach einem Update nicht mit alten Skripten weiterlaufen:
+        # immer kurz nachfragen, unverändert kommt dann nur ein 304 zurück.
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
     with open_session() as session:
         ensure_initial_admin(session)
         if user_count(session):
@@ -85,6 +90,18 @@ async def login_required(request: Request, call_next):
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def _asset_version() -> str:
+    """Kurzer Hash über die eigenen Skripte/Styles, als ?v=… an deren URLs (Cache-Busting nach Updates)."""
+    digest = hashlib.sha256()
+    for path in sorted((BASE_DIR / "static").glob("*.*")):
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+templates.env.globals["asset_version"] = _asset_version()
 
 
 def _filesize(num: int) -> str:
