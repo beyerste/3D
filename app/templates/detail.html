@@ -53,6 +53,14 @@
     </button>
     {% endif %}
   </div>
+  <div id="viewer-tools" class="viewer-tools" hidden>
+    <div class="viewer-tool"><span class="viewer-tool-label">Farbe</span><span id="vt-colors" class="swatches"></span></div>
+    <label class="viewer-tool"><span class="viewer-tool-label">Material</span><select id="vt-material"></select></label>
+    <label class="viewer-tool"><span class="viewer-tool-label">Licht</span><select id="vt-light"></select></label>
+    <label class="viewer-tool"><input type="checkbox" id="vt-shadow"> Schatten</label>
+    <label class="viewer-tool"><span class="viewer-tool-label">Druckbett</span><select id="vt-bed"></select></label>
+  </div>
+  <p id="viewer-info" class="small muted viewer-info" hidden></p>
   <p id="viewer-msg" class="viewer-msg"></p>
   {% if viewable|length > 1 %}
   <div class="file-switch" id="file-switch">
@@ -78,13 +86,93 @@
   const BIG = 60 * 1024 * 1024;
   let lib = null, viewer = null;
 
+  // Darstellung (Farbe, Material, Licht, Schatten, Druckbett) merkt sich der Browser.
+  const STORE = "darstellung";
+  function loadSettings() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(STORE, JSON.stringify(s)); } catch {}
+  }
+
+  function updateInfo() {
+    const info = document.getElementById("viewer-info");
+    const d = viewer.dimensions();
+    if (!d) { info.hidden = true; return; }
+    const mm = (v) => (v < 10 ? v.toFixed(1) : Math.round(v)).toString().replace(".", ",");
+    let text = "Maße: " + mm(d.x) + " × " + mm(d.y) + " × " + mm(d.z) + " mm (B × T × H)";
+    const fits = viewer.fitsBed();
+    if (fits === true) text += " · passt aufs Druckbett";
+    if (fits === false) text += " · größer als das Druckbett";
+    info.textContent = text;
+    info.classList.toggle("warn", fits === false);
+    info.hidden = false;
+  }
+
+  function buildTools() {
+    const s = viewer.settings;
+    const set = (changes) => {
+      viewer.setSettings(changes);
+      const { color, material, light, shadow, bed } = viewer.settings;
+      saveSettings({ color, material, light, shadow, bed });
+      markColor();
+      updateInfo();
+    };
+    const colors = document.getElementById("vt-colors");
+    for (const c of lib.COLORS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "swatch"; b.dataset.color = c.id; b.title = c.name;
+      if (c.id === "original") { b.classList.add("swatch-original"); b.textContent = "Original"; b.title = "Farben aus der Datei"; }
+      else b.style.background = c.id;
+      b.addEventListener("click", () => set({ color: c.id }));
+      colors.append(b);
+    }
+    const custom = document.createElement("input");
+    custom.type = "color"; custom.className = "swatch-custom"; custom.title = "Eigene Farbe";
+    custom.value = s.color.startsWith("#") ? s.color : "#4f7cff";
+    custom.addEventListener("input", () => set({ color: custom.value }));
+    colors.append(custom);
+    function markColor() {
+      const cur = viewer.settings.color;
+      let known = false;
+      colors.querySelectorAll(".swatch").forEach((b) => {
+        const on = b.dataset.color === cur;
+        known ||= on;
+        b.classList.toggle("active", on);
+      });
+      custom.classList.toggle("active", !known);
+    }
+    const fill = (id, entries, key) => {
+      const sel = document.getElementById(id);
+      for (const [value, e] of Object.entries(entries)) sel.add(new Option(e.name, value, false, value === s[key]));
+      sel.addEventListener("change", () => set({ [key]: sel.value }));
+    };
+    fill("vt-material", lib.MATERIALS, "material");
+    fill("vt-light", lib.LIGHTS, "light");
+    fill("vt-bed", lib.BEDS, "bed");
+    const shadow = document.getElementById("vt-shadow");
+    shadow.checked = !!s.shadow;
+    shadow.addEventListener("change", () => set({ shadow: shadow.checked }));
+    markColor();
+    document.getElementById("viewer-tools").hidden = false;
+  }
+
   async function ensureViewer() {
     if (viewer) return;
     lib = await import("/static/viewer.js");
     if (poster) poster.remove();
     hint.hidden = false;
-    viewer = new lib.Viewer(box, { preserveDrawingBuffer: true });
+    const saved = loadSettings();
+    // Unbekannte Werte (z. B. aus einer älteren Version) ignorieren.
+    const settings = { bed: "bambu256" };
+    if (typeof saved.color === "string" && (saved.color === "original" || /^#[0-9a-f]{6}$/i.test(saved.color))) settings.color = saved.color;
+    if (saved.material in lib.MATERIALS) settings.material = saved.material;
+    if (saved.light in lib.LIGHTS) settings.light = saved.light;
+    if (saved.bed in lib.BEDS) settings.bed = saved.bed;
+    if (typeof saved.shadow === "boolean") settings.shadow = saved.shadow;
+    viewer = new lib.Viewer(box, { preserveDrawingBuffer: true, settings });
     viewer.animate();
+    buildTools();
   }
 
   async function show(btn, force = false) {
@@ -105,6 +193,7 @@
       await ensureViewer();
       const obj = await lib.loadObject("/files/" + btn.dataset.fileId + "/view", lib.extOf(btn.dataset.name));
       viewer.setObject(obj);
+      updateInfo();
       msg.textContent = "";
       if (needsThumb) {
         needsThumb = false;
