@@ -103,3 +103,25 @@ def test_tags_page_and_editor_assets(client):
     assert "Küche" in client.get("/tags").text
     assert client.get("/static/tags.js").status_code == 200
     assert "data-tag-input" in client.get("/models/new").text
+
+
+def test_filter_untagged(client):
+    create(client, "Mit Tag", tags="Deko")
+    create(client, "Ohne Tag A")
+    create(client, "Ohne Tag B")
+    page = client.get("/").text
+    assert "Ohne Tags <span class=\"count\">2</span>" in page
+
+    page = client.get("/?notags=1").text
+    assert "Ohne Tag A" in page and "Ohne Tag B" in page
+    assert "Mit Tag" not in page
+    assert "2 von 3 Modellen" in page
+    assert "Ohne Tags ×" in page
+
+    # zusammen mit Suche
+    page = client.get("/?notags=1&q=B").text
+    assert "Ohne Tag B" in page and "Ohne Tag A" not in page
+
+    # ein gewählter Tag hat Vorrang
+    page = client.get("/?notags=1&tag=Deko").text
+    assert "Mit Tag" in page and "Ohne Tag A" not in page

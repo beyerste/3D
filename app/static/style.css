@@ -67,6 +67,7 @@ a.tag { text-decoration: none; }
 a.tag:hover { background: #e0e7ff; }
 .tag .count { color: #6366f1; font-size: 0.75rem; margin-left: 0.15rem; }
 .tag.selected { background: var(--tag-fg); color: #fff; }
+.tag.untagged:not(.selected) { background: #fff; border: 1px dashed #a5b4fc; }
 .actions { display: flex; gap: 0.5rem; align-items: center; }
 .button.danger, button.danger { background: #dc2626; color: #fff; border: 0; }
 .file-list { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; }
