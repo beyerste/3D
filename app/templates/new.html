@@ -24,6 +24,9 @@
       {% endfor %}
     </select>
   </label>
+  {% if request.state.user %}
+  <label class="check"><input type="checkbox" name="private" value="1" {% if form.private %}checked{% endif %}> Privat <span class="muted small">(nur für dich sichtbar)</span></label>
+  {% endif %}
   <button type="submit">Speichern</button>
 </form>
 {% endblock %}

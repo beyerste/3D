@@ -41,6 +41,8 @@ class Model(Base):
     # Herkunft beim Ordner-Import (relativer Pfad), verhindert doppelte Importe
     source_path: Mapped[str | None] = mapped_column(String(1000), unique=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Gesetzt = privat: nur dieser Benutzer sieht das Modell
+    private_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
 
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
@@ -48,6 +50,10 @@ class Model(Base):
     tags: Mapped[list["Tag"]] = relationship(
         secondary=model_tags, back_populates="models", order_by="Tag.name"
     )
+
+    @property
+    def is_private(self) -> bool:
+        return self.private_owner_id is not None
 
     @property
     def status_label(self) -> str:

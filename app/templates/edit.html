@@ -22,6 +22,9 @@
       {% endfor %}
     </select>
   </label>
+  {% if request.state.user %}
+  <label class="check"><input type="checkbox" name="private" value="1" {% if model.is_private %}checked{% endif %}> Privat <span class="muted small">(nur für dich sichtbar)</span></label>
+  {% endif %}
   <fieldset class="file-list">
     <legend>Dateien <span class="muted small">(Haken = entfernen)</span></legend>
     {% for f in model.files %}
