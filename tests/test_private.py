@@ -100,13 +100,13 @@ def test_deleted_users_private_models_go_to_admin(clients):
 
 def test_import_private(clients):
     admin, anna = clients
-    r = anna.post(
+    r = admin.post(
         "/api/import/model",
         data={"source_path": "Deko/vase.stl", "title": "Vase", "private": "1"},
         files=[("files", ("vase.stl", io.BytesIO(b"solid vase\nendsolid\n")))],
     )
     assert r.json()["skipped"] is False
-    assert titles(anna) == ["Vase"] and titles(admin) == []
+    assert titles(admin) == ["Vase"] and titles(anna) == []
 
 
 def test_no_private_option_without_login(tmp_path, monkeypatch):
