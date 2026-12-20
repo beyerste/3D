@@ -242,12 +242,16 @@
 {% if images or embedded %}
 <section class="gallery">
   {% for img in images %}
-  <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
+  <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener" title="{{ img.filename }}"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
   {% endfor %}
   {% for img in embedded %}
   <a href="{{ img.url }}" target="_blank" rel="noopener" title="{{ img.label }} aus {{ img.file }}"><img src="{{ img.url }}" alt="{{ img.label }} aus {{ img.file }}" loading="lazy"></a>
   {% endfor %}
 </section>
+<script type="module">
+  import { initLightbox } from "/static/lightbox.js?v={{ asset_version }}";
+  initLightbox(document.querySelector(".gallery"));
+</script>
 {% endif %}
 {% if model.description %}
 <section class="description">{{ model.description }}</section>
