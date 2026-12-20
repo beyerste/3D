@@ -44,7 +44,14 @@
 <section class="viewer-wrap">
   <div id="viewer" class="viewer"
        data-model-id="{{ model.id }}"
-       data-needs-thumbnail="{{ 'true' if needs_thumbnail else 'false' }}"></div>
+       data-needs-thumbnail="{{ 'true' if needs_thumbnail else 'false' }}">
+    {% if not needs_thumbnail %}
+    <button type="button" id="viewer-poster" class="viewer-poster" title="3D-Ansicht laden">
+      <img src="/models/{{ model.id }}/preview" alt="Vorschaubild von {{ model.title }}">
+      <span class="viewer-poster-label">3D-Ansicht laden</span>
+    </button>
+    {% endif %}
+  </div>
   <p id="viewer-msg" class="viewer-msg"></p>
   {% if viewable|length > 1 %}
   <div class="file-switch" id="file-switch">
@@ -56,17 +63,28 @@
   {% set f = viewable[0] %}
   <div hidden id="file-switch"><button type="button" class="chip" data-file-id="{{ f.id }}" data-name="{{ f.filename }}" data-size="{{ f.size }}">{{ f.filename }}</button></div>
   {% endif %}
-  <p class="muted small">Ziehen zum Drehen, Mausrad zum Zoomen, rechte Maustaste zum Verschieben.</p>
+  <p class="muted small" id="viewer-hint"{% if not needs_thumbnail %} hidden{% endif %}>Ziehen zum Drehen, Mausrad zum Zoomen, rechte Maustaste zum Verschieben.</p>
 </section>
 <script type="module">
-  import { Viewer, loadObject, extOf } from "/static/viewer.js";
+  // Die 3D-Ansicht (three.js + Modelldatei) wird erst geladen, wenn sie gebraucht wird:
+  // Gibt es ein Vorschaubild, wird zuerst nur dieses gezeigt.
   const box = document.getElementById("viewer");
   const msg = document.getElementById("viewer-msg");
+  const hint = document.getElementById("viewer-hint");
+  const poster = document.getElementById("viewer-poster");
   const buttons = [...document.querySelectorAll("#file-switch button")];
-  const viewer = new Viewer(box, { preserveDrawingBuffer: true });
-  viewer.animate();
   let needsThumb = box.dataset.needsThumbnail === "true";
   const BIG = 60 * 1024 * 1024;
+  let lib = null, viewer = null;
+
+  async function ensureViewer() {
+    if (viewer) return;
+    lib = await import("/static/viewer.js");
+    if (poster) poster.remove();
+    hint.hidden = false;
+    viewer = new lib.Viewer(box, { preserveDrawingBuffer: true });
+    viewer.animate();
+  }
 
   async function show(btn, force = false) {
     buttons.forEach((b) => b.classList.toggle("active", b === btn));
@@ -83,7 +101,8 @@
     }
     msg.textContent = "Lade " + btn.dataset.name + " …";
     try {
-      const obj = await loadObject("/files/" + btn.dataset.fileId + "/view", extOf(btn.dataset.name));
+      await ensureViewer();
+      const obj = await lib.loadObject("/files/" + btn.dataset.fileId + "/view", lib.extOf(btn.dataset.name));
       viewer.setObject(obj);
       msg.textContent = "";
       if (needsThumb) {
@@ -98,7 +117,14 @@
   }
   buttons.forEach((b) => b.addEventListener("click", () => show(b)));
   const first = buttons.find((b) => b.dataset.name.toLowerCase().endsWith(".3mf")) || buttons[0];
-  if (first) show(first);
+  if (poster) {
+    if (buttons.length > 1) msg.textContent = "Datei anklicken, um sie in 3D anzusehen.";
+    poster.addEventListener("click", () => show(first));
+    // Vorschaubild fehlt doch (z. B. gelöscht): direkt die 3D-Ansicht laden.
+    poster.querySelector("img").addEventListener("error", () => { if (!viewer) show(first); });
+  } else if (first) {
+    show(first);
+  }
 </script>
 {% endif %}
 {% if images %}

@@ -51,6 +51,10 @@ progress { width: 100%; height: 1rem; }
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .viewer-wrap { margin: 1rem 0; }
 .viewer { width: 100%; height: min(60vh, 520px); border-radius: 10px; overflow: hidden; background: #f1f3f6; border: 1px solid var(--border); }
+.viewer-poster { position: relative; display: block; width: 100%; height: 100%; padding: 0; margin: 0; border: 0; border-radius: 0; background: #f1f3f6; cursor: pointer; }
+.viewer-poster img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.viewer-poster-label { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.95rem; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.viewer-poster:hover .viewer-poster-label { filter: brightness(1.1); }
 .viewer canvas { display: block; touch-action: none; }
 .viewer-msg { min-height: 1.2em; margin: 0.4rem 0; color: var(--muted); }
 .file-switch { display: flex; flex-wrap: wrap; gap: 0.4rem; }
