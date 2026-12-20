@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import (
@@ -100,6 +100,30 @@ templates.env.filters["filesize"] = _filesize
 DbSession = Annotated[Session, Depends(get_session)]
 
 
+# --- Private Modelle -------------------------------------------------------------
+
+
+def _viewer_id(request: Request) -> int | None:
+    user = request.state.user
+    return user.id if user is not None else None
+
+
+def _visible(request: Request):
+    """Bedingung für Modelle, die der angemeldete Benutzer sehen darf: öffentliche und eigene private."""
+    viewer = _viewer_id(request)
+    public = Model.private_owner_id.is_(None)
+    return public if viewer is None else or_(public, Model.private_owner_id == viewer)
+
+
+def _can_see(request: Request, model: Model) -> bool:
+    return model.private_owner_id is None or model.private_owner_id == _viewer_id(request)
+
+
+def _private_owner(request: Request, private: str | bool) -> int | None:
+    """Besitzer für ein als privat markiertes Modell (nur mit Anmeldung möglich)."""
+    return _viewer_id(request) if private else None
+
+
 def _norm(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
@@ -132,6 +156,7 @@ def index(
     status: str = "",
     sort: str = "az",
     notags: str = "",
+    privat: str = "",
 ):
     # Zuletzt gewählte Filter merken: "/" ohne Parameter (Logo, „Zur Übersicht“,
     # nach dem Löschen) stellt sie wieder her. Links innerhalb der Übersicht
@@ -143,6 +168,7 @@ def index(
             return RedirectResponse("/?" + saved, status_code=303)
     models = session.scalars(
         select(Model)
+        .where(_visible(request))
         .options(selectinload(Model.tags), selectinload(Model.files))
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
@@ -159,6 +185,10 @@ def index(
         models = [m for m in models if selected <= {t.key for t in m.tags}]
     if status:
         models = [m for m in models if m.status == status]
+    private_only = bool(privat)
+    private_count = sum(1 for m in models if m.is_private)
+    if private_only:
+        models = [m for m in models if m.is_private]
     untagged = sum(1 for m in models if not m.tags)
     if untagged_only:
         models = [m for m in models if not m.tags]
@@ -189,7 +219,9 @@ def index(
             "statuses": STATUSES,
             "notags": untagged_only,
             "untagged": untagged,
-            "filtered": bool(words or selected or status or untagged_only),
+            "private_only": private_only,
+            "private_count": private_count,
+            "filtered": bool(words or selected or status or untagged_only or private_only),
             "sort": sort,
         },
     )
@@ -217,7 +249,7 @@ def _try_3mf_thumbnail(model: Model) -> bool:
 
 @app.get("/models/new", response_class=HTMLResponse)
 def new_model(request: Request, session: DbSession):
-    all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+    all_tags = _tag_names(session, request)
     return templates.TemplateResponse(
         request,
         "new.html",
@@ -233,6 +265,7 @@ def create_model(
     description: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
+    private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
     uploads = [f for f in (files or []) if f.filename]
@@ -245,8 +278,8 @@ def create_model(
     elif status not in STATUSES:
         error = "Unbekannter Status."
     if error:
-        all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
-        form = {"title": title, "description": description, "tags": tags, "status": status}
+        all_tags = _tag_names(session, request)
+        form = {"title": title, "description": description, "tags": tags, "status": status, "private": bool(private)}
         return templates.TemplateResponse(
             request,
             "new.html",
@@ -254,7 +287,7 @@ def create_model(
             status_code=400,
         )
 
-    model = _save_model(session, title, description, tags, status, uploads)
+    model = _save_model(session, title, description, tags, status, uploads, private_owner_id=_private_owner(request, private))
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
 
@@ -287,9 +320,14 @@ def _save_model(
     status: str,
     uploads: list[UploadFile],
     source_path: str | None = None,
+    private_owner_id: int | None = None,
 ) -> Model:
     model = Model(
-        title=unicodedata.normalize("NFC", title)[:300], description=description.strip(), status=status, source_path=source_path
+        title=unicodedata.normalize("NFC", title)[:300],
+        description=description.strip(),
+        status=status,
+        source_path=source_path,
+        private_owner_id=private_owner_id,
     )
     model.tags = get_or_create_tags(session, parse_tags(tags))
     session.add(model)
@@ -330,11 +368,13 @@ def import_plan(body: PlanRequest, session: DbSession):
 
 @app.post("/api/import/model")
 def import_model(
+    request: Request,
     session: DbSession,
     source_path: Annotated[str, Form()],
     title: Annotated[str, Form()],
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
+    private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
     uploads = [f for f in (files or []) if f.filename]
@@ -351,13 +391,15 @@ def import_model(
     known = _known_model_ids(session, digests)
     if digests and all(d in known for d in digests):
         return {"id": known[digests[0]], "skipped": True, "reason": "content"}
-    model = _save_model(session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path)
+    model = _save_model(
+        session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path, _private_owner(request, private)
+    )
     return {"id": model.id, "skipped": False, "reason": None}
 
 
-def _get_model(session: Session, model_id: int) -> Model:
+def _get_model(session: Session, model_id: int, request: Request) -> Model:
     model = session.get(Model, model_id)
-    if model is None:
+    if model is None or not _can_see(request, model):
         raise HTTPException(404, "Modell nicht gefunden")
     return model
 
@@ -377,8 +419,8 @@ def _delete_orphan_tags(session: Session) -> None:
 
 @app.get("/models/{model_id}/edit", response_class=HTMLResponse)
 def edit_model(model_id: int, request: Request, session: DbSession):
-    model = _get_model(session, model_id)
-    all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+    model = _get_model(session, model_id, request)
+    all_tags = _tag_names(session, request)
     return templates.TemplateResponse(
         request,
         "edit.html",
@@ -396,9 +438,10 @@ def update_model(
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
     remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
+    private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
-    model = _get_model(session, model_id)
+    model = _get_model(session, model_id, request)
     uploads = [f for f in (files or []) if f.filename]
     remaining = [f for f in model.files if f.id not in remove_files]
     error = None
@@ -409,7 +452,7 @@ def update_model(
     elif not remaining and not uploads:
         error = "Ein Modell braucht mindestens eine Datei."
     if error:
-        all_tags = session.scalars(select(Tag.name).order_by(func.lower(Tag.name))).all()
+        all_tags = _tag_names(session, request)
         return templates.TemplateResponse(
             request,
             "edit.html",
@@ -419,6 +462,8 @@ def update_model(
     model.title = unicodedata.normalize("NFC", title.strip())[:300]
     model.description = description.strip()
     model.status = status
+    if request.state.user is not None:
+        model.private_owner_id = _private_owner(request, private)
     model.tags = get_or_create_tags(session, parse_tags(tags))
     for f in list(model.files):
         if f.id in remove_files:
@@ -435,21 +480,21 @@ def update_model(
 
 
 @app.post("/models/{model_id}/thumbnail/reset")
-def reset_thumbnail(model_id: int, session: DbSession):
-    _get_model(session, model_id)
+def reset_thumbnail(model_id: int, session: DbSession, request: Request):
+    _get_model(session, model_id, request)
     delete_thumbnail(model_id)
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
 
 @app.get("/models/{model_id}/delete", response_class=HTMLResponse)
 def confirm_delete(model_id: int, request: Request, session: DbSession):
-    model = _get_model(session, model_id)
+    model = _get_model(session, model_id, request)
     return templates.TemplateResponse(request, "delete.html", {"model": model})
 
 
 @app.post("/models/{model_id}/delete")
-def delete_model(model_id: int, session: DbSession):
-    model = _get_model(session, model_id)
+def delete_model(model_id: int, session: DbSession, request: Request):
+    model = _get_model(session, model_id, request)
     session.delete(model)
     session.flush()
     _delete_orphan_tags(session)
@@ -462,19 +507,32 @@ def delete_model(model_id: int, session: DbSession):
 # --- Tags ----------------------------------------------------------------------
 
 
-def _tag_counts(session: Session) -> list[dict]:
+def _tag_counts(session: Session, request: Request) -> list[dict]:
+    """Tags mit Anzahl sichtbarer Modelle. Tags, die nur an fremden privaten Modellen hängen, bleiben verborgen."""
+    visible = (
+        select(model_tags.c.tag_id, func.count().label("n"))
+        .join(Model, Model.id == model_tags.c.model_id)
+        .where(_visible(request))
+        .group_by(model_tags.c.tag_id)
+        .subquery()
+    )
+    used = select(model_tags.c.tag_id).distinct().scalar_subquery()
     rows = session.execute(
-        select(Tag.id, Tag.name, func.count(model_tags.c.model_id))
-        .outerjoin(model_tags, model_tags.c.tag_id == Tag.id)
-        .group_by(Tag.id)
+        select(Tag.id, Tag.name, func.coalesce(visible.c.n, 0))
+        .outerjoin(visible, visible.c.tag_id == Tag.id)
+        .where(or_(visible.c.n.is_not(None), Tag.id.not_in(used)))
         .order_by(func.lower(Tag.name))
     ).all()
     return [{"id": r[0], "name": r[1], "count": r[2]} for r in rows]
 
 
+def _tag_names(session: Session, request: Request) -> list[str]:
+    return [t["name"] for t in _tag_counts(session, request)]
+
+
 @app.get("/api/tags")
-def api_tags(session: DbSession):
-    return {"tags": _tag_counts(session)}
+def api_tags(session: DbSession, request: Request):
+    return {"tags": _tag_counts(session, request)}
 
 
 class TagsBody(BaseModel):
@@ -482,8 +540,8 @@ class TagsBody(BaseModel):
 
 
 @app.post("/api/models/{model_id}/tags")
-def api_set_tags(model_id: int, body: TagsBody, session: DbSession):
-    model = _get_model(session, model_id)
+def api_set_tags(model_id: int, body: TagsBody, session: DbSession, request: Request):
+    model = _get_model(session, model_id, request)
     model.tags = get_or_create_tags(session, parse_tags(",".join(body.tags)))
     session.flush()
     _delete_orphan_tags(session)
@@ -496,13 +554,14 @@ class BulkBody(BaseModel):
     add_tags: list[str] = []
     remove_tags: list[str] = []
     status: str | None = None
+    private: bool | None = None
 
 
 @app.post("/api/models/bulk")
-def api_bulk(body: BulkBody, session: DbSession):
+def api_bulk(body: BulkBody, session: DbSession, request: Request):
     if body.status is not None and body.status not in STATUSES:
         raise HTTPException(400, "Unbekannter Status")
-    models = session.scalars(select(Model).where(Model.id.in_(body.ids))).all()
+    models = session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()
     add = get_or_create_tags(session, parse_tags(",".join(body.add_tags)))
     remove = {tag_key(t) for t in body.remove_tags}
     for model in models:
@@ -513,6 +572,8 @@ def api_bulk(body: BulkBody, session: DbSession):
         model.tags = current
         if body.status is not None:
             model.status = body.status
+        if body.private is not None and request.state.user is not None:
+            model.private_owner_id = _private_owner(request, body.private)
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
@@ -525,13 +586,15 @@ class MergeBody(BaseModel):
 
 
 @app.post("/api/models/merge")
-def api_merge(body: MergeBody, session: DbSession):
+def api_merge(body: MergeBody, session: DbSession, request: Request):
     """Führt mehrere Modelle zu einem zusammen (Dateien, Tags, Beschreibungen)."""
     ids = list(dict.fromkeys(body.ids))
     if body.target_id not in ids or len(ids) < 2:
         raise HTTPException(400, "Mindestens zwei Modelle inkl. Ziel auswählen")
-    target = _get_model(session, body.target_id)
-    sources = [m for m in session.scalars(select(Model).where(Model.id.in_(ids))).all() if m.id != target.id]
+    target = _get_model(session, body.target_id, request)
+    sources = [
+        m for m in session.scalars(select(Model).where(Model.id.in_(ids), _visible(request))).all() if m.id != target.id
+    ]
     descriptions = [target.description] if target.description else []
     for src in sources:
         for f in list(src.files):
@@ -559,14 +622,14 @@ def api_merge(body: MergeBody, session: DbSession):
 @app.get("/tags", response_class=HTMLResponse)
 def tags_page(request: Request, session: DbSession, msg: str = ""):
     return templates.TemplateResponse(
-        request, "tags.html", {"tags": _tag_counts(session), "msg": msg}
+        request, "tags.html", {"tags": _tag_counts(session, request), "msg": msg}
     )
 
 
 @app.post("/tags/{tag_id}/rename")
-def rename_tag(tag_id: int, session: DbSession, name: Annotated[str, Form()] = ""):
+def rename_tag(tag_id: int, request: Request, session: DbSession, name: Annotated[str, Form()] = ""):
     tag = session.get(Tag, tag_id)
-    if tag is None:
+    if tag is None or tag_id not in {t["id"] for t in _tag_counts(session, request)}:
         raise HTTPException(404, "Tag nicht gefunden")
     new_name = " ".join(unicodedata.normalize("NFC", name).split())[:100]
     if not new_name:
@@ -589,9 +652,9 @@ def rename_tag(tag_id: int, session: DbSession, name: Annotated[str, Form()] = "
 
 
 @app.post("/tags/{tag_id}/delete")
-def delete_tag(tag_id: int, session: DbSession):
+def delete_tag(tag_id: int, request: Request, session: DbSession):
     tag = session.get(Tag, tag_id)
-    if tag is None:
+    if tag is None or tag_id not in {t["id"] for t in _tag_counts(session, request)}:
         raise HTTPException(404, "Tag nicht gefunden")
     name = tag.name
     session.delete(tag)
@@ -601,9 +664,7 @@ def delete_tag(tag_id: int, session: DbSession):
 
 @app.get("/models/{model_id}", response_class=HTMLResponse)
 def model_detail(model_id: int, request: Request, session: DbSession):
-    model = session.get(Model, model_id)
-    if model is None:
-        raise HTTPException(404, "Modell nicht gefunden")
+    model = _get_model(session, model_id, request)
     viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
     images = [f for f in model.files if f.kind == "image"]
     digests = [f.sha256 for f in model.files if f.sha256]
@@ -612,7 +673,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
         rows = session.execute(
             select(File.filename, Model.id, Model.title)
             .join(Model, File.model_id == Model.id)
-            .where(File.sha256.in_(digests), File.model_id != model.id)
+            .where(File.sha256.in_(digests), File.model_id != model.id, _visible(request))
             .order_by(Model.title)
         ).all()
         duplicates = [{"filename": r[0], "model_id": r[1], "title": r[2]} for r in rows]
@@ -630,11 +691,9 @@ def model_detail(model_id: int, request: Request, session: DbSession):
 
 
 @app.get("/models/{model_id}/preview")
-def model_preview(model_id: int, session: DbSession):
+def model_preview(model_id: int, session: DbSession, request: Request):
     """Vorschaubild: Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
-    model = session.get(Model, model_id)
-    if model is None:
-        raise HTTPException(404, "Modell nicht gefunden")
+    model = _get_model(session, model_id, request)
     image = _first_image(model)
     if image:
         return FileResponse(absolute_path(image.stored_path), content_disposition_type="inline")
@@ -645,8 +704,7 @@ def model_preview(model_id: int, session: DbSession):
 
 @app.post("/api/models/{model_id}/thumbnail")
 async def upload_thumbnail(model_id: int, request: Request, session: DbSession):
-    if session.get(Model, model_id) is None:
-        raise HTTPException(404, "Modell nicht gefunden")
+    _get_model(session, model_id, request)
     data = await request.body()
     if len(data) > MAX_THUMBNAIL_BYTES:
         raise HTTPException(413, "Bild zu groß")
@@ -658,11 +716,11 @@ async def upload_thumbnail(model_id: int, request: Request, session: DbSession):
 
 
 @app.get("/api/thumbnails/missing")
-def missing_thumbnails(session: DbSession):
+def missing_thumbnails(session: DbSession, request: Request):
     """Modelle ohne Vorschaubild. 3MF-Vorschaubilder werden dabei direkt ausgelesen."""
     thumbs = thumbnail_ids()
     result = []
-    models = session.scalars(select(Model).options(selectinload(Model.files))).all()
+    models = session.scalars(select(Model).where(_visible(request)).options(selectinload(Model.files))).all()
     for model in models:
         if model.id in thumbs or _first_image(model):
             continue
@@ -684,9 +742,9 @@ def thumbnails_page(request: Request):
 
 
 @app.get("/files/{file_id}/view")
-def view_file(file_id: int, session: DbSession):
+def view_file(file_id: int, session: DbSession, request: Request):
     file = session.get(File, file_id)
-    if file is None:
+    if file is None or not _can_see(request, file.model):
         raise HTTPException(404, "Datei nicht gefunden")
     path = absolute_path(file.stored_path)
     if not path.is_file():
@@ -695,9 +753,9 @@ def view_file(file_id: int, session: DbSession):
 
 
 @app.get("/files/{file_id}/download")
-def download_file(file_id: int, session: DbSession):
+def download_file(file_id: int, session: DbSession, request: Request):
     file = session.get(File, file_id)
-    if file is None:
+    if file is None or not _can_see(request, file.model):
         raise HTTPException(404, "Datei nicht gefunden")
     path = absolute_path(file.stored_path)
     if not path.is_file():
@@ -894,6 +952,14 @@ def delete_user(request: Request, user_id: int, session: DbSession):
     if user.is_admin and admin_count(session) <= 1:
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
     name = user.username
+    # Private Modelle gehen an den löschenden Admin über und bleiben privat
+    private = session.scalars(select(Model).where(Model.private_owner_id == user.id)).all()
+    for model in private:
+        model.private_owner_id = request.state.user.id if request.state.user is not None else None
     session.delete(user)
     session.commit()
-    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{name}“ gelöscht."), status_code=303)
+    msg = f"Benutzer „{name}“ gelöscht."
+    if private:
+        msg += " 1 privates Modell gehört" if len(private) == 1 else f" {len(private)} private Modelle gehören"
+        msg += " jetzt dir."
+    return RedirectResponse("/benutzer?msg=" + quote(msg), status_code=303)

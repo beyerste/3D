@@ -44,6 +44,11 @@ def _migrate(engine) -> None:
             except (OSError, ValueError):
                 continue
             conn.execute(text("UPDATE files SET sha256 = :d WHERE id = :i"), {"d": digest, "i": file_id})
+        if "private_owner_id" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN private_owner_id INTEGER REFERENCES users(id)"))
+            conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_models_private_owner_id ON models (private_owner_id)")
+            )
         if "source_path" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN source_path VARCHAR(1000)"))
             conn.execute(
