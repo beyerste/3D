@@ -34,7 +34,8 @@ from .auth import (
 )
 from . import __version__
 from .db import get_session, open_session
-from .importer import parse_renames, plan_import
+from .importer import clean_title, parse_renames, plan_import
+from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
 from .models import STATUSES, File, Model, Tag, User, model_tags
 from .config import files_dir
 from .storage import (
@@ -266,6 +267,54 @@ def _try_3mf_thumbnail(model: Model) -> bool:
     return False
 
 
+def _primary_3mf(model: Model) -> File | None:
+    files = [f for f in model.files if f.filename.lower().endswith(".3mf")]
+    return files[0] if files else None
+
+
+def _looks_generated(title: str, model: Model) -> bool:
+    """Titel stammt noch aus einem Dateinamen (Upload/Import), wurde also nicht von Hand vergeben."""
+    candidates = set()
+    for f in model.model_files:
+        stem = Path(f.filename).stem
+        candidates.update({stem, clean_title(stem), re.sub(r" \(\d+\)$", "", stem)})
+        candidates.add(clean_title(re.sub(r" \(\d+\)$", "", stem)))
+    if model.source_path:
+        candidates.add(clean_title(Path(model.source_path).stem))
+        candidates.add(clean_title(Path(model.source_path).name))
+    norm = lambda t: unicodedata.normalize("NFC", t).strip().lower()
+    return norm(title) in {norm(c) for c in candidates} or title.strip() in ("", "Ohne Titel")
+
+
+def _apply_3mf_meta(session: Session, model: Model, *, replace_title: bool) -> bool:
+    """Titel, Beschreibung und Filamenttyp (als Tag) aus der 3MF übernehmen.
+
+    Der Titel wird nur ersetzt, wenn replace_title gesetzt ist; die Beschreibung nur,
+    wenn sie leer ist. Gibt True zurück, wenn sich etwas geändert hat.
+    """
+    file = _primary_3mf(model)
+    if file is None:
+        return False
+    try:
+        meta = read_3mf_meta(absolute_path(file.stored_path))
+    except ValueError:
+        return False
+    changed = False
+    if replace_title and meta.title and meta.title != model.title:
+        model.title = unicodedata.normalize("NFC", meta.title)[:300]
+        changed = True
+    if not model.description.strip() and meta.description:
+        model.description = meta.description
+        changed = True
+    if meta.filaments:
+        have = {t.key for t in model.tags}
+        new = [n for n in meta.filaments if tag_key(n) not in have]
+        if new:
+            model.tags = model.tags + get_or_create_tags(session, new)
+            changed = True
+    return changed
+
+
 @app.get("/models/new", response_class=HTMLResponse)
 def new_model(request: Request, session: DbSession):
     all_tags = _tag_names(session, request)
@@ -289,6 +338,7 @@ def create_model(
 ):
     uploads = [f for f in (files or []) if f.filename]
     title = title.strip()
+    auto_title = not title
     if not title and uploads:
         title = Path(uploads[0].filename).stem
     error = None
@@ -306,7 +356,10 @@ def create_model(
             status_code=400,
         )
 
-    model = _save_model(session, title, description, tags, status, uploads, private_owner_id=_private_owner(request, private))
+    model = _save_model(
+        session, title, description, tags, status, uploads,
+        private_owner_id=_private_owner(request, private), auto_title=auto_title,
+    )
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
 
@@ -340,6 +393,7 @@ def _save_model(
     uploads: list[UploadFile],
     source_path: str | None = None,
     private_owner_id: int | None = None,
+    auto_title: bool = False,
 ) -> Model:
     model = Model(
         title=unicodedata.normalize("NFC", title)[:300],
@@ -353,6 +407,7 @@ def _save_model(
     session.flush()  # ID für den Ablageordner
     for upload in uploads:
         _add_file(model, upload)
+    _apply_3mf_meta(session, model, replace_title=auto_title)
     session.commit()
     if not _first_image(model):
         _try_3mf_thumbnail(model)
@@ -363,9 +418,28 @@ def _save_model(
 
 
 @app.get("/import", response_class=HTMLResponse)
-def import_page(request: Request):
+def import_page(request: Request, msg: str = ""):
     _require_admin(request)
-    return templates.TemplateResponse(request, "import.html", {})
+    return templates.TemplateResponse(request, "import.html", {"msg": msg})
+
+
+@app.post("/import/3mf-daten")
+def backfill_3mf_meta(request: Request, session: DbSession):
+    """Vorhandene Modelle um Titel, Beschreibung und Filamenttyp aus ihrer 3MF ergänzen.
+
+    Von Hand vergebene Titel und Beschreibungen bleiben unverändert.
+    """
+    _require_admin(request)
+    models = session.scalars(
+        select(Model).options(selectinload(Model.files), selectinload(Model.tags))
+    ).all()
+    changed = 0
+    for model in models:
+        if _apply_3mf_meta(session, model, replace_title=_looks_generated(model.title, model)):
+            changed += 1
+    session.commit()
+    msg = f"{changed} Modelle aus ihren 3MF-Dateien ergänzt." if changed else "Keine Modelle zu ergänzen."
+    return RedirectResponse("/import?msg=" + quote(msg), status_code=303)
 
 
 class PlanRequest(BaseModel):
@@ -414,7 +488,8 @@ def import_model(
     if digests and all(d in known for d in digests):
         return {"id": known[digests[0]], "skipped": True, "reason": "content"}
     model = _save_model(
-        session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path, _private_owner(request, private)
+        session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path,
+        _private_owner(request, private), auto_title=True,
     )
     return {"id": model.id, "skipped": False, "reason": None}
 
@@ -499,6 +574,20 @@ def update_model(
     if not (has_thumbnail(model.id) or _first_image(model)):
         _try_3mf_thumbnail(model)
     return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+@app.post("/models/{model_id}/3mf-daten")
+def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
+    """Titel und Beschreibung aus der 3MF übernehmen, auch wenn schon etwas eingetragen ist."""
+    model = _get_model(session, model_id, request)
+    file = _primary_3mf(model)
+    if file is not None:
+        meta = read_3mf_meta(absolute_path(file.stored_path))
+        if meta.description:
+            model.description = ""
+        _apply_3mf_meta(session, model, replace_title=True)
+        session.commit()
+    return RedirectResponse(f"/models/{model_id}", status_code=303)
 
 
 @app.post("/models/{model_id}/thumbnail/reset")
@@ -689,6 +778,15 @@ def model_detail(model_id: int, request: Request, session: DbSession):
     model = _get_model(session, model_id, request)
     viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
     images = [f for f in model.files if f.kind == "image"]
+    embedded = []
+    for f in model.files:
+        if f.filename.lower().endswith(".3mf"):
+            for img in list_3mf_images(absolute_path(f.stored_path)):
+                embedded.append({
+                    "url": f"/files/{f.id}/bild?name={quote(img['name'])}",
+                    "label": img["label"],
+                    "file": f.filename,
+                })
     digests = [f.sha256 for f in model.files if f.sha256]
     duplicates = []
     if digests:
@@ -706,6 +804,8 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "model": model,
             "viewable": viewable,
             "images": images,
+            "embedded": embedded,
+            "has_3mf": _primary_3mf(model) is not None,
             "duplicates": duplicates,
             "needs_thumbnail": not (has_thumbnail(model.id) or _first_image(model)),
         },
@@ -772,6 +872,19 @@ def view_file(file_id: int, session: DbSession, request: Request):
     if not path.is_file():
         raise HTTPException(404, "Datei fehlt im Speicher")
     return FileResponse(path, content_disposition_type="inline")
+
+
+@app.get("/files/{file_id}/bild")
+def embedded_image(file_id: int, session: DbSession, request: Request, name: str = ""):
+    """Ein in einer 3MF eingebettetes Bild (Druckplatte oder Foto)."""
+    file = session.get(File, file_id)
+    if file is None or not _can_see(request, file.model) or not file.filename.lower().endswith(".3mf"):
+        raise HTTPException(404, "Datei nicht gefunden")
+    result = read_3mf_image(absolute_path(file.stored_path), name)
+    if result is None:
+        raise HTTPException(404, "Bild nicht gefunden")
+    data, media_type = result
+    return Response(data, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/files/{file_id}/download")

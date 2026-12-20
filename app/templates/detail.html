@@ -239,10 +239,13 @@
   }
 </script>
 {% endif %}
-{% if images %}
+{% if images or embedded %}
 <section class="gallery">
   {% for img in images %}
   <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
+  {% endfor %}
+  {% for img in embedded %}
+  <a href="{{ img.url }}" target="_blank" rel="noopener" title="{{ img.label }} aus {{ img.file }}"><img src="{{ img.url }}" alt="{{ img.label }} aus {{ img.file }}" loading="lazy"></a>
   {% endfor %}
 </section>
 {% endif %}
@@ -272,6 +275,11 @@
   </tbody>
 </table>
 <p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}
+{% if has_3mf %}
+· <form method="post" action="/models/{{ model.id }}/3mf-daten" class="inline-form">
+    <button type="submit" class="linklike">Titel und Beschreibung aus der 3MF übernehmen</button>
+  </form>
+{% endif %}
 {% if viewable and not images %}
 · <form method="post" action="/models/{{ model.id }}/thumbnail/reset" class="inline-form">
     <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>

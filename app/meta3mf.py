@@ -38,6 +38,8 @@ class _TextExtractor(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.skip = 0
+        self.bullet = False  # "• " vor dem ersten Text des Listenpunkts
+        self.in_li = 0
 
     def handle_starttag(self, tag, attrs):
         if tag in _SKIP_TAGS:
@@ -45,19 +47,30 @@ class _TextExtractor(HTMLParser):
         elif tag == "br":
             self.parts.append("\n")
         elif tag == "li":
-            self.parts.append("\n• ")
-        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+            self.bullet = True
+            self.in_li += 1
+        elif tag in _BLOCK_TAGS and not self.in_li:
             self.parts.append("\n\n")
 
     def handle_endtag(self, tag):
         if tag in _SKIP_TAGS:
             self.skip = max(0, self.skip - 1)
-        elif tag in _BLOCK_TAGS:
+        elif tag == "li":
+            self.bullet = False
+            self.in_li = max(0, self.in_li - 1)
+        elif tag in _BLOCK_TAGS and not self.in_li:
             self.parts.append("\n\n")
 
     def handle_data(self, data):
-        if not self.skip:
-            self.parts.append(data)
+        if self.skip:
+            return
+        if self.bullet:
+            if not data.replace("\xa0", " ").replace("&nbsp;", " ").strip():
+                return
+            self.parts.append("• ")
+            self.bullet = False
+        self.parts.append(data)
 
 
 def html_to_text(raw: str) -> str:
@@ -73,6 +86,7 @@ def html_to_text(raw: str) -> str:
     lines = [" ".join(line.split()) for line in text.split("\n")]
     text = "\n".join(lines)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    text = re.sub(r"(?m)^(• .*)\n\n(?=• )", r"\1\n", text)
     return text[:MAX_DESCRIPTION]
 
 
