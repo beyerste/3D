@@ -105,6 +105,10 @@ Regeln im Detail: `app/importer.py`.
 .venv/bin/pytest
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) führt bei jedem Push auf `main` und bei jedem Pull Request die Tests
+unter Python 3.11 (Debian 12) und 3.13 (Debian 13) aus und prüft `deploy/install.sh` mit shellcheck sowie die
+JavaScript-Dateien auf Syntaxfehler.
+
 ## Aufbau
 
 - `app/main.py` – Routen (FastAPI)
