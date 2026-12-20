@@ -87,3 +87,18 @@ def test_view_file_is_inline(client):
     assert r.status_code == 200
     assert "attachment" not in r.headers.get("content-disposition", "")
     assert model_id == 1
+
+
+def test_detail_shows_preview_image_before_3d(client):
+    model_id = upload(client, "halter.3mf", make_3mf())
+    page = client.get(f"/models/{model_id}").text
+    assert 'id="viewer-poster"' in page
+    assert f'src="/models/{model_id}/preview"' in page
+    # three.js wird erst bei Bedarf nachgeladen
+    assert 'import("/static/viewer.js")' in page
+    assert 'from "/static/viewer.js"' not in page
+
+
+def test_detail_without_preview_loads_3d_directly(client):
+    model_id = upload(client, "teil.stl", b"solid x\nendsolid x\n")
+    assert 'id="viewer-poster"' not in client.get(f"/models/{model_id}").text
