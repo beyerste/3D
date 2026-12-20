@@ -23,7 +23,7 @@
   </div>
 </div>
 <script type="module">
-  import { TagEditor } from "/static/tags.js";
+  import { TagEditor } from "/static/tags.js?v={{ asset_version }}";
   const view = document.getElementById("tag-view"), edit = document.getElementById("tag-edit");
   let editor = null;
   document.getElementById("tag-edit-btn").addEventListener("click", () => {
@@ -159,7 +159,7 @@
 
   async function ensureViewer() {
     if (viewer) return;
-    lib = await import("/static/viewer.js");
+    lib = await import("/static/viewer.js?v={{ asset_version }}");
     if (poster) poster.remove();
     hint.hidden = false;
     const saved = loadSettings();

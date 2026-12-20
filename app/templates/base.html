@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}3D-Druckvorlagen{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
   <script type="importmap">
     {"imports": {
       "three": "/static/vendor/three/build/three.module.js",
@@ -44,7 +44,7 @@
     })();
   </script>
   <script type="module">
-    import { enhanceAll } from "/static/tags.js";
+    import { enhanceAll } from "/static/tags.js?v={{ asset_version }}";
     enhanceAll();
   </script>
 </body>

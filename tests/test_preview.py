@@ -95,7 +95,7 @@ def test_detail_shows_preview_image_before_3d(client):
     assert 'id="viewer-poster"' in page
     assert f'src="/models/{model_id}/preview"' in page
     # three.js wird erst bei Bedarf nachgeladen
-    assert 'import("/static/viewer.js")' in page
+    assert 'import("/static/viewer.js?v=' in page
     assert 'from "/static/viewer.js"' not in page
 
 

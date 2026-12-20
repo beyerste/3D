@@ -138,7 +138,7 @@
   document.getElementById("sort-select").addEventListener("change", (e) => e.target.form.submit());
 </script>
 <script type="module">
-  import { TagEditor } from "/static/tags.js";
+  import { TagEditor } from "/static/tags.js?v={{ asset_version }}";
   const $ = (id) => document.getElementById(id);
   const bar = $("bulk-bar");
   const toggle = $("select-toggle");
