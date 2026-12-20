@@ -161,3 +161,47 @@ def test_backfill_existing_models(client, monkeypatch):
     # Einzeln erzwingen
     client.post(f"/models/{own}/3mf-daten")
     assert "<h1>Kabelhalter &amp; Clip</h1>" in client.get(f"/models/{own}").text
+
+
+def test_filaments_separate_from_tags(client):
+    model_id = upload(client, "a.3mf", make_bambu_3mf(), tags="Küche")
+    page = client.get(f"/models/{model_id}").text
+    assert 'class="filament" href="/?sort=az&filament=PETG"' in page
+    assert [t["name"] for t in client.get("/api/tags").json()["tags"]] == ["Küche"]
+
+    other = upload(client, "b.stl", b"solid x\nendsolid x\n")
+    listing = client.get("/?sort=az").text
+    assert "filament=PETG\">PETG <span class=\"count\">1</span>" in listing
+    filtered = client.get("/?sort=az&filament=petg").text
+    assert f'data-id="{model_id}"' in filtered and f'data-id="{other}"' not in filtered
+
+    # Bearbeiten
+    client.post(f"/models/{model_id}/edit", data={"title": "A", "filaments": "pla, Petg-CF", "tags": "Küche"})
+    page = client.get(f"/models/{model_id}").text
+    assert ">PLA</a>" in page and ">PETG-CF</a>" in page and ">PETG</a>" not in page
+
+
+def test_migration_moves_filament_tags(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    db.reset_engine()
+    db.get_engine()
+    db.reset_engine()
+    con = sqlite3.connect(tmp_path / "db.sqlite3")
+    con.execute("ALTER TABLE models DROP COLUMN filaments")
+    con.execute("INSERT INTO models (id, title, description, status, created_at) VALUES (1, 'X', '', '', '2026-01-01')")
+    con.executemany("INSERT INTO tags (id, name, key) VALUES (?, ?, ?)", [(1, "PLA", "pla"), (2, "PETG", "petg"), (3, "Deko", "deko")])
+    con.executemany("INSERT INTO model_tags VALUES (1, ?)", [(1,), (2,), (3,)])
+    con.commit()
+    con.close()
+
+    db.get_engine()
+    with db.open_session() as session:
+        from app.models import Model
+
+        model = session.get(Model, 1)
+        assert model.filament_list == ["PLA", "PETG"]
+        assert [t.name for t in model.tags] == ["Deko"]
+    db.reset_engine()

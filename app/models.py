@@ -1,5 +1,6 @@
 """Datenmodell: Modelle (ein Druckobjekt), Dateien, Tags und Benutzer."""
 
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text
@@ -27,6 +28,26 @@ MODEL_EXTENSIONS = {".stl", ".3mf", ".obj", ".step", ".stp", ".glb", ".gltf"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
 
 
+FILAMENT_RE = re.compile(
+    r"^(PLA|PETG|PET|ABS|ASA|TPU|TPE|PA\d*|PC|PVA|PVB|HIPS|PP|PE|BVOH|PPS|PPA|PEEK|PEI|NYLON)([-+ ].*)?$"
+)
+
+
+def is_filament_name(name: str) -> bool:
+    """Klingt wie ein Filamenttyp (PLA, PETG-CF, PLA+ …)?"""
+    return bool(FILAMENT_RE.match(name.strip().upper()))
+
+
+def join_filaments(names) -> str:
+    """['pla', 'PETG', 'PLA'] -> 'PLA,PETG' (groß geschrieben, ohne Duplikate)."""
+    seen: list[str] = []
+    for name in names:
+        name = " ".join(str(name).replace(",", " ").split()).upper()[:30]
+        if name and name not in seen:
+            seen.append(name)
+    return ",".join(seen)[:200]
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -43,6 +64,8 @@ class Model(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # Gesetzt = privat: nur dieser Benutzer sieht das Modell
     private_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    # Filamenttypen, kommagetrennt ("PLA,PETG"); getrennt von den Tags
+    filaments: Mapped[str] = mapped_column(String(200), default="")
 
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
@@ -54,6 +77,10 @@ class Model(Base):
     @property
     def is_private(self) -> bool:
         return self.private_owner_id is not None
+
+    @property
+    def filament_list(self) -> list[str]:
+        return [f for f in self.filaments.split(",") if f]
 
     @property
     def status_label(self) -> str:

@@ -49,11 +49,29 @@ def _migrate(engine) -> None:
             conn.execute(
                 text("CREATE INDEX IF NOT EXISTS ix_models_private_owner_id ON models (private_owner_id)")
             )
+        if "filaments" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN filaments VARCHAR(200) NOT NULL DEFAULT ''"))
+            _move_filament_tags(conn)
         if "source_path" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN source_path VARCHAR(1000)"))
             conn.execute(
                 text("CREATE UNIQUE INDEX IF NOT EXISTS ix_models_source_path ON models (source_path)")
             )
+
+
+def _move_filament_tags(conn) -> None:
+    """Bisher als Tag gespeicherte Filamenttypen (PLA, PETG …) ins eigene Feld umziehen."""
+    from .models import is_filament_name, join_filaments
+
+    tags = [(i, n) for i, n in conn.execute(text("SELECT id, name FROM tags")).all() if is_filament_name(n)]
+    for tag_id, name in tags:
+        rows = conn.execute(text("SELECT model_id FROM model_tags WHERE tag_id = :t"), {"t": tag_id}).all()
+        for (model_id,) in rows:
+            current = conn.execute(text("SELECT filaments FROM models WHERE id = :m"), {"m": model_id}).scalar() or ""
+            value = join_filaments([*current.split(","), name])
+            conn.execute(text("UPDATE models SET filaments = :f WHERE id = :m"), {"f": value, "m": model_id})
+        conn.execute(text("DELETE FROM model_tags WHERE tag_id = :t"), {"t": tag_id})
+        conn.execute(text("DELETE FROM tags WHERE id = :t"), {"t": tag_id})
 
 
 def reset_engine() -> None:

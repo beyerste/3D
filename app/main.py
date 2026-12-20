@@ -36,7 +36,7 @@ from . import __version__
 from .db import get_session, open_session
 from .importer import clean_title, parse_renames, plan_import
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
-from .models import STATUSES, File, Model, Tag, User, model_tags
+from .models import STATUSES, File, Model, Tag, User, join_filaments, model_tags
 from .config import files_dir
 from .storage import (
     absolute_path,
@@ -150,7 +150,7 @@ def _norm(text: str) -> str:
 
 def _matches(model: Model, words: list[str]) -> bool:
     haystack = _norm(
-        " ".join([model.title, model.description, *(t.name for t in model.tags), *(f.filename for f in model.files)])
+        " ".join([model.title, model.description, model.filaments, *(t.name for t in model.tags), *(f.filename for f in model.files)])
     ).replace("+", " ").replace("_", " ")
     return all(w in haystack for w in words)
 
@@ -177,6 +177,7 @@ def index(
     sort: str = "az",
     notags: str = "",
     privat: str = "",
+    filament: str = "",
 ):
     # Zuletzt gewählte Filter merken: "/" ohne Parameter (Logo, „Zur Übersicht“,
     # nach dem Löschen) stellt sie wieder her. Links innerhalb der Übersicht
@@ -205,6 +206,13 @@ def index(
         models = [m for m in models if selected <= {t.key for t in m.tags}]
     if status:
         models = [m for m in models if m.status == status]
+    filament = filament.strip().upper()
+    filament_counts: dict[str, int] = {}
+    for m in models:  # Zählung vor dem Filament-Filter, damit man umschalten kann
+        for f in m.filament_list:
+            filament_counts[f] = filament_counts.get(f, 0) + 1
+    if filament:
+        models = [m for m in models if filament in m.filament_list]
     private_only = bool(privat)
     private_count = sum(1 for m in models if m.is_private)
     if private_only:
@@ -237,11 +245,13 @@ def index(
             "selected_tags": [t for t in tag if t.strip()],
             "status": status,
             "statuses": STATUSES,
+            "filament": filament,
+            "filament_facets": sorted(filament_counts.items(), key=lambda kv: (-kv[1], kv[0])),
             "notags": untagged_only,
             "untagged": untagged,
             "private_only": private_only,
             "private_count": private_count,
-            "filtered": bool(words or selected or status or untagged_only or private_only),
+            "filtered": bool(words or selected or status or filament or untagged_only or private_only),
             "sort": sort,
         },
     )
@@ -286,11 +296,14 @@ def _looks_generated(title: str, model: Model) -> bool:
     return norm(title) in {norm(c) for c in candidates} or title.strip() in ("", "Ohne Titel")
 
 
-def _apply_3mf_meta(session: Session, model: Model, *, replace_title: bool) -> bool:
-    """Titel, Beschreibung und Filamenttyp (als Tag) aus der 3MF übernehmen.
+def _apply_3mf_meta(
+    session: Session, model: Model, *, replace_title: bool, replace_filaments: bool = False
+) -> bool:
+    """Titel, Beschreibung und Filamenttyp aus der 3MF übernehmen.
 
     Der Titel wird nur ersetzt, wenn replace_title gesetzt ist; die Beschreibung nur,
-    wenn sie leer ist. Gibt True zurück, wenn sich etwas geändert hat.
+    wenn sie leer ist, die Filamente nur, wenn noch keine eingetragen sind
+    (oder replace_filaments gesetzt ist). Gibt True zurück, wenn sich etwas geändert hat.
     """
     file = _primary_3mf(model)
     if file is None:
@@ -306,11 +319,10 @@ def _apply_3mf_meta(session: Session, model: Model, *, replace_title: bool) -> b
     if not model.description.strip() and meta.description:
         model.description = meta.description
         changed = True
-    if meta.filaments:
-        have = {t.key for t in model.tags}
-        new = [n for n in meta.filaments if tag_key(n) not in have]
-        if new:
-            model.tags = model.tags + get_or_create_tags(session, new)
+    if meta.filaments and (replace_filaments or not model.filaments):
+        value = join_filaments(meta.filaments)
+        if value != model.filaments:
+            model.filaments = value
             changed = True
     return changed
 
@@ -534,6 +546,7 @@ def update_model(
     description: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
+    filaments: Annotated[str | None, Form()] = None,
     remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
@@ -559,6 +572,8 @@ def update_model(
     model.title = unicodedata.normalize("NFC", title.strip())[:300]
     model.description = description.strip()
     model.status = status
+    if filaments is not None:
+        model.filaments = join_filaments(filaments.split(","))
     if request.state.user is not None:
         model.private_owner_id = _private_owner(request, private)
     model.tags = get_or_create_tags(session, parse_tags(tags))
@@ -585,7 +600,7 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
         meta = read_3mf_meta(absolute_path(file.stored_path))
         if meta.description:
             model.description = ""
-        _apply_3mf_meta(session, model, replace_title=True)
+        _apply_3mf_meta(session, model, replace_title=True, replace_filaments=True)
         session.commit()
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
@@ -719,6 +734,7 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
             descriptions.append(src.description)
         if not target.status and src.status:
             target.status = src.status
+        target.filaments = join_filaments(target.filament_list + src.filament_list)
         session.flush()
         session.delete(src)
         delete_thumbnail(src.id)

@@ -12,6 +12,7 @@
 <div class="meta" id="tag-view">
   {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
   {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
+  {% for f in model.filament_list %}<a class="filament" href="/?sort=az&filament={{ f|urlencode }}" title="Filament">{{ f }}</a>{% endfor %}
   {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
   <button type="button" class="linklike small" id="tag-edit-btn">{{ "Tags ändern" if model.tags else "+ Tags hinzufügen" }}</button>
 </div>
