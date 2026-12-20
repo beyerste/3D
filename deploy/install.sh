@@ -33,7 +33,9 @@ if ! id "${APP_USER}" >/dev/null 2>&1; then
 fi
 
 log "Code nach ${APP_DIR} holen (${BRANCH})"
+OLD_REV=""
 if [[ -d "${APP_DIR}/.git" ]]; then
+  OLD_REV="$(git -C "${APP_DIR}" rev-parse --short HEAD 2>/dev/null || true)"
   git -C "${APP_DIR}" fetch --quiet origin "${BRANCH}"
   git -C "${APP_DIR}" reset --quiet --hard "origin/${BRANCH}"
 else
@@ -91,6 +93,17 @@ if systemctl is-active --quiet "${APP_NAME}"; then
 else
   echo "Dienst läuft nicht. Details: journalctl -u ${APP_NAME} -n 50" >&2
   exit 1
+fi
+# Installierten Stand anzeigen: letzter Merge (Commit) auf ${BRANCH}
+NEW_REV="$(git -C "${APP_DIR}" rev-parse --short HEAD)"
+echo
+echo "  Installierter Stand: $(git -C "${APP_DIR}" log -1 --date=format:'%d.%m.%Y %H:%M' --format='%h vom %cd')"
+echo "  Letzter Merge:       $(git -C "${APP_DIR}" log -1 --format='%s')"
+if [[ -n "${OLD_REV}" && "${OLD_REV}" != "${NEW_REV}" ]]; then
+  echo "  Neu seit ${OLD_REV}:"
+  git -C "${APP_DIR}" log -n 20 --format='    - %s' "${OLD_REV}..${NEW_REV}"
+elif [[ -n "${OLD_REV}" ]]; then
+  echo "  (keine Änderungen seit dem letzten Update)"
 fi
 if [[ -n "${NEW_PASSWORD}" ]]; then
   echo
