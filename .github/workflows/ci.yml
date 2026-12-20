@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 = Debian 12, 3.13 = Debian 13 (Proxmox-LXC)
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements-dev.txt
+      - name: Python-Syntax prüfen
+        run: python -m compileall -q app tests
+      - name: Tests
+        run: pytest -q
+
+  checks:
+    name: Skripte prüfen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install-Skript (shellcheck)
+        run: shellcheck deploy/install.sh
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: JavaScript-Syntax prüfen
+        run: |
+          for f in app/static/*.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
