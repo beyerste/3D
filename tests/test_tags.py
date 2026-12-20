@@ -125,3 +125,20 @@ def test_filter_untagged(client):
     # ein gewählter Tag hat Vorrang
     page = client.get("/?notags=1&tag=Deko").text
     assert "Mit Tag" in page and "Ohne Tag A" not in page
+
+
+def test_overview_remembers_filters(client):
+    a = create(client, "Halter A", "Küche, Halter")
+    create(client, "Deko B", "Deko")
+    assert "Deko B" in client.get("/").text  # ohne gespeicherte Filter: alles
+    client.get("/?sort=az&tag=Küche&tag=Halter")
+    client.get(f"/models/{a}")  # Druckvorlage öffnen
+    r = client.get("/", follow_redirects=False)  # „Zur Übersicht“ / Logo
+    assert r.status_code == 303 and r.headers["location"] == "/?sort=az&tag=K%C3%BCche&tag=Halter"
+    page = client.get("/").text
+    assert "Halter A" in page and "Deko B" not in page
+    # Filter zurücksetzen / letzten Tag entfernen setzt bewusst neu
+    page = client.get("/?sort=az").text
+    assert "Deko B" in page
+    assert client.get("/", follow_redirects=False).status_code == 303
+    assert "Deko B" in client.get("/").text
