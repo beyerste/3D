@@ -5,6 +5,7 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { parseSlicer3MF } from "./slicer3mf.js";
 
 export const SUPPORTED = ["stl", "3mf", "obj"];
 const DEFAULT_COLOR = 0x4f7cff;
@@ -21,6 +22,9 @@ export async function loadObject(url, ext) {
     return group;
   }
   if (ext === "3mf") {
+    // Projekte aus Bambu Studio/PrusaSlicer: Filamentfarben und aufgemalte Farben übernehmen.
+    const colored = parseSlicer3MF(buffer);
+    if (colored) return colored;
     const group = new ThreeMFLoader().parse(buffer);
     group.traverse((o) => {
       if (o.isMesh) {
@@ -151,14 +155,6 @@ export class Viewer {
     object.rotation.x = -Math.PI / 2;
     const pivot = new THREE.Group();
     pivot.add(object);
-    pivot.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(pivot);
-    const center = box.getCenter(new THREE.Vector3());
-    pivot.position.set(-center.x, -box.min.y, -center.z);
-    const size = box.getSize(new THREE.Vector3());
-    this.size = size;
-    const radius = Math.max(size.length() / 2, 1);
-    this.radius = radius;
     pivot.traverse((o) => {
       if (o.isMesh) {
         o.userData.originalMaterial = o.material;
@@ -167,8 +163,48 @@ export class Viewer {
       }
     });
     this.object = pivot;
+    this.plates = object.userData.plates || [];
+    this.plate = this.plates.length ? 0 : -1;
     this.scene.add(pivot);
     this._applyMaterial();
+    this._applyPlate();
+    this._frame();
+  }
+
+  // Mehrere Druckplatten (Bambu Studio): Index der Platte oder -1 für alle.
+  showPlate(index) {
+    if (!this.object) return;
+    this.plate = index;
+    this._applyPlate();
+    this._frame();
+  }
+
+  _applyPlate() {
+    const plate = this.plates[this.plate];
+    this.object.traverse((o) => {
+      if (o.isMesh) o.visible = !plate || !o.userData.objectId || plate.objectIds.has(o.userData.objectId);
+    });
+  }
+
+  // Sichtbare Teile auf den Boden stellen, zentrieren und die Kamera ausrichten.
+  _frame() {
+    const pivot = this.object;
+    pivot.position.set(0, 0, 0);
+    pivot.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    pivot.traverse((o) => {
+      if (o.isMesh && o.visible) {
+        o.geometry.computeBoundingBox();
+        box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+      }
+    });
+    if (box.isEmpty()) box.set(new THREE.Vector3(), new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    pivot.position.set(-center.x, -box.min.y, -center.z);
+    const size = box.getSize(new THREE.Vector3());
+    this.size = size;
+    const radius = Math.max(size.length() / 2, 1);
+    this.radius = radius;
     this._applyLight();
     this._buildBed();
     const target = new THREE.Vector3(0, size.y / 2, 0);

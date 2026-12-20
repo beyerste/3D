@@ -160,3 +160,4 @@ header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; 
 .swatch-custom { width: 1.9rem; height: 1.7rem; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
 .viewer-info { margin: 0.3rem 0 0; }
 .viewer-info.warn { color: #c0392b; }
+.plate-switch { margin-top: 0.5rem; }
