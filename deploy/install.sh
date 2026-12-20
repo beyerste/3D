@@ -67,8 +67,9 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 # Konfiguration der 3D-Druckvorlagen-App. Nach Änderungen: systemctl restart ${APP_NAME}
 DATA_DIR=${DATA_DIR}
 PORT=${PORT}
+# Erster Admin-Zugang (wird nur übernommen, solange es noch keine Benutzer gibt).
+# Weitere Benutzer und Passwortänderungen danach auf der Seite unter "Benutzer" bzw. "Mein Konto".
 APP_USER=admin
-# Leer lassen, um den Passwortschutz abzuschalten
 APP_PASSWORD=${NEW_PASSWORD}
 CONF
   umask 022
@@ -95,5 +96,5 @@ if [[ -n "${NEW_PASSWORD}" ]]; then
   echo
   echo "  Benutzer: admin"
   echo "  Passwort: ${NEW_PASSWORD}"
-  echo "  (steht auch in ${ENV_FILE})"
+  echo "  (steht auch in ${ENV_FILE}; nach der Anmeldung unter \"Mein Konto\" änderbar)"
 fi

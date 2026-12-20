@@ -1,8 +1,8 @@
-"""Datenmodell: Modelle (ein Druckobjekt), Dateien und Tags."""
+"""Datenmodell: Modelle (ein Druckobjekt), Dateien, Tags und Benutzer."""
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -80,3 +80,14 @@ class Tag(Base):
     key: Mapped[str] = mapped_column(String(100), unique=True)  # klein geschrieben, für Eindeutigkeit
 
     models: Mapped[list[Model]] = relationship(secondary=model_tags, back_populates="tags")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(100))
+    key: Mapped[str] = mapped_column(String(100), unique=True)  # klein geschrieben, für Eindeutigkeit
+    password_hash: Mapped[str] = mapped_column(String(300))
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

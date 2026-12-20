@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Anmelden – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Anmelden</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/login" class="form narrow">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>Benutzername
+    <input type="text" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus>
+  </label>
+  <label>Passwort
+    <input type="password" name="password" autocomplete="current-password" required>
+  </label>
+  <div class="actions"><button type="submit">Anmelden</button></div>
+</form>
+{% endblock %}

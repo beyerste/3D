@@ -1,4 +1,3 @@
-import base64
 import io
 
 import pytest
@@ -98,16 +97,6 @@ def test_delete_model(client):
     assert client.get(f"/models/{model_id}").status_code == 404
     assert not (client.data_dir / "files" / str(model_id)).exists()
     assert "Temp" not in client.get("/api/tags").text
-
-
-def test_password_protection(client, monkeypatch):
-    monkeypatch.setenv("APP_PASSWORD", "geheim")
-    assert client.get("/").status_code == 401
-    assert client.get("/static/style.css").status_code == 401
-    bad = base64.b64encode(b"admin:falsch").decode()
-    assert client.get("/", headers={"Authorization": f"Basic {bad}"}).status_code == 401
-    good = base64.b64encode(b"admin:geheim").decode()
-    assert client.get("/", headers={"Authorization": f"Basic {good}"}).status_code == 200
 
 
 def test_sorting(client):
