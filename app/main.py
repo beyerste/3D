@@ -116,6 +116,7 @@ def index(
     tag: Annotated[list[str], Query()] = [],  # noqa: B006
     status: str = "",
     sort: str = "az",
+    notags: str = "",
 ):
     models = session.scalars(
         select(Model)
@@ -128,12 +129,16 @@ def index(
         models = sorted(models, key=_title_sort_key)
     words = [w.replace("+", " ").replace("_", " ") for w in _norm(q).split()]
     selected = {tag_key(t) for t in tag if t.strip()}
+    untagged_only = bool(notags) and not selected
     if words:
         models = [m for m in models if _matches(m, words)]
     if selected:
         models = [m for m in models if selected <= {t.key for t in m.tags}]
     if status:
         models = [m for m in models if m.status == status]
+    untagged = sum(1 for m in models if not m.tags)
+    if untagged_only:
+        models = [m for m in models if not m.tags]
 
     counts: dict[str, list] = {}
     for m in models:
@@ -159,7 +164,9 @@ def index(
             "selected_tags": [t for t in tag if t.strip()],
             "status": status,
             "statuses": STATUSES,
-            "filtered": bool(words or selected or status),
+            "notags": untagged_only,
+            "untagged": untagged,
+            "filtered": bool(words or selected or status or untagged_only),
             "sort": sort,
         },
     )

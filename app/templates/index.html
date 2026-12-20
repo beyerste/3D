@@ -4,6 +4,9 @@
 {%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
+{% macro notags_url(on) -%}
+/?{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if sort != "az" %}sort={{ sort }}&{% endif %}{% if on %}notags=1{% endif %}
+{%- endmacro %}
 {% block content %}
 <div class="list-head" id="list-head">
 <form class="search" method="get" action="/">
@@ -19,6 +22,7 @@
     <option value="neu" {% if sort == "neu" %}selected{% endif %}>Neueste zuerst</option>
   </select>
   {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
+  {% if notags %}<input type="hidden" name="notags" value="1">{% endif %}
   <button type="submit">Suchen</button>
   {% if filtered %}<a href="/{% if sort != 'az' %}?sort={{ sort }}{% endif %}" class="small">Filter zurücksetzen</a>{% endif %}
 </form>
@@ -33,8 +37,13 @@
   </div>
 </div>
 
-{% if facets %}
+{% if facets or notags or (untagged and not selected_tags) %}
 <div class="facets">
+  {% if notags %}
+  <a class="tag selected untagged" href="{{ notags_url(false) }}" title="Filter entfernen">Ohne Tags ×</a>
+  {% elif untagged and not selected_tags %}
+  <a class="tag untagged" href="{{ notags_url(true) }}" title="Nur Modelle ohne Tags zeigen">Ohne Tags <span class="count">{{ untagged }}</span></a>
+  {% endif %}
   {% for f in facets %}
     {% if f.selected %}
     <a class="tag selected" href="{{ tag_url(remove=f.name) }}" title="Filter entfernen">{{ f.name }} ×</a>
