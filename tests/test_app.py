@@ -114,3 +114,10 @@ def test_assets_use_relative_urls(client):
 def test_static_files_are_revalidated(client):
     response = client.get("/static/viewer.js")
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_index_shows_file_types(client):
+    upload(client, [("teil.3mf", b"x"), ("teil.STL", b"y"), ("foto.jpg", b"\xff\xd8\xff")], title="Mix")
+    index = client.get("/").text
+    assert '<span class="file-type file-type-3mf">3MF</span><span class="file-type file-type-stl">STL</span>' in index
+    assert ">JPG<" not in index
