@@ -132,3 +132,26 @@ def test_login_next_only_local(make_client, monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "geheim")
     c = make_client()
     assert login(c, "admin", "geheim", next="//evil.example").headers["location"] == "/"
+
+
+def test_import_only_for_admins(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    admin = make_client()
+    login(admin, "admin", "geheim")
+    assert 'href="/import"' in admin.get("/").text
+    assert admin.get("/import").status_code == 200
+    assert admin.post("/api/import/plan", json={"paths": ["a/b.stl"]}).status_code == 200
+    admin.post("/benutzer", data={"username": "Anna", "password": "annas-pw"})
+
+    anna = make_client()
+    login(anna, "Anna", "annas-pw")
+    assert 'href="/import"' not in anna.get("/").text
+    assert anna.get("/import").status_code == 403
+    assert anna.post("/api/import/plan", json={"paths": ["a/b.stl"]}).status_code == 403
+    r = anna.post(
+        "/api/import/model",
+        data={"source_path": "a/b.stl", "title": "B"},
+        files=[("files", ("b.stl", b"solid x", "application/octet-stream"))],
+    )
+    assert r.status_code == 403
+    assert "/models/new" in anna.get("/").text  # Hochladen bleibt erlaubt

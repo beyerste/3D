@@ -66,7 +66,7 @@
 </div>
 
 {% if not total %}
-  <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a> oder <a href="/import">einen Ordner importieren</a>.</p>
+  <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a>{% if not request.state.user or request.state.user.is_admin %} oder <a href="/import">einen Ordner importieren</a>{% endif %}.</p>
 {% elif not models %}
   <p class="empty">Keine Treffer. <a href="/?sort={{ sort }}">Filter zurücksetzen</a></p>
 {% else %}

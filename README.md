@@ -70,7 +70,7 @@ Dann http://localhost:8000 öffnen. Ohne Benutzer ist die Seite offen; mit `APP_
 
 ## Ordner importieren
 
-Unter „Ordner importieren“ einen ganzen Modell-Ordner auswählen (z. B. aus der iCloud). Die Seite zeigt
+Nur für Admins: Unter „Ordner importieren“ einen ganzen Modell-Ordner auswählen (z. B. aus der iCloud). Die Seite zeigt
 vorher, welche Modelle mit welchen Tags entstehen:
 
 - Jede 3D-Datei wird ein Modell; gleichnamige Dateien (`teil.3mf`, `teil.stl`, `teil.jpg`) werden zusammengefasst.

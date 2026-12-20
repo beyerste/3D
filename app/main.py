@@ -345,6 +345,7 @@ def _save_model(
 
 @app.get("/import", response_class=HTMLResponse)
 def import_page(request: Request):
+    _require_admin(request)
     return templates.TemplateResponse(request, "import.html", {})
 
 
@@ -355,7 +356,8 @@ class PlanRequest(BaseModel):
 
 
 @app.post("/api/import/plan")
-def import_plan(body: PlanRequest, session: DbSession):
+def import_plan(request: Request, body: PlanRequest, session: DbSession):
+    _require_admin(request)
     plan = plan_import(body.paths, bundles=body.bundles, renames=parse_renames(body.renames))
     existing = set(
         session.scalars(select(Model.source_path).where(Model.source_path.is_not(None))).all()
@@ -377,6 +379,7 @@ def import_model(
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
+    _require_admin(request)
     uploads = [f for f in (files or []) if f.filename]
     if not uploads:
         return JSONResponse({"error": "Keine Dateien"}, status_code=400)
@@ -798,7 +801,7 @@ def _current_user(request: Request) -> User:
 
 
 def _require_admin(request: Request) -> None:
-    """Admins dürfen Benutzer verwalten. Solange es keine Benutzer gibt, darf jeder den ersten anlegen."""
+    """Admins dürfen Benutzer verwalten und Ordner importieren. Solange es keine Benutzer gibt, darf jeder den ersten anlegen."""
     if not request.state.auth_active:
         return
     user = request.state.user
