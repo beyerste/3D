@@ -1,0 +1,27 @@
+name: PR-Titel
+
+# Beim Squash-Merge wird der PR-Titel zur Commit-Nachricht auf main;
+# release-please liest daraus Versionssprung und CHANGELOG.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-title:
+    name: Conventional-Commit-Titel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Titel prüfen
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "PR-Titel: $TITLE"
+          if [[ "$TITLE" =~ ^(feat|fix|perf|revert|docs|refactor|test|ci|build|chore|style)(\([a-z0-9._-]+\))?!?:\ .+ ]]; then
+            echo "OK"
+          else
+            echo "::error::Der PR-Titel muss mit einem Typ beginnen, z. B. 'feat: Neue Suche' oder 'fix: Absturz beim Import'."
+            exit 1
+          fi

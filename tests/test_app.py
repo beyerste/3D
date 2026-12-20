@@ -121,3 +121,10 @@ def test_index_shows_file_types(client):
     index = client.get("/").text
     assert '<span class="file-type file-type-3mf">3MF</span><span class="file-type file-type-stl">STL</span>' in index
     assert ">JPG<" not in index
+
+
+def test_version_im_footer(client):
+    from app import __version__
+
+    resp = client.get("/")
+    assert f"Version {__version__}" in resp.text
