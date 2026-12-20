@@ -76,6 +76,7 @@
     <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen">
     <a href="/models/{{ model.id }}" class="thumb">
       {% if model.id in previews %}<img src="/models/{{ model.id }}/preview" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
+      {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
     </a>
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
     {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}

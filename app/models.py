@@ -63,6 +63,12 @@ class Model(Base):
     def model_files(self) -> list["File"]:
         return [f for f in self.files if f.kind == "model"]
 
+    @property
+    def file_types(self) -> list[str]:
+        """Dateitypen der 3D-Dateien, z. B. ["3MF", "STL"] (für die Kacheln)."""
+        types = {f.filename.rsplit(".", 1)[-1].upper() for f in self.model_files if "." in f.filename}
+        return sorted(types)
+
 
 class File(Base):
     __tablename__ = "files"
