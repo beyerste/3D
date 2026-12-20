@@ -24,18 +24,36 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
    ```
 
    Am Ende stehen die Adresse (`http://<ip>:8000`) und das erzeugte Passwort (Benutzer `admin`).
+   Mit diesem Zugang anmelden, danach lässt sich das Passwort unter „Mein Konto“ (Klick auf den Namen oben) ändern.
 
 **Update:** denselben Befehl erneut ausführen. Daten und Passwort bleiben erhalten.
 
 **Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):
-`PORT`, `APP_USER`, `APP_PASSWORD` (leer = kein Passwortschutz).
+`PORT`, `APP_USER`, `APP_PASSWORD`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang
+übernommen, solange es noch keine Benutzer gibt. Danach werden Benutzer auf der Seite verwaltet.
+
+## Benutzer
+
+Die Seite verlangt eine Anmeldung, sobald es mindestens einen Benutzer gibt (Anmeldung bleibt 30 Tage
+gespeichert). Admins sehen oben den Punkt **Benutzer**: dort neue Benutzer anlegen, Passwörter neu
+setzen, Admin-Rechte vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
+ändern. Alle Benutzer dürfen Modelle hochladen, bearbeiten und löschen.
+
+**Admin-Passwort vergessen?** Im Container:
+
+```bash
+cd /opt/3d-druckvorlagen
+runuser -u druck3d -- sh -c 'set -a; . /etc/3d-druckvorlagen.env; .venv/bin/python -m app.benutzer passwort admin'
+```
+
+(`... app.benutzer liste` zeigt alle Benutzer, `... app.benutzer admin <name>` legt einen Admin an.)
 
 **Logs:** `journalctl -u 3d-druckvorlagen -f`
 
 **Backup:** Alles liegt in `/var/lib/3d-druckvorlagen` (Datenbank `db.sqlite3` und Ordner `files/`).
 Proxmox-Backups des Containers (inkl. Mountpoint, falls „Backup“ angehakt) sichern also alles.
 
-Der Passwortschutz ist für das Heimnetz gedacht. Soll die Seite von außen erreichbar sein, bitte
+Die Anmeldung ist für das Heimnetz gedacht. Soll die Seite von außen erreichbar sein, bitte
 einen Reverse-Proxy mit HTTPS davorschalten (z. B. Nginx Proxy Manager oder Caddy).
 
 ## Lokal starten
@@ -46,7 +64,8 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-Dann http://localhost:8000 öffnen. Mit `APP_PASSWORD=geheim` wird ein Passwort verlangt (Benutzer `admin`). Datenbank (SQLite) und Dateien landen im Ordner `data/`
+Dann http://localhost:8000 öffnen. Ohne Benutzer ist die Seite offen; mit `APP_PASSWORD=geheim` wird beim Start der Admin `admin` angelegt
+(oder den ersten Benutzer unter „Benutzer“ anlegen). Datenbank (SQLite) und Dateien landen im Ordner `data/`
 (änderbar über die Umgebungsvariable `DATA_DIR`).
 
 ## Ordner importieren

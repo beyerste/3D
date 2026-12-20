@@ -1,0 +1,134 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.auth import hash_password, verify_password
+from app.main import app
+
+
+@pytest.fixture()
+def make_client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_USER", raising=False)
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    db.reset_engine()
+    clients = []
+
+    def make():
+        c = TestClient(app)
+        c.__enter__()
+        clients.append(c)
+        return c
+
+    yield make
+    for c in clients:
+        c.__exit__(None, None, None)
+    db.reset_engine()
+
+
+def login(client, username, password, next="/"):
+    return client.post(
+        "/login", data={"username": username, "password": password, "next": next}, follow_redirects=False
+    )
+
+
+def test_hashing():
+    h = hash_password("geheim")
+    assert verify_password("geheim", h)
+    assert not verify_password("falsch", h)
+    assert not verify_password("geheim", "kaputt")
+
+
+def test_open_without_users(make_client):
+    c = make_client()
+    assert c.get("/").status_code == 200
+    assert "Ersten Benutzer" in c.get("/benutzer").text
+
+
+def test_existing_password_becomes_admin(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    c = make_client()
+    r = c.get("/models/new", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Fmodels%2Fnew"
+    assert c.get("/api/tags").status_code == 401
+    assert c.post("/models/1/delete").status_code == 401
+    assert c.get("/static/style.css").status_code == 200  # für die Anmeldeseite
+    assert login(c, "admin", "falsch").status_code == 401
+    r = login(c, "Admin", "geheim", next="/models/new")
+    assert r.status_code == 303 and r.headers["location"] == "/models/new"
+    page = c.get("/").text
+    assert "Abmelden" in page and 'href="/benutzer"' in page
+    assert "Admin" in c.get("/benutzer").text
+    # Später geändertes APP_PASSWORD legt keinen weiteren Admin an
+    monkeypatch.setenv("APP_PASSWORD", "anders")
+    assert c.get("/benutzer").text.count("<tr>") == 2  # Kopfzeile + admin
+
+
+def test_admin_adds_user(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    admin = make_client()
+    login(admin, "admin", "geheim")
+    r = admin.post("/benutzer", data={"username": "Anna", "password": "kurz"})
+    assert r.status_code == 400 and "mindestens 6" in r.text
+    r = admin.post("/benutzer", data={"username": "Anna", "password": "annas-pw"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "Anna" in admin.get("/benutzer").text
+    assert "gibt es schon" in admin.post("/benutzer", data={"username": "anna", "password": "annas-pw"}).text
+
+    anna = make_client()
+    assert login(anna, "anna", "annas-pw").status_code == 303
+    page = anna.get("/").text
+    assert "Anna" in page and 'href="/benutzer"' not in page
+    assert anna.get("/benutzer").status_code == 403
+    assert anna.post("/benutzer", data={"username": "x", "password": "123456"}).status_code == 403
+
+    # Admin setzt neues Passwort: alte Sitzung von Anna wird ungültig
+    anna_id = 2
+    admin.post(f"/benutzer/{anna_id}/passwort", data={"password": "neues-pw"})
+    assert anna.get("/", follow_redirects=False).status_code == 303
+    assert login(anna, "anna", "neues-pw").status_code == 303
+
+    # Zum Admin machen und wieder löschen
+    admin.post(f"/benutzer/{anna_id}/admin")
+    assert anna.get("/benutzer").status_code == 200
+    admin.post(f"/benutzer/{anna_id}/delete")
+    assert "Anna" not in admin.get("/benutzer").text
+    assert anna.get("/", follow_redirects=False).status_code == 303
+
+
+def test_admin_cannot_remove_self(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    c = make_client()
+    login(c, "admin", "geheim")
+    assert "nicht selbst löschen" in c.post("/benutzer/1/delete").text
+    assert "nicht selbst nehmen" in c.post("/benutzer/1/admin").text
+
+
+def test_change_own_password_and_logout(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    c = make_client()
+    login(c, "admin", "geheim")
+    assert "stimmt nicht" in c.post("/konto/passwort", data={"current": "x", "new": "neu123", "repeat": "neu123"}).text
+    assert "überein" in c.post("/konto/passwort", data={"current": "geheim", "new": "neu123", "repeat": "neu124"}).text
+    r = c.post("/konto/passwort", data={"current": "geheim", "new": "neu123", "repeat": "neu123"})
+    assert "Passwort geändert" in r.text  # bleibt angemeldet
+    c.post("/logout")
+    assert c.get("/", follow_redirects=False).status_code == 303
+    assert login(c, "admin", "geheim").status_code == 401
+    assert login(c, "admin", "neu123").status_code == 303
+
+
+def test_first_user_without_password(make_client):
+    c = make_client()
+    r = c.post("/benutzer", data={"username": "stefan", "password": "123456"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "Admin" in c.get("/benutzer").text  # gleich angemeldet und Admin
+    other = make_client()
+    assert other.get("/", follow_redirects=False).status_code == 303
+
+
+def test_login_next_only_local(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    c = make_client()
+    assert login(c, "admin", "geheim", next="//evil.example").headers["location"] == "/"

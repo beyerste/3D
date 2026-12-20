@@ -60,7 +60,11 @@ def reset_engine() -> None:
     _SessionLocal = None
 
 
-def get_session() -> Iterator[Session]:
+def open_session() -> Session:
     get_engine()
-    with _SessionLocal() as session:
+    return _SessionLocal()
+
+
+def get_session() -> Iterator[Session]:
+    with open_session() as session:
         yield session

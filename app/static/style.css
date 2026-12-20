@@ -136,3 +136,13 @@ header { position: sticky; top: 0; z-index: 40; }
   /* Auf dem Handy wäre der feste Bereich zu hoch: dort scrollt die Leiste mit */
   .list-head { position: static; }
 }
+/* Anmeldung und Benutzer */
+.form.narrow { max-width: 420px; }
+.form h2 { margin: 0; font-size: 1.15rem; }
+.form input[type=password] { font: inherit; padding: 0.45rem; border: 1px solid var(--border); border-radius: 6px; font-weight: normal; }
+.badge { display: inline-block; background: #e0e7ff; color: #3730a3; border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.8rem; font-weight: 600; }
+.user-table { margin-bottom: 1.5rem; }
+.user-table .linklike { margin-left: 0.4rem; }
+.user-menu { margin-left: 0.75rem; padding-left: 0.75rem; border-left: 1px solid var(--border); white-space: nowrap; }
+.user-menu .linklike { color: var(--muted); }
+header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }

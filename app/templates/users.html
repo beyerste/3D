@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Benutzer – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Benutzer {% if users %}<span class="muted">({{ users|length }})</span>{% endif %}</h1>
+{% if msg %}<p class="success">{{ msg }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% set me = request.state.user %}
+{% if first_user %}
+<p class="notice">Noch gibt es keine Benutzer, die Seite ist ohne Anmeldung erreichbar.
+  Der erste Benutzer wird Admin, danach ist eine Anmeldung nötig.</p>
+{% else %}
+<table class="tag-table user-table">
+  <thead><tr><th>Benutzer</th><th>Rolle</th><th>Neues Passwort setzen</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td><strong>{{ u.username }}</strong>{% if me and me.id == u.id %} <span class="muted small">(du)</span>{% endif %}</td>
+      <td>
+        {% if u.is_admin %}<span class="badge">Admin</span>{% else %}Benutzer{% endif %}
+        {% if not (me and me.id == u.id) %}
+        <form method="post" action="/benutzer/{{ u.id }}/admin" class="inline-form">
+          <button type="submit" class="linklike small">{{ "Admin-Rechte entziehen" if u.is_admin else "zum Admin machen" }}</button>
+        </form>
+        {% endif %}
+      </td>
+      <td>
+        <form method="post" action="/benutzer/{{ u.id }}/passwort" class="inline-row">
+          <input type="password" name="password" minlength="6" autocomplete="new-password" aria-label="Neues Passwort für {{ u.username }}" required>
+          <button type="submit" class="button small">Setzen</button>
+        </form>
+      </td>
+      <td>
+        {% if not (me and me.id == u.id) %}
+        <form method="post" action="/benutzer/{{ u.id }}/delete" data-confirm="Benutzer „{{ u.username }}“ wirklich löschen?">
+          <button type="submit" class="button small danger">Löschen</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<form method="post" action="/benutzer" class="form narrow add-user">
+  <h2>{{ "Ersten Benutzer (Admin) anlegen" if first_user else "Neuen Benutzer anlegen" }}</h2>
+  <label>Benutzername
+    <input type="text" name="username" maxlength="100" value="{{ form.username or '' }}" autocomplete="off" autocapitalize="none" required>
+  </label>
+  <label>Passwort <span class="muted small">(mindestens 6 Zeichen)</span>
+    <input type="password" name="password" minlength="6" autocomplete="new-password" required>
+  </label>
+  {% if not first_user %}
+  <label class="check"><input type="checkbox" name="is_admin" value="1" {% if form.is_admin %}checked{% endif %}> Admin (darf Benutzer verwalten)</label>
+  {% endif %}
+  <div class="actions"><button type="submit">Anlegen</button></div>
+</form>
+<script>
+  for (const form of document.querySelectorAll("form[data-confirm]")) {
+    form.addEventListener("submit", (e) => { if (!confirm(form.dataset.confirm)) e.preventDefault(); });
+  }
+</script>
+{% endblock %}

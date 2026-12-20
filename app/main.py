@@ -3,10 +3,7 @@
 from pathlib import Path
 from typing import Annotated
 
-import base64
 import re
-import os
-import secrets
 import shutil
 import unicodedata
 from urllib.parse import quote
@@ -19,9 +16,24 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from .db import get_session
+from .auth import (
+    COOKIE_NAME,
+    SESSION_SECONDS,
+    admin_count,
+    create_user,
+    ensure_initial_admin,
+    find_user,
+    hash_password,
+    make_session_cookie,
+    user_count,
+    user_from_cookie,
+    validate_new_user,
+    validate_password,
+    verify_password,
+)
+from .db import get_session, open_session
 from .importer import parse_renames, plan_import
-from .models import STATUSES, File, Model, Tag, model_tags
+from .models import STATUSES, File, Model, Tag, User, model_tags
 from .config import files_dir
 from .storage import (
     absolute_path,
@@ -48,28 +60,27 @@ BASE_DIR = Path(__file__).parent
 app = FastAPI(title="3D-Druckvorlagen")
 
 
+PUBLIC_PATHS = {"/login"}
+
+
 @app.middleware("http")
-async def password_protection(request: Request, call_next):
-    """Einfacher Passwortschutz (HTTP Basic), aktiv wenn APP_PASSWORD gesetzt ist."""
-    password = os.environ.get("APP_PASSWORD", "")
-    if password:
-        user = os.environ.get("APP_USER", "admin")
-        ok = False
-        header = request.headers.get("authorization", "")
-        if header.lower().startswith("basic "):
-            try:
-                given_user, _, given_pw = base64.b64decode(header[6:]).decode("utf-8").partition(":")
-                ok = secrets.compare_digest(given_user.encode(), user.encode()) & secrets.compare_digest(
-                    given_pw.encode(), password.encode()
-                )
-            except (ValueError, UnicodeDecodeError):
-                ok = False
-        if not ok:
-            return Response(
-                "Anmeldung erforderlich",
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="3D-Druckvorlagen", charset="UTF-8"'},
-            )
+async def login_required(request: Request, call_next):
+    """Anmeldung verlangen, sobald es Benutzer gibt (der erste Admin entsteht aus APP_PASSWORD)."""
+    request.state.user = None
+    request.state.auth_active = False
+    if request.url.path.startswith("/static/"):
+        return await call_next(request)
+    with open_session() as session:
+        ensure_initial_admin(session)
+        if user_count(session):
+            request.state.auth_active = True
+            request.state.user = user_from_cookie(session, request.cookies.get(COOKIE_NAME))
+    if request.state.auth_active and request.state.user is None and request.url.path not in PUBLIC_PATHS:
+        if request.method != "GET" or request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": "Anmeldung erforderlich"}, status_code=401)
+        target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        next_param = "" if target == "/" else f"?next={quote(target, safe='')}"
+        return RedirectResponse(f"/login{next_param}", status_code=303)
     return await call_next(request)
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
@@ -692,3 +703,197 @@ def download_file(file_id: int, session: DbSession):
     if not path.is_file():
         raise HTTPException(404, "Datei fehlt im Speicher")
     return FileResponse(path, filename=file.filename)
+
+
+# --- Anmeldung und Benutzerverwaltung ---
+
+
+def _safe_next(target: str) -> str:
+    """Nur Pfade dieser Seite als Rücksprungziel zulassen."""
+    if target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return "/"
+
+
+def _is_https(request: Request) -> bool:
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "") == "https"
+
+
+def _login_response(request: Request, user: User, target: str) -> Response:
+    response = RedirectResponse(target, status_code=303)
+    response.set_cookie(
+        COOKIE_NAME,
+        make_session_cookie(user),
+        max_age=SESSION_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https(request),
+    )
+    return response
+
+
+def _current_user(request: Request) -> User:
+    user = request.state.user
+    if user is None:
+        raise HTTPException(404)
+    return user
+
+
+def _require_admin(request: Request) -> None:
+    """Admins dürfen Benutzer verwalten. Solange es keine Benutzer gibt, darf jeder den ersten anlegen."""
+    if not request.state.auth_active:
+        return
+    user = request.state.user
+    if user is None or not user.is_admin:
+        raise HTTPException(403, "Nur für Admins")
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/"):
+    if request.state.user is not None or not request.state.auth_active:
+        return RedirectResponse(_safe_next(next), status_code=303)
+    return templates.TemplateResponse(request, "login.html", {"next": _safe_next(next), "error": None, "username": ""})
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login(
+    request: Request,
+    session: DbSession,
+    username: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+    next: Annotated[str, Form()] = "/",
+):
+    user = find_user(session, username)
+    if user is None or not verify_password(password, user.password_hash):
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"next": _safe_next(next), "error": "Benutzername oder Passwort stimmt nicht.", "username": username},
+            status_code=401,
+        )
+    return _login_response(request, user, _safe_next(next))
+
+
+@app.post("/logout")
+def logout():
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(COOKIE_NAME)
+    return response
+
+
+@app.get("/konto", response_class=HTMLResponse)
+def account_page(request: Request, msg: str = ""):
+    user = _current_user(request)
+    return templates.TemplateResponse(request, "account.html", {"account": user, "error": None, "msg": msg})
+
+
+@app.post("/konto/passwort", response_class=HTMLResponse)
+def change_own_password(
+    request: Request,
+    session: DbSession,
+    current: Annotated[str, Form()] = "",
+    new: Annotated[str, Form()] = "",
+    repeat: Annotated[str, Form()] = "",
+):
+    user = session.get(User, _current_user(request).id)
+    error = None
+    if not verify_password(current, user.password_hash):
+        error = "Das bisherige Passwort stimmt nicht."
+    elif new != repeat:
+        error = "Die beiden neuen Passwörter stimmen nicht überein."
+    else:
+        error = validate_password(new)
+    if error:
+        return templates.TemplateResponse(
+            request, "account.html", {"account": user, "error": error, "msg": ""}, status_code=400
+        )
+    user.password_hash = hash_password(new)
+    session.commit()
+    # Neues Cookie ausstellen, da das alte mit dem Passwortwechsel ungültig wird
+    return _login_response(request, user, "/konto?msg=" + quote("Passwort geändert."))
+
+
+def _users_page(request: Request, session: Session, error: str | None = None, msg: str = "", form=None, status=200):
+    users = session.scalars(select(User).order_by(func.lower(User.username))).all()
+    return templates.TemplateResponse(
+        request,
+        "users.html",
+        {"users": users, "error": error, "msg": msg, "form": form or {}, "first_user": not users},
+        status_code=status,
+    )
+
+
+@app.get("/benutzer", response_class=HTMLResponse)
+def users_page(request: Request, session: DbSession, msg: str = ""):
+    _require_admin(request)
+    return _users_page(request, session, msg=msg)
+
+
+@app.post("/benutzer", response_class=HTMLResponse)
+def add_user(
+    request: Request,
+    session: DbSession,
+    username: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+    is_admin: Annotated[str, Form()] = "",
+):
+    _require_admin(request)
+    first_user = user_count(session) == 0
+    error = validate_new_user(session, username, password)
+    if error:
+        form = {"username": username, "is_admin": bool(is_admin)}
+        return _users_page(request, session, error=error, form=form, status=400)
+    user = create_user(session, username, password, is_admin=bool(is_admin) or first_user)
+    if first_user:
+        # Wer den ersten Benutzer anlegt, wird gleich damit angemeldet
+        return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.username}“ angelegt."))
+    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.username}“ angelegt."), status_code=303)
+
+
+def _get_user(session: Session, user_id: int) -> User:
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "Benutzer nicht gefunden")
+    return user
+
+
+@app.post("/benutzer/{user_id}/passwort", response_class=HTMLResponse)
+def set_user_password(request: Request, user_id: int, session: DbSession, password: Annotated[str, Form()] = ""):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    error = validate_password(password)
+    if error:
+        return _users_page(request, session, error=f"{user.username}: {error}", status=400)
+    user.password_hash = hash_password(password)
+    session.commit()
+    if request.state.user is not None and request.state.user.id == user.id:
+        return _login_response(request, user, "/benutzer?msg=" + quote("Dein Passwort wurde geändert."))
+    return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.username}“ geändert."), status_code=303)
+
+
+@app.post("/benutzer/{user_id}/admin", response_class=HTMLResponse)
+def toggle_admin(request: Request, user_id: int, session: DbSession):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    if request.state.user is not None and request.state.user.id == user.id:
+        return _users_page(request, session, error="Du kannst dir die Admin-Rechte nicht selbst nehmen.", status=400)
+    if user.is_admin and admin_count(session) <= 1:
+        return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
+    user.is_admin = not user.is_admin
+    session.commit()
+    state = "ist jetzt Admin" if user.is_admin else "ist kein Admin mehr"
+    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ {state}."), status_code=303)
+
+
+@app.post("/benutzer/{user_id}/delete", response_class=HTMLResponse)
+def delete_user(request: Request, user_id: int, session: DbSession):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    if request.state.user is not None and request.state.user.id == user.id:
+        return _users_page(request, session, error="Du kannst dich nicht selbst löschen.", status=400)
+    if user.is_admin and admin_count(session) <= 1:
+        return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
+    name = user.username
+    session.delete(user)
+    session.commit()
+    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{name}“ gelöscht."), status_code=303)
