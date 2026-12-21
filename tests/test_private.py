@@ -68,7 +68,7 @@ def test_toggle_private_and_filter(clients):
     assert 'name="private"' in page and "checked" not in page.split('name="private"')[1].split(">")[0]
     anna.post(f"/models/{mid}/edit", data={"title": "Halter", "private": "1"})
     assert titles(admin) == ["Anderes"]
-    assert "🔒 Privat <span class=\"count\">1</span>" in anna.get("/?sort=az").text
+    assert "🔒 Privat</span><span class=\"count\">1</span>" in anna.get("/?sort=az").text
     assert titles(anna, "sort=az&privat=1") == ["Halter"]
     # Wieder öffentlich (Checkbox nicht gesetzt)
     anna.post(f"/models/{mid}/edit", data={"title": "Halter"})

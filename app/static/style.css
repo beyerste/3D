@@ -197,3 +197,33 @@ body.lb-open { overflow: hidden; }
 .filament-facets { align-items: center; margin-bottom: 0.5rem; }
 .facet-label { font-size: 0.8rem; color: var(--muted); margin-right: 0.2rem; }
 .card .filament + .filament { margin-left: 0.25rem; }
+
+/* Übersicht: Filament- und Tag-Filter als linke Spalte */
+main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
+.overview { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.overview-main { min-width: 0; }
+.overview .list-head { margin-top: 0; padding-top: 0.25rem; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+.sidebar { position: sticky; top: calc(var(--header-h, 64px) + 1rem); max-height: calc(100vh - var(--header-h, 64px) - 2rem); overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 0.6rem; }
+.side-section + .side-section { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.side-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0.4rem 0.4rem; }
+.side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.side-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: 0.9rem; }
+.side-item:hover { background: var(--tag); color: var(--tag-fg); }
+.side-name { overflow-wrap: anywhere; }
+.side-item .count { color: var(--muted); font-size: 0.78rem; flex: none; }
+.side-item.selected { background: var(--tag-fg); color: #fff; font-weight: 600; }
+.side-item.untagged:not(.selected) { color: var(--muted); font-style: italic; }
+.filament-item:hover { background: #ffedd5; color: #9a3412; }
+.filament-item.selected { background: #ea580c; color: #fff; }
+.side-x { flex: none; opacity: 0.85; }
+.side-filter { font: inherit; font-size: 0.85rem; width: 100%; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 0.4rem; }
+@media (max-width: 800px) {
+  /* Schmal: Filter stehen über der Liste und scrollen in sich */
+  .overview { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  /* Reihenfolge: Suche, dann Filter, dann Liste */
+  .overview-main { display: contents; }
+  .overview .list-head { margin-top: 0; order: 0; }
+  .sidebar { position: static; max-height: 14rem; order: 1; }
+  .overview-main > :not(.list-head) { order: 2; }
+  .overview .list-head + .grid, .overview .list-head + .empty { margin-top: 0; }
+}

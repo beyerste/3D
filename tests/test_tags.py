@@ -110,13 +110,13 @@ def test_filter_untagged(client):
     create(client, "Ohne Tag A")
     create(client, "Ohne Tag B")
     page = client.get("/").text
-    assert "Ohne Tags <span class=\"count\">2</span>" in page
+    assert "Ohne Tags</span><span class=\"count\">2</span>" in page
 
     page = client.get("/?notags=1").text
     assert "Ohne Tag A" in page and "Ohne Tag B" in page
     assert "Mit Tag" not in page
     assert "2 von 3 Modellen" in page
-    assert "Ohne Tags ×" in page
+    assert "Ohne Tags</span><span class=\"side-x\">×</span>" in page
 
     # zusammen mit Suche
     page = client.get("/?notags=1&q=B").text
