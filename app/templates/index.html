@@ -109,11 +109,11 @@
     {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
     {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
     {% for f in model.filament_list %}<a class="filament" href="{{ filament_url(f) }}" title="Filament">{{ f }}</a>{% endfor %}
+    {% if model.is_collection %}<span class="collection-badge" title="Enthält mehrere 3D-Dateien">Sammlung</span>{% endif %}
     {% if model.description %}<p class="desc">{{ model.description|truncate(140) }}</p>{% endif %}
     <div class="tags">
       {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
     </div>
-    <p class="muted small">{{ model.files|length }} Datei{{ "" if model.files|length == 1 else "en" }}</p>
   </li>
   {% endfor %}
 </ul>
