@@ -6,8 +6,10 @@
   <h1>{{ model.title }}</h1>
   <div class="actions">
     {% if primary_3mf %}<button type="button" data-bambu-file="{{ primary_3mf.id }}" title="Öffnet {{ primary_3mf.filename }} in Bambu Studio">In Bambu Studio öffnen</button>{% endif %}
+    {% if can_edit(request, model) %}
     <a class="button secondary" href="/models/{{ model.id }}/edit">Bearbeiten</a>
     <a class="button danger" href="/models/{{ model.id }}/delete">Löschen</a>
+    {% endif %}
   </div>
 </div>
 <div class="meta" id="tag-view">
@@ -15,8 +17,9 @@
   {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
   {% for f in model.filament_list %}<a class="filament" href="/?sort=az&filament={{ f|urlencode }}" title="Filament">{{ f }}</a>{% endfor %}
   {% for tag in model.tags %}<a class="tag" href="/?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>{% endfor %}
-  <button type="button" class="linklike small" id="tag-edit-btn">{{ "Tags ändern" if model.tags else "+ Tags hinzufügen" }}</button>
+  {% if can_edit(request, model) %}<button type="button" class="linklike small" id="tag-edit-btn">{{ "Tags ändern" if model.tags else "+ Tags hinzufügen" }}</button>{% endif %}
 </div>
+{% if can_edit(request, model) %}
 <div id="tag-edit" class="tag-inline" hidden>
   <input type="text" id="tag-edit-input" value="{{ model.tags|map(attribute='name')|join(', ') }}">
   <div class="actions">
@@ -43,6 +46,7 @@
     if (res.ok) location.reload();
   });
 </script>
+{% endif %}
 {% if viewable %}
 <section class="viewer-wrap">
   <div id="viewer" class="viewer"
@@ -283,7 +287,8 @@
   {% endfor %}
   </tbody>
 </table>
-<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}
+<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}{% if model.created_by %} von {{ model.created_by.username }}{% endif %}
+{% if can_edit(request, model) %}
 {% if has_3mf %}
 · <form method="post" action="/models/{{ model.id }}/3mf-daten" class="inline-form">
     <button type="submit" class="linklike">Titel und Beschreibung aus der 3MF übernehmen</button>
@@ -293,6 +298,7 @@
 · <form method="post" action="/models/{{ model.id }}/thumbnail/reset" class="inline-form">
     <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>
   </form>
+{% endif %}
 {% endif %}</p>
 <script type="module" src="/static/bambu.js?v={{ asset_version }}"></script>
 {% endblock %}

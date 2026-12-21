@@ -46,7 +46,7 @@ def test_set_tags_api(client):
 def test_bulk_add_remove_status(client):
     a, b, c = create(client, "A", "X"), create(client, "B", "X, Y"), create(client, "C")
     r = client.post("/api/models/bulk", json={"ids": [a, b], "add_tags": ["Neu"], "remove_tags": ["x"]})
-    assert r.json() == {"updated": 2}
+    assert r.json() == {"updated": 2, "skipped": 0}
     assert tag_names(client) == {"Neu": 2, "Y": 1}
     client.post("/api/models/bulk", json={"ids": [a, c], "status": "gedruckt"})
     page = client.get("/?status=gedruckt").text

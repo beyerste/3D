@@ -66,6 +66,9 @@ class Model(Base):
     private_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     # Filamenttypen, kommagetrennt ("PLA,PETG"); getrennt von den Tags
     filaments: Mapped[str] = mapped_column(String(200), default="")
+    # Wer das Modell hinzugefügt hat; nur er und Admins dürfen es bearbeiten oder löschen.
+    # Leer bei Altbeständen ohne bekannten Ersteller (dann nur Admins).
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
 
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
@@ -73,6 +76,7 @@ class Model(Base):
     tags: Mapped[list["Tag"]] = relationship(
         secondary=model_tags, back_populates="models", order_by="Tag.name"
     )
+    created_by: Mapped["User | None"] = relationship(foreign_keys=[created_by_id], lazy="joined")
 
     @property
     def is_private(self) -> bool:

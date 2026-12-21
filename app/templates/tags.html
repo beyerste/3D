@@ -2,20 +2,26 @@
 {% block title %}Tags – 3D-Druckvorlagen{% endblock %}
 {% block content %}
 <h1>Tags <span class="muted">({{ tags|length }})</span></h1>
+{% set admin = not request.state.auth_active or (request.state.user and request.state.user.is_admin) %}
+{% if admin %}
 <p class="muted">Umbenennen auf einen Namen, den es schon gibt, führt die beiden Tags zusammen.
   Löschen entfernt den Tag nur von den Modellen, die Modelle bleiben erhalten.</p>
+{% else %}
+<p class="muted">Tags umbenennen und löschen können nur Admins, weil es alle Modelle betrifft.</p>
+{% endif %}
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
 {% if not tags %}
 <p class="empty">Noch keine Tags.</p>
 {% else %}
 <input type="search" id="tag-filter" class="tag-filter" placeholder="Tags filtern …" aria-label="Tags filtern">
 <table class="tag-table">
-  <thead><tr><th>Tag</th><th>Modelle</th><th>Umbenennen / zusammenführen</th><th></th></tr></thead>
+  <thead><tr><th>Tag</th><th>Modelle</th>{% if admin %}<th>Umbenennen / zusammenführen</th><th></th>{% endif %}</tr></thead>
   <tbody>
   {% for t in tags %}
     <tr data-name="{{ t.name|lower }}">
       <td><a class="tag" href="/?tag={{ t.name|urlencode }}">{{ t.name }}</a></td>
       <td>{{ t.count }}</td>
+      {% if admin %}
       <td>
         <form method="post" action="/tags/{{ t.id }}/rename" class="inline-row">
           <input type="text" name="name" value="{{ t.name }}" list="tag-names" aria-label="Neuer Name für {{ t.name }}" required>
@@ -27,6 +33,7 @@
           <button type="submit" class="button small danger">Löschen</button>
         </form>
       </td>
+      {% endif %}
     </tr>
   {% endfor %}
   </tbody>
