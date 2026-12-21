@@ -171,7 +171,7 @@ def test_filaments_separate_from_tags(client):
 
     other = upload(client, "b.stl", b"solid x\nendsolid x\n")
     listing = client.get("/?sort=az").text
-    assert "filament=PETG\">PETG <span class=\"count\">1</span>" in listing
+    assert "filament=PETG\"><span class=\"side-name\">PETG</span><span class=\"count\">1</span>" in listing
     filtered = client.get("/?sort=az&filament=petg").text
     assert f'data-id="{model_id}"' in filtered and f'data-id="{other}"' not in filtered
 

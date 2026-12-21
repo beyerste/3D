@@ -16,6 +16,48 @@
 {%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if value %}filament={{ value|urlencode }}{% endif %}
 {%- endmacro %}
 {% block content %}
+<div class="overview">
+<aside class="sidebar" id="sidebar" aria-label="Filter">
+  {% if filament_facets or filament %}
+  <section class="side-section">
+    <h2 class="side-title">Filament</h2>
+    <ul class="side-list">
+      {% if filament %}
+      <li><a class="side-item filament-item selected" href="{{ filament_url(none) }}" title="Filter entfernen"><span class="side-name">{{ filament }}</span><span class="side-x">×</span></a></li>
+      {% endif %}
+      {% for name, count in filament_facets if name != filament %}
+      <li><a class="side-item filament-item" href="{{ filament_url(name) }}"><span class="side-name">{{ name }}</span><span class="count">{{ count }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if facets or notags or (untagged and not selected_tags) or private_count %}
+  <section class="side-section">
+    <h2 class="side-title">Tags</h2>
+    {% if facets|length > 12 %}<input type="search" class="side-filter" id="side-filter" placeholder="Tags filtern …" aria-label="Tags filtern">{% endif %}
+    <ul class="side-list" id="side-tags">
+      {% if private_only %}
+      <li><a class="side-item selected" href="{{ private_url(false) }}" title="Filter entfernen"><span class="side-name">🔒 Privat</span><span class="side-x">×</span></a></li>
+      {% elif private_count %}
+      <li><a class="side-item" href="{{ private_url(true) }}" title="Nur deine privaten Modelle zeigen"><span class="side-name">🔒 Privat</span><span class="count">{{ private_count }}</span></a></li>
+      {% endif %}
+      {% if notags %}
+      <li><a class="side-item selected untagged" href="{{ notags_url(false) }}" title="Filter entfernen"><span class="side-name">Ohne Tags</span><span class="side-x">×</span></a></li>
+      {% elif untagged and not selected_tags %}
+      <li><a class="side-item untagged" href="{{ notags_url(true) }}" title="Nur Modelle ohne Tags zeigen"><span class="side-name">Ohne Tags</span><span class="count">{{ untagged }}</span></a></li>
+      {% endif %}
+      {% for f in facets %}
+        {% if f.selected %}
+        <li><a class="side-item selected" href="{{ tag_url(remove=f.name) }}" title="Filter entfernen"><span class="side-name">{{ f.name }}</span><span class="side-x">×</span></a></li>
+        {% else %}
+        <li data-name="{{ f.name|lower }}"><a class="side-item" href="{{ tag_url(add=f.name) }}"><span class="side-name">{{ f.name }}</span><span class="count">{{ f.count }}</span></a></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</aside>
+<div class="overview-main">
 <div class="list-head" id="list-head">
 <form class="search" method="get" action="/">
   <input type="search" name="q" value="{{ q }}" placeholder="Suchen nach Titel, Beschreibung, Dateiname …" aria-label="Suche">
@@ -47,38 +89,6 @@
   </div>
 </div>
 
-{% if filament_facets or filament %}
-<div class="facets filament-facets">
-  <span class="facet-label">Filament</span>
-  {% if filament %}
-  <a class="filament selected" href="{{ filament_url(none) }}" title="Filter entfernen">{{ filament }} ×</a>
-  {% endif %}
-  {% for name, count in filament_facets if name != filament %}
-  <a class="filament" href="{{ filament_url(name) }}">{{ name }} <span class="count">{{ count }}</span></a>
-  {% endfor %}
-</div>
-{% endif %}
-{% if facets or notags or (untagged and not selected_tags) or private_count %}
-<div class="facets">
-  {% if private_only %}
-  <a class="tag selected private-chip" href="{{ private_url(false) }}" title="Filter entfernen">🔒 Privat ×</a>
-  {% elif private_count %}
-  <a class="tag private-chip" href="{{ private_url(true) }}" title="Nur deine privaten Modelle zeigen">🔒 Privat <span class="count">{{ private_count }}</span></a>
-  {% endif %}
-  {% if notags %}
-  <a class="tag selected untagged" href="{{ notags_url(false) }}" title="Filter entfernen">Ohne Tags ×</a>
-  {% elif untagged and not selected_tags %}
-  <a class="tag untagged" href="{{ notags_url(true) }}" title="Nur Modelle ohne Tags zeigen">Ohne Tags <span class="count">{{ untagged }}</span></a>
-  {% endif %}
-  {% for f in facets %}
-    {% if f.selected %}
-    <a class="tag selected" href="{{ tag_url(remove=f.name) }}" title="Filter entfernen">{{ f.name }} ×</a>
-    {% else %}
-    <a class="tag" href="{{ tag_url(add=f.name) }}">{{ f.name }} <span class="count">{{ f.count }}</span></a>
-    {% endif %}
-  {% endfor %}
-</div>
-{% endif %}
 </div>
 
 {% if not total %}
@@ -107,6 +117,8 @@
   {% endfor %}
 </ul>
 {% endif %}
+</div>
+</div>
 
 <div class="bulk-bar" id="bulk-bar" hidden>
   <div class="bulk-row">
@@ -152,6 +164,15 @@
     const onScroll = () => head.classList.toggle("stuck", window.scrollY > 4);
     addEventListener("scroll", onScroll, { passive: true });
     onScroll();
+  })();
+  (() => {
+    const input = document.getElementById("side-filter");
+    if (!input) return;
+    const items = [...document.querySelectorAll("#side-tags li[data-name]")];
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      items.forEach((li) => (li.hidden = q && !li.dataset.name.includes(q)));
+    });
   })();
   document.getElementById("sort-select").addEventListener("change", (e) => e.target.form.submit());
 </script>
