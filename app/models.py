@@ -100,6 +100,12 @@ class Model(Base):
         types = {f.filename.rsplit(".", 1)[-1].upper() for f in self.model_files if "." in f.filename}
         return sorted(types)
 
+    @property
+    def is_collection(self) -> bool:
+        """Mehr als ein 3D-Teil. Gleichnamige Dateien (teil.3mf + teil.stl) zählen als ein Teil."""
+        stems = {f.filename.rsplit(".", 1)[0].lower() for f in self.model_files}
+        return len(stems) > 1
+
 
 class File(Base):
     __tablename__ = "files"

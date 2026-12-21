@@ -104,3 +104,21 @@ def test_sorting(client):
         create(client, title)
     assert titles(client.get("/").text) == ["adapter", "Ärmel", "Teil 2", "teil 10", "Zange"]
     assert titles(client.get("/?sort=neu").text) == ["adapter", "Ärmel", "Teil 2", "Zange", "teil 10"]  # zuletzt angelegt zuerst
+
+
+def test_tile_shows_collection_badge_instead_of_file_count(client):
+    def upload(title, names):
+        client.post(
+            "/models",
+            data={"title": title},
+            files=[("files", (n, io.BytesIO(b"solid\nendsolid\n"))) for n in names],
+            follow_redirects=False,
+        )
+
+    upload("Einzelteil", ["teil.3mf", "teil.stl", "foto.jpg"])
+    upload("Bausatz", ["deckel.stl", "boden.stl"])
+    html = client.get("/").text
+    assert "Dateien</p>" not in html and "1 Datei<" not in html
+    assert html.count('class="collection-badge"') == 1
+    bausatz = html.split('data-title="Bausatz"')[1].split("</li>")[0]
+    assert "Sammlung" in bausatz
