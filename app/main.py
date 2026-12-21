@@ -21,10 +21,12 @@ from .auth import (
     COOKIE_NAME,
     SESSION_SECONDS,
     admin_count,
+    check_file_link_token,
     create_user,
     ensure_initial_admin,
     find_user,
     hash_password,
+    make_file_link_token,
     make_session_cookie,
     user_count,
     user_from_cookie,
@@ -64,6 +66,8 @@ app = FastAPI(title="3D-Druckvorlagen", version=__version__)
 
 
 PUBLIC_PATHS = {"/login"}
+# Signierte, kurzlebige Download-Links (für Bambu Studio, das sich nicht anmelden kann).
+PUBLIC_PREFIXES = ("/link/",)
 
 
 @app.middleware("http")
@@ -82,7 +86,12 @@ async def login_required(request: Request, call_next):
         if user_count(session):
             request.state.auth_active = True
             request.state.user = user_from_cookie(session, request.cookies.get(COOKIE_NAME))
-    if request.state.auth_active and request.state.user is None and request.url.path not in PUBLIC_PATHS:
+    if (
+        request.state.auth_active
+        and request.state.user is None
+        and request.url.path not in PUBLIC_PATHS
+        and not request.url.path.startswith(PUBLIC_PREFIXES)
+    ):
         if request.method != "GET" or request.url.path.startswith("/api/"):
             return JSONResponse({"detail": "Anmeldung erforderlich"}, status_code=401)
         target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
@@ -822,6 +831,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "images": images,
             "embedded": embedded,
             "has_3mf": _primary_3mf(model) is not None,
+            "primary_3mf": _primary_3mf(model),
             "duplicates": duplicates,
             "needs_thumbnail": not (has_thumbnail(model.id) or _first_image(model)),
         },
@@ -907,6 +917,30 @@ def embedded_image(file_id: int, session: DbSession, request: Request, name: str
 def download_file(file_id: int, session: DbSession, request: Request):
     file = session.get(File, file_id)
     if file is None or not _can_see(request, file.model):
+        raise HTTPException(404, "Datei nicht gefunden")
+    path = absolute_path(file.stored_path)
+    if not path.is_file():
+        raise HTTPException(404, "Datei fehlt im Speicher")
+    return FileResponse(path, filename=file.filename)
+
+
+@app.post("/api/files/{file_id}/link")
+def create_file_link(file_id: int, session: DbSession, request: Request):
+    """Kurzlebiger Download-Link ohne Anmeldung, damit Bambu Studio die 3MF selbst laden kann."""
+    file = session.get(File, file_id)
+    if file is None or not _can_see(request, file.model) or not file.filename.lower().endswith(".3mf"):
+        raise HTTPException(404, "Datei nicht gefunden")
+    expires, signature = make_file_link_token(file.id)
+    # Bambu Studio nimmt den Dateinamen aus dem letzten Pfadteil.
+    return {"url": f"/link/{file.id}/{expires}/{signature}/{quote(file.filename, safe='')}", "name": file.filename}
+
+
+@app.get("/link/{file_id}/{expires}/{signature}/{name}")
+def download_via_link(file_id: int, expires: int, signature: str, name: str, session: DbSession):
+    if not check_file_link_token(file_id, expires, signature):
+        raise HTTPException(404, "Link ungültig oder abgelaufen")
+    file = session.get(File, file_id)
+    if file is None:
         raise HTTPException(404, "Datei nicht gefunden")
     path = absolute_path(file.stored_path)
     if not path.is_file():

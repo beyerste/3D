@@ -227,3 +227,5 @@ main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
   .overview-main > :not(.list-head) { order: 2; }
   .overview .list-head + .grid, .overview .list-head + .empty { margin-top: 0; }
 }
+.file-actions { white-space: nowrap; }
+.file-actions .button + .button { margin-left: 0.35rem; }
