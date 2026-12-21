@@ -114,6 +114,7 @@ a.tag:hover { background: #e0e7ff; }
 body.selecting .select-box { display: block; }
 body.selecting .card { cursor: pointer; }
 body.selecting .card a { pointer-events: none; }
+body.selecting .card.locked { opacity: 0.45; cursor: not-allowed; }
 .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 body.selecting main { padding-bottom: 14rem; }
 .bulk-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.06); padding: 0.75rem 1.5rem; display: grid; gap: 0.6rem; }

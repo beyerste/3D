@@ -37,7 +37,9 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 Die Seite verlangt eine Anmeldung, sobald es mindestens einen Benutzer gibt (Anmeldung bleibt 30 Tage
 gespeichert). Admins sehen oben den Punkt **Benutzer**: dort neue Benutzer anlegen, Passwörter neu
 setzen, Admin-Rechte vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
-ändern. Alle Benutzer dürfen Modelle hochladen, bearbeiten und löschen.
+ändern. Alle Benutzer dürfen Modelle hochladen und herunterladen. Bearbeiten und löschen darf ein Modell
+nur, wer es hinzugefügt hat, und Admins. Modelle aus der Zeit vor dieser Regel (ohne bekannten Ersteller)
+können nur Admins ändern. Tags umbenennen und löschen dürfen nur Admins.
 
 **Admin-Passwort vergessen?** Im Container:
 

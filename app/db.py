@@ -52,6 +52,11 @@ def _migrate(engine) -> None:
         if "filaments" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN filaments VARCHAR(200) NOT NULL DEFAULT ''"))
             _move_filament_tags(conn)
+        if "created_by_id" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN created_by_id INTEGER REFERENCES users(id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_models_created_by_id ON models (created_by_id)"))
+            # Private Modelle hat ihr Besitzer hinzugefügt; bei den übrigen ist der Ersteller unbekannt (nur Admins).
+            conn.execute(text("UPDATE models SET created_by_id = private_owner_id WHERE private_owner_id IS NOT NULL"))
         if "source_path" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN source_path VARCHAR(1000)"))
             conn.execute(

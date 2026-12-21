@@ -52,7 +52,7 @@ def test_private_only_visible_to_owner(clients):
         assert admin.get(url).status_code == 404, url
     assert admin.post(f"/models/{secret}/delete").status_code == 404
     assert admin.post(f"/api/models/{secret}/tags", json={"tags": ["x"]}).status_code == 404
-    assert admin.post("/api/models/bulk", json={"ids": [secret], "status": "gedruckt"}).json() == {"updated": 0}
+    assert admin.post("/api/models/bulk", json={"ids": [secret], "status": "gedruckt"}).json() == {"updated": 0, "skipped": 0}
     # Tags fremder privater Modelle tauchen nirgends auf
     assert "Nur Anna" not in admin.get("/tags").text
     assert "Nur Anna" not in str(admin.get("/api/tags").json())

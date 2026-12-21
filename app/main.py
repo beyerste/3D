@@ -148,6 +148,19 @@ def _can_see(request: Request, model: Model) -> bool:
     return model.private_owner_id is None or model.private_owner_id == _viewer_id(request)
 
 
+def _can_edit(request: Request, model: Model) -> bool:
+    """Bearbeiten und Löschen darf nur, wer das Modell hinzugefügt hat, und Admins (ohne Benutzer: jeder)."""
+    if not request.state.auth_active:
+        return True
+    user = request.state.user
+    if user is None:
+        return False
+    return user.is_admin or model.created_by_id == user.id
+
+
+templates.env.globals["can_edit"] = _can_edit
+
+
 def _private_owner(request: Request, private: str | bool) -> int | None:
     """Besitzer für ein als privat markiertes Modell (nur mit Anmeldung möglich)."""
     return _viewer_id(request) if private else None
@@ -380,6 +393,7 @@ def create_model(
     model = _save_model(
         session, title, description, tags, status, uploads,
         private_owner_id=_private_owner(request, private), auto_title=auto_title,
+        created_by_id=_viewer_id(request),
     )
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
@@ -415,6 +429,7 @@ def _save_model(
     source_path: str | None = None,
     private_owner_id: int | None = None,
     auto_title: bool = False,
+    created_by_id: int | None = None,
 ) -> Model:
     model = Model(
         title=unicodedata.normalize("NFC", title)[:300],
@@ -422,6 +437,7 @@ def _save_model(
         status=status,
         source_path=source_path,
         private_owner_id=private_owner_id,
+        created_by_id=created_by_id,
     )
     model.tags = get_or_create_tags(session, parse_tags(tags))
     session.add(model)
@@ -510,7 +526,7 @@ def import_model(
         return {"id": known[digests[0]], "skipped": True, "reason": "content"}
     model = _save_model(
         session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path,
-        _private_owner(request, private), auto_title=True,
+        _private_owner(request, private), auto_title=True, created_by_id=_viewer_id(request),
     )
     return {"id": model.id, "skipped": False, "reason": None}
 
@@ -519,6 +535,13 @@ def _get_model(session: Session, model_id: int, request: Request) -> Model:
     model = session.get(Model, model_id)
     if model is None or not _can_see(request, model):
         raise HTTPException(404, "Modell nicht gefunden")
+    return model
+
+
+def _get_editable_model(session: Session, model_id: int, request: Request) -> Model:
+    model = _get_model(session, model_id, request)
+    if not _can_edit(request, model):
+        raise HTTPException(403, "Nur wer das Modell hinzugefügt hat und Admins dürfen es ändern")
     return model
 
 
@@ -537,7 +560,7 @@ def _delete_orphan_tags(session: Session) -> None:
 
 @app.get("/models/{model_id}/edit", response_class=HTMLResponse)
 def edit_model(model_id: int, request: Request, session: DbSession):
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     all_tags = _tag_names(session, request)
     return templates.TemplateResponse(
         request,
@@ -560,7 +583,7 @@ def update_model(
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     uploads = [f for f in (files or []) if f.filename]
     remaining = [f for f in model.files if f.id not in remove_files]
     error = None
@@ -603,7 +626,7 @@ def update_model(
 @app.post("/models/{model_id}/3mf-daten")
 def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
     """Titel und Beschreibung aus der 3MF übernehmen, auch wenn schon etwas eingetragen ist."""
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     file = _primary_3mf(model)
     if file is not None:
         meta = read_3mf_meta(absolute_path(file.stored_path))
@@ -616,20 +639,20 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
 
 @app.post("/models/{model_id}/thumbnail/reset")
 def reset_thumbnail(model_id: int, session: DbSession, request: Request):
-    _get_model(session, model_id, request)
+    _get_editable_model(session, model_id, request)
     delete_thumbnail(model_id)
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
 
 @app.get("/models/{model_id}/delete", response_class=HTMLResponse)
 def confirm_delete(model_id: int, request: Request, session: DbSession):
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     return templates.TemplateResponse(request, "delete.html", {"model": model})
 
 
 @app.post("/models/{model_id}/delete")
 def delete_model(model_id: int, session: DbSession, request: Request):
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     session.delete(model)
     session.flush()
     _delete_orphan_tags(session)
@@ -676,7 +699,7 @@ class TagsBody(BaseModel):
 
 @app.post("/api/models/{model_id}/tags")
 def api_set_tags(model_id: int, body: TagsBody, session: DbSession, request: Request):
-    model = _get_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
     model.tags = get_or_create_tags(session, parse_tags(",".join(body.tags)))
     session.flush()
     _delete_orphan_tags(session)
@@ -696,7 +719,8 @@ class BulkBody(BaseModel):
 def api_bulk(body: BulkBody, session: DbSession, request: Request):
     if body.status is not None and body.status not in STATUSES:
         raise HTTPException(400, "Unbekannter Status")
-    models = session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()
+    visible = session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()
+    models = [m for m in visible if _can_edit(request, m)]
     add = get_or_create_tags(session, parse_tags(",".join(body.add_tags)))
     remove = {tag_key(t) for t in body.remove_tags}
     for model in models:
@@ -712,7 +736,7 @@ def api_bulk(body: BulkBody, session: DbSession, request: Request):
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
-    return {"updated": len(models)}
+    return {"updated": len(models), "skipped": len(visible) - len(models)}
 
 
 class MergeBody(BaseModel):
@@ -726,10 +750,12 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
     ids = list(dict.fromkeys(body.ids))
     if body.target_id not in ids or len(ids) < 2:
         raise HTTPException(400, "Mindestens zwei Modelle inkl. Ziel auswählen")
-    target = _get_model(session, body.target_id, request)
+    target = _get_editable_model(session, body.target_id, request)
     sources = [
         m for m in session.scalars(select(Model).where(Model.id.in_(ids), _visible(request))).all() if m.id != target.id
     ]
+    if not all(_can_edit(request, m) for m in sources):
+        raise HTTPException(403, "Zusammenführen nur mit Modellen, die du ändern darfst")
     descriptions = [target.description] if target.description else []
     for src in sources:
         for f in list(src.files):
@@ -764,6 +790,7 @@ def tags_page(request: Request, session: DbSession, msg: str = ""):
 
 @app.post("/tags/{tag_id}/rename")
 def rename_tag(tag_id: int, request: Request, session: DbSession, name: Annotated[str, Form()] = ""):
+    _require_admin(request)  # betrifft auch Modelle anderer Benutzer
     tag = session.get(Tag, tag_id)
     if tag is None or tag_id not in {t["id"] for t in _tag_counts(session, request)}:
         raise HTTPException(404, "Tag nicht gefunden")
@@ -789,6 +816,7 @@ def rename_tag(tag_id: int, request: Request, session: DbSession, name: Annotate
 
 @app.post("/tags/{tag_id}/delete")
 def delete_tag(tag_id: int, request: Request, session: DbSession):
+    _require_admin(request)  # betrifft auch Modelle anderer Benutzer
     tag = session.get(Tag, tag_id)
     if tag is None or tag_id not in {t["id"] for t in _tag_counts(session, request)}:
         raise HTTPException(404, "Tag nicht gefunden")
@@ -1141,6 +1169,9 @@ def delete_user(request: Request, user_id: int, session: DbSession):
     private = session.scalars(select(Model).where(Model.private_owner_id == user.id)).all()
     for model in private:
         model.private_owner_id = request.state.user.id if request.state.user is not None else None
+    # Seine übrigen Modelle dürfen danach nur noch Admins ändern
+    for model in session.scalars(select(Model).where(Model.created_by_id == user.id)).all():
+        model.created_by_id = None
     session.delete(user)
     session.commit()
     msg = f"Benutzer „{name}“ gelöscht."

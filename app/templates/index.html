@@ -98,8 +98,9 @@
 {% else %}
 <ul class="grid">
   {% for model in models %}
-  <li class="card" data-id="{{ model.id }}" data-title="{{ model.title }}">
-    <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen">
+  {% set editable = can_edit(request, model) %}
+  <li class="card{% if not editable %} locked{% endif %}" data-id="{{ model.id }}" data-title="{{ model.title }}"{% if not editable %} data-locked{% endif %}>
+    <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen"{% if not editable %} disabled{% endif %}>
     <a href="/models/{{ model.id }}" class="thumb">
       {% if model.id in previews %}<img src="/models/{{ model.id }}/preview" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
       {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
@@ -182,7 +183,7 @@
   const bar = $("bulk-bar");
   const toggle = $("select-toggle");
   if (toggle) {
-    const cards = [...document.querySelectorAll(".card[data-id]")];
+    const cards = [...document.querySelectorAll(".card[data-id]:not([data-locked])")];
     const selected = new Set();
     let editor = null;
 
@@ -210,6 +211,12 @@
     $("bulk-all").addEventListener("click", () => { cards.forEach((c) => selected.add(c.dataset.id)); update(); });
     $("bulk-none").addEventListener("click", () => { selected.clear(); update(); });
 
+    // Fremde Modelle (nur Ersteller und Admins dürfen ändern) lassen sich nicht auswählen
+    for (const card of document.querySelectorAll(".card[data-locked]")) {
+      card.addEventListener("click", (e) => {
+        if (document.body.classList.contains("selecting")) e.preventDefault();
+      });
+    }
     for (const card of cards) {
       card.addEventListener("click", (e) => {
         if (!document.body.classList.contains("selecting")) return;
