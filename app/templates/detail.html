@@ -5,6 +5,7 @@
 <div class="title-row">
   <h1>{{ model.title }}</h1>
   <div class="actions">
+    {% if primary_3mf %}<button type="button" data-bambu-file="{{ primary_3mf.id }}" title="Öffnet {{ primary_3mf.filename }} in Bambu Studio">In Bambu Studio öffnen</button>{% endif %}
     <a class="button secondary" href="/models/{{ model.id }}/edit">Bearbeiten</a>
     <a class="button danger" href="/models/{{ model.id }}/delete">Löschen</a>
   </div>
@@ -274,7 +275,10 @@
       <td>{{ file.filename }}</td>
       <td>{{ {"model": "3D-Modell", "image": "Bild", "other": "Sonstiges"}[file.kind] }}</td>
       <td>{{ file.size|filesize }}</td>
-      <td><a class="button small" href="/files/{{ file.id }}/download">Download</a></td>
+      <td class="file-actions">
+        {% if file.filename.lower().endswith(".3mf") %}<button type="button" class="button small secondary" data-bambu-file="{{ file.id }}">In Bambu Studio öffnen</button>{% endif %}
+        <a class="button small" href="/files/{{ file.id }}/download">Download</a>
+      </td>
     </tr>
   {% endfor %}
   </tbody>
@@ -290,4 +294,5 @@
     <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>
   </form>
 {% endif %}</p>
+<script type="module" src="/static/bambu.js?v={{ asset_version }}"></script>
 {% endblock %}

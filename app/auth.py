@@ -125,3 +125,25 @@ def create_user(session: Session, username: str, password: str, is_admin: bool) 
     session.add(user)
     session.commit()
     return user
+
+
+# --- Kurzlebige Download-Links (z. B. für Bambu Studio, das keine Anmeldung kennt) ---
+
+FILE_LINK_SECONDS = 10 * 60
+
+
+def _file_link_signature(file_id: int, expires: int) -> str:
+    msg = f"datei.{file_id}.{expires}".encode()
+    return hmac.new(_secret(), msg, hashlib.sha256).hexdigest()
+
+
+def make_file_link_token(file_id: int, now: float | None = None) -> tuple[int, str]:
+    """Ablaufzeit und Signatur für einen Download-Link ohne Anmeldung."""
+    expires = int(now if now is not None else time.time()) + FILE_LINK_SECONDS
+    return expires, _file_link_signature(file_id, expires)
+
+
+def check_file_link_token(file_id: int, expires: int, signature: str) -> bool:
+    if expires < time.time():
+        return False
+    return hmac.compare_digest(_file_link_signature(file_id, expires), signature)
