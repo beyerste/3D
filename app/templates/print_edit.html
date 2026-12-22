@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Druck bearbeiten – {{ model.title }}{% endblock %}
+{% block content %}
+<p><a href="/models/{{ model.id }}#druck-{{ entry.id }}">← Zurück zum Modell</a></p>
+<h1>Druck bearbeiten</h1>
+<p class="muted">{{ model.title }}</p>
+<form method="post" action="/drucke/{{ entry.id }}/bearbeiten" enctype="multipart/form-data" class="form">
+  {% include "_print_fields.html" %}
+  {% if entry.photo_path %}
+  <label class="check"><input type="checkbox" name="remove_photo" value="1"> Foto entfernen</label>
+  {% endif %}
+  <button type="submit">Speichern</button>
+</form>
+<form method="post" action="/drucke/{{ entry.id }}/loeschen" class="print-delete">
+  <button type="submit" class="danger">Eintrag löschen</button>
+</form>
+{% endblock %}

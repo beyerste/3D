@@ -95,6 +95,12 @@ Regeln im Detail: `app/importer.py`.
 - Vorschaubild selbst wählen (Detailseite): „Als Vorschaubild“ unter einem Bild der Galerie oder in der
   3D-Ansicht „Ansicht als Vorschaubild“. „Vorschaubild wieder automatisch wählen“ macht das rückgängig.
 
+## Druckprotokoll
+
+- Auf der Detailseite unter „Drucke“ lässt sich jeder Druck mit Datum, Ergebnis, Filament, Notiz und Foto eintragen.
+- Eintragen darf jeder, der das Modell sieht; ändern und löschen nur, wer den Druck eingetragen hat, und Admins.
+- Ein gelungener Druck setzt den Status auf „gedruckt“ (sofern man das Modell bearbeiten darf).
+
 ## Tags und Zusammenführen
 
 - Tags werden als Chips eingegeben: tippen, Vorschlag mit Enter übernehmen, × entfernt. „Häufig“ zeigt die meistgenutzten Tags.

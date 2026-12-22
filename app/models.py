@@ -1,9 +1,9 @@
 """Datenmodell: Modelle (ein Druckobjekt), Dateien, Tags und Benutzer."""
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -22,6 +22,13 @@ STATUSES = {
     "": "–",
     "zu_drucken": "zu drucken",
     "gedruckt": "gedruckt",
+}
+
+# Ergebnis eines Drucks im Druckprotokoll
+PRINT_RESULTS = {
+    "gut": "gelungen",
+    "mangel": "mit Mängeln",
+    "fehl": "fehlgeschlagen",
 }
 
 MODEL_EXTENSIONS = {".stl", ".3mf", ".obj", ".step", ".stp", ".glb", ".gltf"}
@@ -81,6 +88,9 @@ class Model(Base):
         secondary=model_tags, back_populates="models", order_by="Tag.name"
     )
     created_by: Mapped["User | None"] = relationship(foreign_keys=[created_by_id], lazy="joined")
+    prints: Mapped[list["Print"]] = relationship(
+        back_populates="model", cascade="all, delete-orphan", order_by="Print.printed_on.desc(), Print.id.desc()"
+    )
 
     @property
     def is_private(self) -> bool:
@@ -123,6 +133,30 @@ class File(Base):
     sha256: Mapped[str | None] = mapped_column(String(64), index=True, default=None)
 
     model: Mapped[Model] = relationship(back_populates="files")
+
+
+class Print(Base):
+    """Ein Eintrag im Druckprotokoll."""
+
+    __tablename__ = "prints"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"), index=True)
+    # Wer gedruckt hat; leer ohne Anmeldung oder wenn der Benutzer gelöscht wurde
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    printed_on: Mapped[date] = mapped_column(Date)
+    result: Mapped[str] = mapped_column(String(20), default="gut")
+    filament: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    photo_path: Mapped[str] = mapped_column(String(500), default="")  # relativ zu files_dir(), leer = kein Foto
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    model: Mapped[Model] = relationship(back_populates="prints")
+    user: Mapped["User | None"] = relationship(lazy="joined")
+
+    @property
+    def result_label(self) -> str:
+        return PRINT_RESULTS.get(self.result, self.result)
 
 
 class Tag(Base):

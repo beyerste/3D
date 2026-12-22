@@ -235,3 +235,19 @@ main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
 }
 .file-actions { white-space: nowrap; }
 .file-actions .button + .button { margin-left: 0.35rem; }
+
+/* Druckprotokoll */
+.form input[type=date] { font: inherit; padding: 0.45rem; border: 1px solid var(--border); border-radius: 6px; font-weight: normal; }
+.print-list { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
+.print { display: flex; gap: 0.9rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 1rem; scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+.print:target { border-color: var(--accent); }
+.print-photo { flex: none; cursor: zoom-in; }
+.print-photo img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }
+.print-body { min-width: 0; }
+.print .meta { margin: 0; align-items: center; }
+.print-note { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.3rem 0 0; }
+.print-result { border-radius: 4px; padding: 0.05rem 0.5rem; font-size: 0.8rem; background: #dcfce7; color: #166534; }
+.print-mangel { background: #fef3c7; color: #92400e; }
+.print-fehl { background: #fee2e2; color: #991b1b; }
+.print-new summary { cursor: pointer; color: var(--accent); margin-bottom: 0.6rem; }
+.print-delete { margin-top: 1rem; }
