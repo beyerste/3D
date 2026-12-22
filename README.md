@@ -113,6 +113,8 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
   Steht der Verbrauch in einer gesliceten 3MF mit einer Platte, ist er schon vorausgefüllt.
 - Wird ein Eintrag im Druckprotokoll gelöscht, kommt sein Verbrauch zurück auf die Spule. Beim endgültigen Löschen
   eines ganzen Modells bleibt das Filament verbraucht.
+- Neue Spulen lassen sich als „original verpackt“ markieren. Die Markierung endet mit dem ersten eingetragenen Druck.
+- „Als Vorlage“ legt eine neue, volle Spule mit den Werten einer vorhandenen an, auch von einer leeren.
 - „Noch drauf“ lässt sich jederzeit von Hand korrigieren, z. B. nach dem Wiegen.
 
 ## Favoriten und Sortierung

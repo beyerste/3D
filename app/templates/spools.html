@@ -11,9 +11,13 @@
   </div>
   <div class="spool-bar" role="img" aria-label="{{ s.remaining_percent }} % übrig"><span style="width: {{ s.remaining_percent }}%"></span></div>
   <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
-    {% if not s.empty and s.remaining_grams < 100 %}<span class="status">fast leer</span>{% endif %}</p>
+    {% if not s.empty and s.remaining_grams < 100 %}<span class="status">fast leer</span>{% endif %}
+    {% if s.sealed %}<span class="sealed-badge">neu, original verpackt</span>{% endif %}</p>
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
-  {% if can_edit_spool(request, s) %}<a class="small" href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+  <div class="actions small">
+    {% if can_edit_spool(request, s) %}<a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+    <a href="/filament?vorlage={{ s.id }}#neue-spule" title="Neue Spule mit denselben Werten anlegen">Als Vorlage</a>
+  </div>
 </li>
 {% endmacro %}
 {% block content %}
@@ -24,8 +28,9 @@
 {% else %}
 <p class="empty">Noch keine Spulen im Lager.</p>
 {% endif %}
-<details class="print-new"{% if not active %} open{% endif %}>
+<details class="print-new" id="neue-spule"{% if source or not active %} open{% endif %}>
   <summary>+ Spule hinzufügen</summary>
+  {% if source %}<p class="muted">Werte übernommen von „{{ source.label }}“. <a href="/filament">Leeres Formular</a></p>{% endif %}
   <form method="post" action="/filament" class="form">
     {% include "_spool_fields.html" %}
     <button type="submit">Speichern</button>

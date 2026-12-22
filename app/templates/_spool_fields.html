@@ -1,27 +1,30 @@
+{# spool: Spule bearbeiten; source: Vorlage für eine neue Spule (Rest wird nicht übernommen) #}
+{% set values = spool or source %}
 <label>Material
-  <input type="text" name="material" required maxlength="30" list="materials" value="{{ spool.material if spool else '' }}" placeholder="z. B. PLA">
+  <input type="text" name="material" required maxlength="30" list="materials" value="{{ values.material if values else '' }}" placeholder="z. B. PLA">
 </label>
 <datalist id="materials">{% for m in ("PLA", "PLA MATTE", "PETG", "PETG-CF", "ABS", "ASA", "TPU", "PA", "PC") %}<option value="{{ m }}">{% endfor %}</datalist>
 <label>Hersteller
-  <input type="text" name="manufacturer" maxlength="100" list="manufacturers" value="{{ spool.manufacturer if spool else '' }}" placeholder="z. B. Bambu Lab">
+  <input type="text" name="manufacturer" maxlength="100" list="manufacturers" value="{{ values.manufacturer if values else '' }}" placeholder="z. B. Bambu Lab">
 </label>
 <datalist id="manufacturers">{% for m in manufacturers %}<option value="{{ m }}">{% endfor %}</datalist>
 <div class="form-row">
   <label>Farbe
-    <input type="color" name="color" value="{{ spool.color|lower if spool else '#808080' }}">
+    <input type="color" name="color" value="{{ values.color|lower if values else '#808080' }}">
   </label>
   <label>Farbname
-    <input type="text" name="color_name" maxlength="100" value="{{ spool.color_name if spool else '' }}" placeholder="z. B. Jadeweiß">
+    <input type="text" name="color_name" maxlength="100" value="{{ values.color_name if values else '' }}" placeholder="z. B. Jadeweiß">
   </label>
 </div>
 <div class="form-row">
   <label>Volle Spule (g)
-    <input type="number" name="total_grams" min="1" max="100000" step="any" required value="{{ '%g'|format(spool.total_grams) if spool else 1000 }}">
+    <input type="number" name="total_grams" min="1" max="100000" step="any" required value="{{ '%g'|format(values.total_grams) if values else 1000 }}">
   </label>
   <label>Noch drauf (g)
     <input type="number" name="remaining_grams" min="0" max="100000" step="any" value="{{ spool.remaining_grams|round(1) if spool else '' }}"{% if not spool %} placeholder="leer = volle Spule"{% endif %}>
   </label>
 </div>
 <label>Notiz
-  <textarea name="note" rows="2">{{ spool.note if spool else '' }}</textarea>
+  <textarea name="note" rows="2">{{ values.note if values else '' }}</textarea>
 </label>
+<label class="check"><input type="checkbox" name="sealed" value="1" {% if source or (spool and spool.sealed) %}checked{% endif %}> Neu, original verpackt <span class="muted small">(endet mit dem ersten eingetragenen Druck)</span></label>

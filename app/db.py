@@ -32,6 +32,7 @@ def _migrate(engine) -> None:
 
     columns = {c["name"] for c in inspect(engine).get_columns("models")}
     file_columns = {c["name"] for c in inspect(engine).get_columns("files")}
+    spool_columns = {c["name"] for c in inspect(engine).get_columns("spools")}
     with engine.begin() as conn:
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
@@ -59,6 +60,8 @@ def _migrate(engine) -> None:
             conn.execute(text("UPDATE models SET created_by_id = private_owner_id WHERE private_owner_id IS NOT NULL"))
         if "cover" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN cover VARCHAR(1000) NOT NULL DEFAULT ''"))
+        if "sealed" not in spool_columns:
+            conn.execute(text("ALTER TABLE spools ADD COLUMN sealed BOOLEAN NOT NULL DEFAULT 0"))
         if "license" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN license VARCHAR(200) NOT NULL DEFAULT ''"))
         if "source_url" not in columns:

@@ -3,7 +3,7 @@
 <div class="usage-row">
   <select name="usage_spool" aria-label="Spule">
     <option value="">Spule wählen …</option>
-    {% for s in spools %}<option value="{{ s.id }}" {% if row.spool_id == s.id %}selected{% endif %}>{{ s.label }} (noch {{ s.remaining_grams|grams }})</option>{% endfor %}
+    {% for s in spools %}<option value="{{ s.id }}" {% if row.spool_id == s.id %}selected{% endif %}>{{ s.label }} (noch {{ s.remaining_grams|grams }}{% if s.sealed %}, original verpackt{% endif %})</option>{% endfor %}
   </select>
   <input type="number" name="usage_grams" min="0" max="100000" step="any" value="{{ row.grams if row.grams is defined else '' }}" aria-label="Verbrauch in Gramm" placeholder="Gramm"> g
   {% if row.type %}<span class="muted small">{{ row.type }} laut Slicer</span>{% endif %}
