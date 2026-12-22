@@ -7,21 +7,33 @@
   Lass die Seite offen, bis alles fertig ist.</p>
 <p id="info">Suche Modelle ohne Vorschaubild …</p>
 <progress id="progress" value="0" max="1" hidden></progress>
-<div id="stage" class="thumb-stage"></div>
-<ul id="failed" class="small"></ul>
+<div id="stage" class="thumb-stage" hidden></div>
+<div id="rest"></div>
 <script type="module">
   import { Viewer, loadObject, extOf } from "/static/viewer.js?v={{ asset_version }}";
   const info = document.getElementById("info");
   const bar = document.getElementById("progress");
-  const failed = document.getElementById("failed");
+  const rest = document.getElementById("rest");
+  const reasons = new Map();  // Modell-ID -> warum kein Bild erzeugt werden konnte
+  // Zeigt die Modelle als Kacheln, die weiterhin kein Vorschaubild haben, und liefert ihre Anzahl
+  async function showRest() {
+    const res = await fetch("/thumbnails/rest", { cache: "no-store" });
+    if (!res.ok) throw new Error("Fehler " + res.status);
+    rest.innerHTML = await res.text();
+    const cards = rest.querySelectorAll(".card");
+    for (const card of cards) {
+      const reason = reasons.get(card.dataset.id);
+      if (reason) card.querySelector("[data-reason]").textContent = "Nicht möglich: " + reason;
+    }
+    return cards.length;
+  }
   const MAX = 60 * 1024 * 1024;
   const { models } = await (await fetch("/api/thumbnails/missing")).json();
-  if (!models.length) {
-    info.textContent = "Alle Modelle haben ein Vorschaubild.";
-  } else {
+  let ok = 0;
+  if (models.length) {
+    document.getElementById("stage").hidden = false;
     const viewer = new Viewer(document.getElementById("stage"), { width: 480, height: 360, preserveDrawingBuffer: true });
     bar.hidden = false; bar.max = models.length;
-    let ok = 0;
     for (const m of models) {
       info.textContent = "Rendere „" + m.title + "“ (" + (bar.value + 1) + " von " + models.length + ") …";
       const file = m.files.find((f) => f.size <= MAX && f.filename.toLowerCase().endsWith(".3mf"))
@@ -34,13 +46,20 @@
         if (!res.ok) throw new Error("Speichern fehlgeschlagen");
         ok++;
       } catch (e) {
-        const li = document.createElement("li");
-        li.textContent = m.title + ": " + e.message;
-        failed.append(li);
+        reasons.set(String(m.id), e.message);
       }
       bar.value += 1;
     }
-    info.textContent = ok + " Vorschaubilder erzeugt." + (failed.children.length ? " Nicht möglich:" : "");
+    document.getElementById("stage").hidden = true;
+    bar.hidden = true;
+  }
+  const done = ok ? (ok === 1 ? "1 Vorschaubild erzeugt. " : ok + " Vorschaubilder erzeugt. ") : "";
+  try {
+    const open = await showRest();
+    info.textContent = done + (!open ? "Alle Modelle haben ein Vorschaubild."
+      : open === 1 ? "1 Modell hat noch kein Vorschaubild." : open + " Modelle haben noch kein Vorschaubild.");
+  } catch (e) {
+    info.textContent = done + "Die Modelle ohne Vorschaubild konnten nicht geladen werden (" + e.message + ").";
   }
 </script>
 {% endblock %}

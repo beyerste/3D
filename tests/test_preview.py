@@ -67,6 +67,21 @@ def test_missing_thumbnails_and_upload(client):
     assert [m["id"] for m in missing] == [plain_3mf]
 
 
+def test_rest_shows_tiles_without_thumbnail(client):
+    stl_id = upload(client, "teil.stl", b"solid x\nendsolid x\n")
+    step_id = upload(client, "gehaeuse.step", b"ISO-10303")
+    rest = client.get("/thumbnails/rest").text
+    assert f'data-id="{stl_id}"' in rest and f'data-id="{step_id}"' in rest
+    assert rest.count("Keine Datei, aus der") == 1  # nur STEP lässt sich nicht rendern
+
+    client.post(f"/api/models/{stl_id}/thumbnail", content=PNG)
+    rest = client.get("/thumbnails/rest").text
+    assert f'data-id="{stl_id}"' not in rest and f'data-id="{step_id}"' in rest
+
+    client.post(f"/api/models/{step_id}/thumbnail", content=PNG)
+    assert "card" not in client.get("/thumbnails/rest").text
+
+
 def test_detail_page_has_viewer(client):
     model_id = upload(client, "teil.stl", b"solid x\nendsolid x\n")
     page = client.get(f"/models/{model_id}").text

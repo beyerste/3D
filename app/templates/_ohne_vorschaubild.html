@@ -1,0 +1,17 @@
+{% if models %}
+<h2>Noch ohne Vorschaubild ({{ models|length }})</h2>
+<p class="muted small">Öffne ein Modell und lade dort ein Foto hoch, dann wird es als Vorschaubild verwendet.</p>
+<ul class="grid">
+  {% for model in models %}
+  <li class="card" data-id="{{ model.id }}">
+    <a href="/models/{{ model.id }}" class="thumb">
+      <span>Keine Vorschau</span>
+      {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
+    </a>
+    <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
+    {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
+    <p class="desc" data-reason>{% if model.id not in renderable %}Keine Datei, aus der sich ein Bild erzeugen lässt (STL, 3MF oder OBJ).{% endif %}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
