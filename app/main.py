@@ -1006,6 +1006,18 @@ def thumbnails_page(request: Request):
     return templates.TemplateResponse(request, "thumbnails.html", {})
 
 
+@app.get("/thumbnails/rest", response_class=HTMLResponse)
+def thumbnails_rest(session: DbSession, request: Request):
+    """Kacheln der Modelle, die (nach dem Erzeugen) noch kein Vorschaubild haben, als HTML-Ausschnitt."""
+    thumbs = thumbnail_ids()
+    models = session.scalars(select(Model).where(_visible(request)).options(selectinload(Model.files))).all()
+    models = sorted((m for m in models if not _has_preview(m, thumbs)), key=_title_sort_key)
+    renderable = {m.id for m in models if any(Path(f.filename).suffix.lower() in VIEWABLE for f in m.files)}
+    return templates.TemplateResponse(
+        request, "_ohne_vorschaubild.html", {"models": models, "renderable": renderable}
+    )
+
+
 @app.get("/files/{file_id}/view")
 def view_file(file_id: int, session: DbSession, request: Request):
     file = session.get(File, file_id)
