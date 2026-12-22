@@ -12,7 +12,7 @@ import unicodedata
 from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -62,6 +62,7 @@ from .storage import (
     get_or_create_tags,
     parse_tags,
     move_stored_file,
+    safe_filename,
     sha256_of,
     store_file,
     tag_key,
@@ -78,6 +79,7 @@ from .thumbnails import (
     thumbnail_ids,
     thumbnail_path,
 )
+from .zipstream import stream_zip
 
 BASE_DIR = Path(__file__).parent
 
@@ -1440,6 +1442,21 @@ def thumbnails_rest(session: DbSession, request: Request):
     renderable = {m.id for m in models if any(Path(f.filename).suffix.lower() in VIEWABLE for f in m.files)}
     return templates.TemplateResponse(
         request, "_ohne_vorschaubild.html", {"models": models, "renderable": renderable}
+    )
+
+
+@app.get("/models/{model_id}/zip")
+def download_zip(model_id: int, session: DbSession, request: Request):
+    """Alle Dateien eines Modells als ein ZIP."""
+    model = _get_model(session, model_id, request)
+    files = [(f.filename, absolute_path(f.stored_path)) for f in model.files]
+    files = [(name, path) for name, path in files if path.is_file()]
+    if not files:
+        raise HTTPException(404, "Dateien fehlen im Speicher")
+    name = safe_filename(model.title.replace("/", "-")).strip(". ") or "modell"
+    disposition = f"attachment; filename*=UTF-8''{quote(name + '.zip', safe='')}"
+    return StreamingResponse(
+        stream_zip(files), media_type="application/zip", headers={"Content-Disposition": disposition}
     )
 
 

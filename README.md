@@ -111,6 +111,10 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 Mit dem Stern auf der Kachel oder der Detailseite merkt sich jeder Benutzer seine eigenen Favoriten; links in der
 Übersicht lassen sie sich filtern. Sortieren geht nach A–Z, neuesten, Favoriten, zuletzt und am häufigsten gedruckt.
 
+## Alles als ZIP
+
+Bei Modellen mit mehreren Dateien lädt „Alles als ZIP“ auf der Detailseite sämtliche Dateien auf einmal herunter.
+
 ## Papierkorb
 
 Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und

@@ -326,7 +326,10 @@
 </p>
 {% endif %}
 {% include "_prints.html" %}
-<h2>Dateien</h2>
+<div class="title-row">
+  <h2>Dateien</h2>
+  {% if model.files|length > 1 %}<a class="button small secondary" href="/models/{{ model.id }}/zip">Alles als ZIP ({{ model.files|sum(attribute="size")|filesize }})</a>{% endif %}
+</div>
 {% if duplicates %}
 <div class="notice">
   <strong>Gleicher Inhalt auch hier:</strong>
