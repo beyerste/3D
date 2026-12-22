@@ -182,6 +182,61 @@ def _filaments(zf: zipfile.ZipFile, names: dict) -> list[str]:
     return []
 
 
+@dataclass
+class SlicedPlate:
+    """Vom Slicer berechnete Werte einer Druckplatte."""
+
+    index: int
+    seconds: int = 0
+    grams: float = 0.0
+    filaments: list[dict] = field(default_factory=list)  # [{"type": "PLA", "color": "#FF0000", "grams": 12.3}]
+
+
+def _number(raw: str | None) -> float:
+    try:
+        value = float(raw or 0)
+    except ValueError:
+        return 0.0
+    return value if 0 <= value < 1e7 else 0.0  # verwirft auch nan und inf
+
+
+def _attributes(tag: str) -> dict[str, str]:
+    return {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', tag)}
+
+
+def read_3mf_slices(path: Path) -> list[SlicedPlate]:
+    """Druckzeit und Filamentverbrauch je Platte; leer, wenn die Datei ohne Slicing gespeichert wurde."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            text = _read(zf, _names(zf).get("metadata/slice_info.config"))
+    except (zipfile.BadZipFile, OSError, KeyError, ValueError, RuntimeError):
+        return []
+    plates = []
+    for block in re.findall(r"<plate>.*?</plate>", text or "", re.S):
+        values = {}
+        for tag in re.findall(r"<metadata\b[^>]*>", block):
+            attrs = _attributes(tag)
+            values[attrs.get("key", "")] = attrs.get("value", "")
+        filaments = []
+        for tag in re.findall(r"<filament\b[^>]*>", block):
+            attrs = _attributes(tag)
+            color = attrs.get("color", "")[:7]
+            filaments.append({
+                "type": attrs.get("type", "").upper()[:30],
+                "color": color if re.fullmatch(r"#[0-9A-Fa-f]{6}", color) else "",
+                "grams": _number(attrs.get("used_g")),
+            })
+        plate = SlicedPlate(
+            index=int(_number(values.get("index"))) or len(plates) + 1,
+            seconds=int(_number(values.get("prediction"))),
+            grams=_number(values.get("weight")) or sum(f["grams"] for f in filaments),
+            filaments=filaments,
+        )
+        if plate.seconds or plate.grams:
+            plates.append(plate)
+    return plates
+
+
 def read_3mf_meta(path: Path) -> Meta3MF:
     """Titel, Beschreibung und Filamenttypen; leere Werte, wenn nichts zu finden ist."""
     try:

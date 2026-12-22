@@ -304,6 +304,20 @@
 {% if model.description %}
 <section class="description">{{ model.description }}</section>
 {% endif %}
+{% macro filament_use(filaments) %}{% for f in filaments if f.grams %}<span class="use">{% if f.color %}<span class="color-dot" style="background: {{ f.color }}"></span>{% endif %}{{ f.type }} {{ f.grams|grams }}</span>{% endfor %}{% endmacro %}
+{% macro time_and_weight(seconds, grams) %}{% if seconds %}{{ seconds|duration }}{% endif %}{% if seconds and grams %} · {% endif %}{% if grams %}{{ grams|grams }}{% endif %}{% endmacro %}
+{% for s in slices %}
+<section class="slice-info">
+  <p><strong>Druckzeit und Filament:</strong> {{ time_and_weight(s.seconds, s.grams) }}
+    {% if s.plates|length == 1 %}{{ filament_use(s.plates[0].filaments) }}{% endif %}
+    <span class="muted small">laut Slicer{% if slices|length > 1 %}, {{ s.file }}{% endif %}</span></p>
+  {% if s.plates|length > 1 %}
+  <ul>
+    {% for p in s.plates %}<li>Platte {{ p.index }}: {{ time_and_weight(p.seconds, p.grams) }} {{ filament_use(p.filaments) }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
 {% if model.source_url or model.license %}
 <p class="source">
   {% if model.source_url %}Quelle: <a href="{{ model.source_url }}" target="_blank" rel="noopener noreferrer">{{ model.source_name }}</a>{% endif %}

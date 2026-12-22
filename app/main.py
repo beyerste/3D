@@ -40,7 +40,7 @@ from .auth import (
 from . import __version__
 from .db import get_session, open_session
 from .importer import clean_title, parse_renames, plan_import, thingiverse_url
-from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
+from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta, read_3mf_slices
 from .models import (
     PRINT_RESULTS,
     STATUSES,
@@ -142,6 +142,22 @@ def _filesize(num: int) -> str:
 
 
 templates.env.filters["filesize"] = _filesize
+
+
+def _duration(seconds: int) -> str:
+    """9300 -> '2 Std. 35 Min.'"""
+    hours, minutes = divmod(max(1, round(seconds / 60)), 60)
+    return " ".join([f"{hours} Std."] * bool(hours) + [f"{minutes} Min."] * bool(minutes))
+
+
+def _grams(value: float) -> str:
+    """12.34 -> '12,3 g', ab 100 g ohne Nachkommastelle."""
+    text = f"{value:.0f}" if value >= 100 else f"{value:.1f}".removesuffix(".0")
+    return text.replace(".", ",") + " g"
+
+
+templates.env.filters["duration"] = _duration
+templates.env.filters["grams"] = _grams
 
 DbSession = Annotated[Session, Depends(get_session)]
 
@@ -1045,6 +1061,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
     viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
     images = [f for f in model.files if f.kind == "image"]
     embedded = []
+    slices = []
     for f in model.files:
         if f.filename.lower().endswith(".3mf"):
             for img in list_3mf_images(absolute_path(f.stored_path)):
@@ -1053,6 +1070,14 @@ def model_detail(model_id: int, request: Request, session: DbSession):
                     "url": f"/files/{f.id}/bild?name={quote(img['name'])}",
                     "label": img["label"],
                     "file": f.filename,
+                })
+            plates = read_3mf_slices(absolute_path(f.stored_path))
+            if plates:
+                slices.append({
+                    "file": f.filename,
+                    "plates": plates,
+                    "seconds": sum(p.seconds for p in plates),
+                    "grams": sum(p.grams for p in plates),
                 })
     digests = [f.sha256 for f in model.files if f.sha256]
     duplicates = []
@@ -1072,6 +1097,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "viewable": viewable,
             "images": images,
             "embedded": embedded,
+            "slices": slices,
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
             "primary_3mf": _primary_3mf(model),
