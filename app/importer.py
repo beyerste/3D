@@ -79,6 +79,15 @@ def clean_title(name: str) -> str:
     return " ".join(name.split()) or "Ohne Titel"
 
 
+def thingiverse_url(source_path: str) -> str:
+    """'Deko/Vase - 1234567' -> Link zur Thingiverse-Seite; leer, wenn der Ordner keine ID trägt.
+
+    Nur Ordner (Bündel), keine einzelnen Dateien; kurze Zahlen ("Teil - 2") sind keine IDs.
+    """
+    match = re.search(r"\s-\s(\d{5,})$", PurePosixPath(source_path).name)
+    return f"https://www.thingiverse.com/thing:{match.group(1)}" if match else ""
+
+
 def _normalize(path: str) -> str | None:
     parts = [p for p in path.replace("\\", "/").split("/") if p not in ("", ".")]
     if not parts or ".." in parts:

@@ -9,7 +9,7 @@ import re
 import shutil
 import time
 import unicodedata
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -39,7 +39,7 @@ from .auth import (
 )
 from . import __version__
 from .db import get_session, open_session
-from .importer import clean_title, parse_renames, plan_import
+from .importer import clean_title, parse_renames, plan_import, thingiverse_url
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
 from .models import (
     PRINT_RESULTS,
@@ -404,6 +404,9 @@ def _apply_3mf_meta(
     if not model.description.strip() and meta.description:
         model.description = meta.description
         changed = True
+    if meta.license and not model.license:
+        model.license = meta.license
+        changed = True
     if meta.filaments and (replace_filaments or not model.filaments):
         value = join_filaments(meta.filaments)
         if value != model.filaments:
@@ -431,6 +434,8 @@ def create_model(
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
     private: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+    license: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
     uploads = [f for f in (files or []) if f.filename]
@@ -443,9 +448,14 @@ def create_model(
         error = "Bitte mindestens eine Datei auswählen."
     elif status not in STATUSES:
         error = "Unbekannter Status."
+    elif _clean_url(source_url) is None:
+        error = BAD_URL
     if error:
         all_tags = _tag_names(session, request)
-        form = {"title": title, "description": description, "tags": tags, "status": status, "private": bool(private)}
+        form = {
+            "title": title, "description": description, "tags": tags, "status": status, "private": bool(private),
+            "source_url": source_url, "license": license,
+        }
         return templates.TemplateResponse(
             request,
             "new.html",
@@ -456,9 +466,29 @@ def create_model(
     model = _save_model(
         session, title, description, tags, status, uploads,
         private_owner_id=_private_owner(request, private), auto_title=auto_title,
-        created_by_id=_viewer_id(request),
+        created_by_id=_viewer_id(request), source_url=_clean_url(source_url), license=license,
     )
     return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+BAD_URL = "Die Quelle muss ein Link sein, z. B. https://makerworld.com/…"
+
+
+def _clean_url(raw: str) -> str | None:
+    """Link zur Quelle prüfen: nur http(s), ohne Schema wird https ergänzt. None = kein gültiger Link."""
+    url = raw.strip()
+    if not url:
+        return ""
+    if "://" not in url:
+        url = "https://" + url
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or "." not in host or re.search(r"\s", url) or len(url) > 1000:
+        return None
+    return url
 
 
 def _add_file(model: Model, upload: UploadFile) -> File:
@@ -497,6 +527,8 @@ def _save_model(
     private_owner_id: int | None = None,
     auto_title: bool = False,
     created_by_id: int | None = None,
+    source_url: str = "",
+    license: str = "",
 ) -> Model:
     model = Model(
         title=unicodedata.normalize("NFC", title)[:300],
@@ -505,6 +537,8 @@ def _save_model(
         source_path=source_path,
         private_owner_id=private_owner_id,
         created_by_id=created_by_id,
+        source_url=source_url,
+        license=" ".join(license.split())[:200],
     )
     model.tags = get_or_create_tags(session, parse_tags(tags))
     session.add(model)
@@ -600,6 +634,7 @@ def import_model(
     model = _save_model(
         session, title.strip() or "Ohne Titel", "", tags, status, uploads, source_path,
         _private_owner(request, private), auto_title=True, created_by_id=_viewer_id(request),
+        source_url=thingiverse_url(source_path),
     )
     return {"id": model.id, "skipped": False, "reason": None}
 
@@ -652,6 +687,8 @@ def update_model(
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
     filaments: Annotated[str | None, Form()] = None,
+    source_url: Annotated[str | None, Form()] = None,
+    license: Annotated[str | None, Form()] = None,
     remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
@@ -666,6 +703,8 @@ def update_model(
         error = "Unbekannter Status."
     elif not remaining and not uploads:
         error = "Ein Modell braucht mindestens eine Datei."
+    elif source_url is not None and _clean_url(source_url) is None:
+        error = BAD_URL
     if error:
         all_tags = _tag_names(session, request)
         return templates.TemplateResponse(
@@ -679,6 +718,10 @@ def update_model(
     model.status = status
     if filaments is not None:
         model.filaments = join_filaments(filaments.split(","))
+    if source_url is not None:
+        model.source_url = _clean_url(source_url)
+    if license is not None:
+        model.license = " ".join(license.split())[:200]
     if request.state.user is not None:
         model.private_owner_id = _private_owner(request, private)
     model.tags = get_or_create_tags(session, parse_tags(tags))
@@ -933,6 +976,8 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
         if not target.status and src.status:
             target.status = src.status
         target.filaments = join_filaments(target.filament_list + src.filament_list)
+        target.source_url = target.source_url or src.source_url
+        target.license = target.license or src.license
         for entry in list(src.prints):
             if entry.photo_path:
                 entry.photo_path = move_stored_file(entry.photo_path, target.id)

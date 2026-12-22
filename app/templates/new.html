@@ -17,6 +17,13 @@
     <span class="field-label">Tags</span>
     <input type="text" name="tags" data-tag-input value="{{ form.tags or '' }}" data-placeholder="Tag eingeben, z. B. Küche …">
   </div>
+  <label>Quelle <span class="muted small">(Link zu MakerWorld, Printables, Thingiverse …)</span>
+    <input type="text" inputmode="url" name="source_url" maxlength="1000" value="{{ form.source_url or '' }}" placeholder="https://…">
+  </label>
+  <label>Lizenz <span class="muted small">(leer = aus der 3MF, falls dort angegeben)</span>
+    <input type="text" name="license" maxlength="200" value="{{ form.license or '' }}" list="licenses" placeholder="z. B. CC BY-NC-SA 4.0">
+  </label>
+  <datalist id="licenses"><option value="CC0"><option value="CC BY 4.0"><option value="CC BY-SA 4.0"><option value="CC BY-NC 4.0"><option value="CC BY-NC-SA 4.0"><option value="CC BY-ND 4.0"><option value="CC BY-NC-ND 4.0"><option value="Standard Digital File License"><option value="Eigenes Modell"></datalist>
   <label>Status
     <select name="status">
       {% for key, label in statuses.items() %}

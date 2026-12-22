@@ -304,6 +304,13 @@
 {% if model.description %}
 <section class="description">{{ model.description }}</section>
 {% endif %}
+{% if model.source_url or model.license %}
+<p class="source">
+  {% if model.source_url %}Quelle: <a href="{{ model.source_url }}" target="_blank" rel="noopener noreferrer">{{ model.source_name }}</a>{% endif %}
+  {% if model.source_url and model.license %}·{% endif %}
+  {% if model.license %}Lizenz: {{ model.license }}{% endif %}
+</p>
+{% endif %}
 {% include "_prints.html" %}
 <h2>Dateien</h2>
 {% if duplicates %}

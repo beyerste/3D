@@ -18,6 +18,13 @@
   <label>Filament <span class="muted small">(kommagetrennt, z. B. „PLA, PETG“)</span>
     <input type="text" name="filaments" maxlength="200" value="{{ model.filament_list|join(', ') }}">
   </label>
+  <label>Quelle <span class="muted small">(Link zu MakerWorld, Printables, Thingiverse …)</span>
+    <input type="text" inputmode="url" name="source_url" maxlength="1000" value="{{ model.source_url }}" placeholder="https://…">
+  </label>
+  <label>Lizenz
+    <input type="text" name="license" maxlength="200" value="{{ model.license }}" list="licenses" placeholder="z. B. CC BY-NC-SA 4.0">
+  </label>
+  <datalist id="licenses"><option value="CC0"><option value="CC BY 4.0"><option value="CC BY-SA 4.0"><option value="CC BY-NC 4.0"><option value="CC BY-NC-SA 4.0"><option value="CC BY-ND 4.0"><option value="CC BY-NC-ND 4.0"><option value="Standard Digital File License"><option value="Eigenes Modell"></datalist>
   <label>Status
     <select name="status">
       {% for key, label in statuses.items() %}
