@@ -3,7 +3,7 @@
 {% block content %}
 <p><a href="/">← Zur Übersicht</a></p>
 <div class="title-row">
-  <h1>{{ model.title }}</h1>
+  <div class="detail-title"><h1>{{ model.title }}</h1>{% include "_favorite.html" %}</div>
   <div class="actions">
     {% if primary_3mf %}<button type="button" data-bambu-file="{{ primary_3mf.id }}" title="Öffnet {{ primary_3mf.filename }} in Bambu Studio">In Bambu Studio öffnen</button>{% endif %}
     {% if can_edit(request, model) %}
@@ -381,4 +381,5 @@
 </script>
 {% endif %}
 <script type="module" src="/static/bambu.js?v={{ asset_version }}"></script>
+<script type="module" src="/static/favorites.js?v={{ asset_version }}"></script>
 {% endblock %}

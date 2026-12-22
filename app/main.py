@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -45,6 +46,7 @@ from .models import (
     PRINT_RESULTS,
     STATUSES,
     TRASH_DAYS,
+    Favorite,
     File,
     Model,
     Print,
@@ -238,6 +240,37 @@ def _title_sort_key(model: Model) -> list:
     return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", title) if part]
 
 
+SORTS = {
+    "az": "A–Z",
+    "neu": "Neueste zuerst",
+    "favoriten": "Favoriten zuerst",
+    "gedruckt": "Zuletzt gedruckt",
+    "oft": "Am häufigsten gedruckt",
+}
+
+
+def _sorted_models(session: Session, models: list[Model], sort: str, favorites: set[int]) -> list[Model]:
+    """models kommt nach Anlagedatum sortiert (neueste zuerst); bei Gleichstand gilt A–Z."""
+    if sort == "neu":
+        return models
+    models = sorted(models, key=_title_sort_key)
+    if sort == "favoriten":
+        models.sort(key=lambda m: m.id not in favorites)
+    elif sort == "gedruckt":
+        last = dict(session.execute(select(Print.model_id, func.max(Print.printed_on)).group_by(Print.model_id)).all())
+        models.sort(key=lambda m: last.get(m.id, date.min), reverse=True)
+    elif sort == "oft":
+        count = dict(session.execute(
+            select(Print.model_id, func.count()).where(Print.result != "fehl").group_by(Print.model_id)
+        ).all())
+        models.sort(key=lambda m: count.get(m.id, 0), reverse=True)
+    return models
+
+
+def _favorite_ids(session: Session, request: Request) -> set[int]:
+    return set(session.scalars(select(Favorite.model_id).where(Favorite.user_id == (_viewer_id(request) or 0))).all())
+
+
 FILTER_COOKIE = "uebersicht"
 FILTER_COOKIE_AGE = 365 * 24 * 3600
 
@@ -253,6 +286,7 @@ def index(
     notags: str = "",
     privat: str = "",
     filament: str = "",
+    favorit: str = "",
 ):
     # Zuletzt gewählte Filter merken: "/" ohne Parameter (Logo, „Zur Übersicht“,
     # nach dem Löschen) stellt sie wieder her. Links innerhalb der Übersicht
@@ -270,9 +304,10 @@ def index(
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
     total = len(models)
-    if sort != "neu":
+    if sort not in SORTS:
         sort = "az"
-        models = sorted(models, key=_title_sort_key)
+    favorites = _favorite_ids(session, request)
+    models = _sorted_models(session, models, sort, favorites)
     words = [w.replace("+", " ").replace("_", " ") for w in _norm(q).split()]
     selected = {tag_key(t) for t in tag if t.strip()}
     untagged_only = bool(notags) and not selected
@@ -293,6 +328,10 @@ def index(
     private_count = sum(1 for m in models if m.is_private)
     if private_only:
         models = [m for m in models if m.is_private]
+    favorites_only = bool(favorit)
+    favorite_count = sum(1 for m in models if m.id in favorites)
+    if favorites_only:
+        models = [m for m in models if m.id in favorites]
     untagged = sum(1 for m in models if not m.tags)
     if untagged_only:
         models = [m for m in models if not m.tags]
@@ -327,8 +366,14 @@ def index(
             "untagged": untagged,
             "private_only": private_only,
             "private_count": private_count,
-            "filtered": bool(words or selected or status or filament or untagged_only or private_only),
+            "favorites": favorites,
+            "favorites_only": favorites_only,
+            "favorite_count": favorite_count,
+            "filtered": bool(
+                words or selected or status or filament or untagged_only or private_only or favorites_only
+            ),
             "sort": sort,
+            "sorts": SORTS,
         },
     )
     response.set_cookie(FILTER_COOKIE, query, max_age=FILTER_COOKIE_AGE, httponly=True, samesite="lax")
@@ -961,6 +1006,27 @@ def api_bulk(body: BulkBody, session: DbSession, request: Request):
     return {"updated": len(models), "skipped": len(visible) - len(models)}
 
 
+class FavoriteBody(BaseModel):
+    favorite: bool
+
+
+@app.post("/api/models/{model_id}/favorit")
+def api_favorite(model_id: int, body: FavoriteBody, session: DbSession, request: Request):
+    """Persönlichen Favoriten setzen oder entfernen (darf jeder, der das Modell sieht)."""
+    model = _get_model(session, model_id, request)
+    key = (model.id, _viewer_id(request) or 0)
+    current = session.get(Favorite, key)
+    if body.favorite and current is None:
+        session.add(Favorite(model_id=key[0], user_id=key[1]))
+    elif not body.favorite and current is not None:
+        session.delete(current)
+    try:
+        session.commit()
+    except (IntegrityError, StaleDataError):  # Doppelklick: der andere Aufruf war schneller
+        session.rollback()
+    return {"favorite": body.favorite}
+
+
 class MergeBody(BaseModel):
     ids: list[int]
     target_id: int
@@ -998,6 +1064,8 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
             if entry.photo_path:
                 entry.photo_path = move_stored_file(entry.photo_path, target.id)
             entry.model = target
+        for user_id in session.scalars(select(Favorite.user_id).where(Favorite.model_id == src.id)).all():
+            session.merge(Favorite(model_id=target.id, user_id=user_id))
         session.flush()
         session.delete(src)
         delete_thumbnail(src.id)
@@ -1098,6 +1166,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "images": images,
             "embedded": embedded,
             "slices": slices,
+            "favorite": model.id in _favorite_ids(session, request),
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
             "primary_3mf": _primary_3mf(model),
@@ -1631,6 +1700,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         model.created_by_id = None
     for entry in session.scalars(select(Print).where(Print.user_id == user.id)).all():
         entry.user_id = None
+    session.execute(delete(Favorite).where(Favorite.user_id == user.id))
     session.delete(user)
     session.commit()
     msg = f"Benutzer „{name}“ gelöscht."
