@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Spule bearbeiten – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<p><a href="/filament">← Zum Filamentlager</a></p>
+<h1>Spule bearbeiten</h1>
+<form method="post" action="/filament/{{ spool.id }}/bearbeiten" class="form">
+  {% include "_spool_fields.html" %}
+  <label class="check"><input type="checkbox" name="empty" value="1" {% if spool.empty %}checked{% endif %}> Leer <span class="muted small">(wird beim Eintragen von Drucken nicht mehr angeboten)</span></label>
+  <button type="submit">Speichern</button>
+</form>
+<details class="confirm print-delete">
+  <summary>Spule löschen</summary>
+  <form method="post" action="/filament/{{ spool.id }}/loeschen"><button type="submit" class="danger">Ja, löschen</button></form>
+</details>
+{% endblock %}

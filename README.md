@@ -106,6 +106,15 @@ nachträglich für den Bestand. Lizenzen für den Bestand ergänzt „Ordner imp
 Die Detailseite zeigt Druckzeit und Filamentverbrauch je Druckplatte, wenn sie in der 3MF stehen. Das ist nur der
 Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach gespeichert wurde.
 
+## Filamentlager
+
+- Unter „Filament“ (oben) stehen die Spulen mit Material, Hersteller, Farbe und Restmenge.
+- Beim Eintragen eines Drucks eine oder mehrere Spulen mit Gramm angeben, der Verbrauch geht dann von der Restmenge ab.
+  Steht der Verbrauch in einer gesliceten 3MF mit einer Platte, ist er schon vorausgefüllt.
+- Wird ein Eintrag im Druckprotokoll gelöscht, kommt sein Verbrauch zurück auf die Spule. Beim endgültigen Löschen
+  eines ganzen Modells bleibt das Filament verbraucht.
+- „Noch drauf“ lässt sich jederzeit von Hand korrigieren, z. B. nach dem Wiegen.
+
 ## Favoriten und Sortierung
 
 Mit dem Stern auf der Kachel oder der Detailseite merkt sich jeder Benutzer seine eigenen Favoriten; links in der

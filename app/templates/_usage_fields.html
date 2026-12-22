@@ -1,0 +1,27 @@
+{# Verbrauchte Spulen eines Drucks: eine Zeile je Spule, weitere per Knopf #}
+{% macro usage_row(row) %}
+<div class="usage-row">
+  <select name="usage_spool" aria-label="Spule">
+    <option value="">Spule wählen …</option>
+    {% for s in spools %}<option value="{{ s.id }}" {% if row.spool_id == s.id %}selected{% endif %}>{{ s.label }} (noch {{ s.remaining_grams|grams }})</option>{% endfor %}
+  </select>
+  <input type="number" name="usage_grams" min="0" max="100000" step="any" value="{{ row.grams if row.grams is defined else '' }}" aria-label="Verbrauch in Gramm" placeholder="Gramm"> g
+  {% if row.type %}<span class="muted small">{{ row.type }} laut Slicer</span>{% endif %}
+</div>
+{% endmacro %}
+{% if spools %}
+<fieldset class="file-list usage-list">
+  <legend>Spulen <span class="muted small">(der Verbrauch geht vom Lager ab)</span></legend>
+  {% for row in usage_rows or [{}] %}{{ usage_row(row) }}{% endfor %}
+  <template>{{ usage_row({}) }}</template>
+  <button type="button" class="linklike small" data-add-usage>+ weitere Spule</button>
+</fieldset>
+<script>
+  document.currentScript.previousElementSibling.querySelector("[data-add-usage]").addEventListener("click", (e) => {
+    const template = e.target.parentElement.querySelector("template");
+    template.before(template.content.cloneNode(true));
+  });
+</script>
+{% else %}
+<p class="muted small">Tipp: Mit Spulen im <a href="/filament">Filamentlager</a> kannst du hier den Verbrauch eintragen.</p>
+{% endif %}

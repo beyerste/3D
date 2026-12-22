@@ -12,6 +12,7 @@
 <label>Filament
   <input type="text" name="filament" maxlength="200" value="{{ entry.filament if entry else model.filament_list|join(', ') }}" placeholder="z. B. PLA">
 </label>
+{% include "_usage_fields.html" %}
 <label>Notiz
   <textarea name="note" rows="3" placeholder="z. B. mit Stützen, 0,2 mm">{{ entry.note if entry else '' }}</textarea>
 </label>

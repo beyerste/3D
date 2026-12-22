@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Filamentlager – 3D-Druckvorlagen{% endblock %}
+{% macro spool_card(s) %}
+<li class="card spool" id="spule-{{ s.id }}">
+  <div class="spool-head">
+    <span class="spool-color" style="background: {{ s.color }}"></span>
+    <div>
+      <strong>{{ s.material }}{% if s.color_name %} {{ s.color_name }}{% endif %}</strong>
+      {% if s.manufacturer %}<div class="muted small">{{ s.manufacturer }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="spool-bar" role="img" aria-label="{{ s.remaining_percent }} % übrig"><span style="width: {{ s.remaining_percent }}%"></span></div>
+  <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
+    {% if not s.empty and s.remaining_grams < 100 %}<span class="status">fast leer</span>{% endif %}</p>
+  {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
+  {% if can_edit_spool(request, s) %}<a class="small" href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+</li>
+{% endmacro %}
+{% block content %}
+<h1>Filamentlager <span class="muted">({{ active|length }})</span></h1>
+<p class="muted">Wählst du beim Eintragen eines Drucks eine Spule aus, geht der Verbrauch hier automatisch ab.</p>
+{% if active %}
+<ul class="grid">{% for s in active %}{{ spool_card(s) }}{% endfor %}</ul>
+{% else %}
+<p class="empty">Noch keine Spulen im Lager.</p>
+{% endif %}
+<details class="print-new"{% if not active %} open{% endif %}>
+  <summary>+ Spule hinzufügen</summary>
+  <form method="post" action="/filament" class="form">
+    {% include "_spool_fields.html" %}
+    <button type="submit">Speichern</button>
+  </form>
+</details>
+{% if used_up %}
+<details class="print-new">
+  <summary>Leere Spulen ({{ used_up|length }})</summary>
+  <ul class="grid">{% for s in used_up %}{{ spool_card(s) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}
