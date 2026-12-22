@@ -97,6 +97,8 @@ Regeln im Detail: `app/importer.py`.
 
 ## Druckprotokoll
 
+- „Gedruckt“ auf der Detailseite trägt mit einem Klick einen Druck von heute ein und setzt den Status.
+  „Zu drucken“ setzt das Modell auf die Druckliste, ein zweiter Klick nimmt es wieder herunter.
 - Auf der Detailseite unter „Drucke“ lässt sich jeder Druck mit Datum, Ergebnis, Filament, Notiz und Foto eintragen.
 - Eintragen darf jeder, der das Modell sieht; ändern und löschen nur, wer den Druck eingetragen hat, und Admins.
 - Ein gelungener Druck setzt den Status auf „gedruckt“ (sofern man das Modell bearbeiten darf).

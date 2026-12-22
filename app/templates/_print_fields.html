@@ -1,6 +1,6 @@
 {# Felder eines Eintrags im Druckprotokoll. entry = none: neuer Eintrag #}
 <label>Datum
-  <input type="date" name="printed_on" required value="{{ entry.printed_on.isoformat() if entry else today }}">
+  <input type="date" name="printed_on" required value="{{ entry.printed_on.isoformat() if entry else today }}"{% if not entry %} data-today{% endif %}>
 </label>
 <label>Ergebnis
   <select name="result">

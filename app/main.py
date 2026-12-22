@@ -1002,6 +1002,30 @@ def add_print(
     return RedirectResponse(_print_url(entry), status_code=303)
 
 
+@app.post("/models/{model_id}/gedruckt")
+def quick_print(model_id: int, request: Request, session: DbSession, printed_on: Annotated[str, Form()] = ""):
+    """„Gedruckt“ mit einem Klick: gelungenen Druck von heute eintragen (Details lassen sich nachtragen)."""
+    model = _get_model(session, model_id, request)
+    entry = Print(
+        model=model, user_id=_viewer_id(request), printed_on=_parse_date(printed_on), filament=model.filaments
+    )
+    session.add(entry)
+    if _can_edit(request, model):
+        model.status = "gedruckt"
+    session.commit()
+    return RedirectResponse(_print_url(entry), status_code=303)
+
+
+@app.post("/models/{model_id}/status")
+def set_status(model_id: int, request: Request, session: DbSession, status: Annotated[str, Form()] = ""):
+    model = _get_editable_model(session, model_id, request)
+    if status not in STATUSES:
+        raise HTTPException(400, "Unbekannter Status")
+    model.status = status
+    session.commit()
+    return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
 @app.get("/drucke/{print_id}/bearbeiten", response_class=HTMLResponse)
 def edit_print(print_id: int, request: Request, session: DbSession):
     entry = _get_editable_print(session, print_id, request)
