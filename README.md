@@ -106,6 +106,11 @@ nachträglich für den Bestand. Lizenzen für den Bestand ergänzt „Ordner imp
 Die Detailseite zeigt Druckzeit und Filamentverbrauch je Druckplatte, wenn sie in der 3MF stehen. Das ist nur der
 Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach gespeichert wurde.
 
+## Favoriten und Sortierung
+
+Mit dem Stern auf der Kachel oder der Detailseite merkt sich jeder Benutzer seine eigenen Favoriten; links in der
+Übersicht lassen sie sich filtern. Sortieren geht nach A–Z, neuesten, Favoriten, zuletzt und am häufigsten gedruckt.
+
 ## Papierkorb
 
 Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und

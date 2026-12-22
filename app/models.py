@@ -165,6 +165,15 @@ class File(Base):
     model: Mapped[Model] = relationship(back_populates="files")
 
 
+class Favorite(Base):
+    """Favoriten gehören dem einzelnen Benutzer (user_id 0: Betrieb ohne Anmeldung)."""
+
+    __tablename__ = "favorites"
+
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+
+
 class Print(Base):
     """Ein Eintrag im Druckprotokoll."""
 

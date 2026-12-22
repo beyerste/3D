@@ -1,23 +1,38 @@
 {% extends "base.html" %}
 {% macro tag_url(add=None, remove=None) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}{% if favorites_only %}favorit=1&{% endif %}
 {%- for t in selected_tags if t|lower != (remove or '')|lower %}tag={{ t|urlencode }}&{% endfor %}
 {%- if add %}tag={{ add|urlencode }}{% endif %}
 {%- endmacro %}
 {% macro private_url(on) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}{% if favorites_only %}favorit=1&{% endif %}
 {%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if on %}privat=1{% endif %}
 {%- endmacro %}
 {% macro notags_url(on) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}{% if on %}notags=1{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if private_only %}privat=1&{% endif %}{% if favorites_only %}favorit=1&{% endif %}{% if on %}notags=1{% endif %}
+{%- endmacro %}
+{% macro favorites_url(on) -%}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if filament %}filament={{ filament|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}{% if private_only %}privat=1&{% endif %}
+{%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if on %}favorit=1{% endif %}
 {%- endmacro %}
 {% macro filament_url(value) -%}
-/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}{% if private_only %}privat=1&{% endif %}
+/?sort={{ sort }}&{% if q %}q={{ q|urlencode }}&{% endif %}{% if status %}status={{ status|urlencode }}&{% endif %}{% if notags %}notags=1&{% endif %}{% if private_only %}privat=1&{% endif %}{% if favorites_only %}favorit=1&{% endif %}
 {%- for t in selected_tags %}tag={{ t|urlencode }}&{% endfor %}{% if value %}filament={{ value|urlencode }}{% endif %}
 {%- endmacro %}
 {% block content %}
 <div class="overview">
 <aside class="sidebar" id="sidebar" aria-label="Filter">
+  {% if favorites_only or favorite_count %}
+  <section class="side-section">
+    <ul class="side-list">
+      {% if favorites_only %}
+      <li><a class="side-item favorite-item selected" href="{{ favorites_url(false) }}" title="Filter entfernen"><span class="side-name">★ Favoriten</span><span class="side-x">×</span></a></li>
+      {% else %}
+      <li><a class="side-item favorite-item" href="{{ favorites_url(true) }}" title="Nur deine Favoriten zeigen"><span class="side-name">★ Favoriten</span><span class="count">{{ favorite_count }}</span></a></li>
+      {% endif %}
+    </ul>
+  </section>
+  {% endif %}
   {% if filament_facets or filament %}
   <section class="side-section">
     <h2 class="side-title">Filament</h2>
@@ -68,13 +83,15 @@
     {% endfor %}
   </select>
   <select name="sort" aria-label="Sortierung" id="sort-select">
-    <option value="az" {% if sort == "az" %}selected{% endif %}>A–Z</option>
-    <option value="neu" {% if sort == "neu" %}selected{% endif %}>Neueste zuerst</option>
+    {% for key, label in sorts.items() %}
+    <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
   </select>
   {% for t in selected_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
   {% if notags %}<input type="hidden" name="notags" value="1">{% endif %}
   {% if filament %}<input type="hidden" name="filament" value="{{ filament }}">{% endif %}
   {% if private_only %}<input type="hidden" name="privat" value="1">{% endif %}
+  {% if favorites_only %}<input type="hidden" name="favorit" value="1">{% endif %}
   <button type="submit">Suchen</button>
   {% if filtered %}<a href="/?sort={{ sort }}" class="small">Filter zurücksetzen</a>{% endif %}
 </form>
@@ -101,6 +118,7 @@
   {% set editable = can_edit(request, model) %}
   <li class="card{% if not editable %} locked{% endif %}" data-id="{{ model.id }}" data-title="{{ model.title }}"{% if not editable %} data-locked{% endif %}>
     <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen"{% if not editable %} disabled{% endif %}>
+    {% set favorite = model.id in favorites %}{% include "_favorite.html" %}
     <a href="/models/{{ model.id }}" class="thumb">
       {% if model.id in previews %}<img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
       {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
@@ -177,6 +195,7 @@
   })();
   document.getElementById("sort-select").addEventListener("change", (e) => e.target.form.submit());
 </script>
+<script type="module" src="/static/favorites.js?v={{ asset_version }}"></script>
 <script type="module">
   import { TagEditor } from "/static/tags.js?v={{ asset_version }}";
   const $ = (id) => document.getElementById(id);

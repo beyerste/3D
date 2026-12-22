@@ -264,3 +264,13 @@ main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
 .slice-info p, .slice-info ul { margin: 0.3rem 0; }
 .use { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.6rem; font-size: 0.9rem; color: var(--muted); }
 .color-dot { display: inline-block; flex: none; width: 0.85rem; height: 0.85rem; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.25); }
+
+/* Favoriten */
+.detail-title { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
+.detail-title h1 { overflow-wrap: anywhere; }
+.favorite { background: none; color: #c3c8d1; padding: 0 0.2rem; font-size: 1.5rem; line-height: 1; vertical-align: middle; }
+.favorite:hover, .favorite[aria-pressed=true] { color: #f59e0b; }
+.card > .favorite { position: absolute; z-index: 1; top: 1.2rem; left: 1.2rem; width: 2rem; height: 2rem; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.85); font-size: 1.25rem; }
+body.selecting .favorite { display: none; }
+.favorite-item:hover { background: #fef3c7; color: #92400e; }
+.favorite-item.selected { background: #d97706; }
