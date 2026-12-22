@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Papierkorb – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Papierkorb <span class="muted">({{ models|length }})</span></h1>
+<p class="muted">Gelöschte Modelle bleiben {{ days }} Tage hier und werden dann mit ihren Dateien endgültig gelöscht.</p>
+{% if msg %}<p class="success">{{ msg }}</p>{% endif %}
+{% if not models %}
+<p class="empty">Der Papierkorb ist leer.</p>
+{% else %}
+<ul class="grid">
+  {% for model in models %}
+  <li class="card">
+    <div class="thumb">{% if model.id in previews %}<img src="/papierkorb/{{ model.id }}/vorschau" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}</div>
+    <strong class="card-title">{{ model.title }}</strong>
+    <p class="muted small">Gelöscht am {{ model.deleted_at.strftime("%d.%m.%Y") }}, noch {{ model.trash_days_left }} Tag{{ "" if model.trash_days_left == 1 else "e" }}</p>
+    <div class="actions">
+      <form method="post" action="/papierkorb/{{ model.id }}/wiederherstellen"><button type="submit" class="button small">Wiederherstellen</button></form>
+      <details class="confirm">
+        <summary class="small">Endgültig löschen</summary>
+        <form method="post" action="/papierkorb/{{ model.id }}/loeschen"><button type="submit" class="button small danger">Ja, löschen</button></form>
+      </details>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+<details class="confirm">
+  <summary>Papierkorb leeren</summary>
+  <form method="post" action="/papierkorb/leeren"><button type="submit" class="danger">Ja, alle {{ models|length }} endgültig löschen</button></form>
+</details>
+{% endif %}
+{% endblock %}

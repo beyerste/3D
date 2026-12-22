@@ -255,3 +255,7 @@ main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
 /* Status mit einem Klick (Detailseite) */
 .status-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0; }
 .status-actions .active { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+
+/* Papierkorb: Rückfrage vor dem endgültigen Löschen */
+.confirm summary { cursor: pointer; color: #b91c1c; }
+.confirm form { margin-top: 0.4rem; }

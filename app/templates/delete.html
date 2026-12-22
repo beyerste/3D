@@ -3,9 +3,9 @@
 {% block content %}
 <p><a href="/models/{{ model.id }}">← Zurück zum Modell</a></p>
 <h1>„{{ model.title }}“ löschen?</h1>
-<p>Das Modell und seine {{ model.files|length }} Datei{{ "" if model.files|length == 1 else "en" }} werden endgültig vom Server gelöscht.</p>
+<p>Das Modell kommt mit seinen Dateien in den Papierkorb. Dort kannst du es {{ days }} Tage lang wiederherstellen, danach wird es endgültig gelöscht.</p>
 <form method="post" action="/models/{{ model.id }}/delete" class="actions">
-  <button type="submit" class="danger">Endgültig löschen</button>
+  <button type="submit" class="danger">In den Papierkorb</button>
   <a class="button secondary" href="/models/{{ model.id }}">Abbrechen</a>
 </form>
 {% endblock %}

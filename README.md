@@ -95,6 +95,12 @@ Regeln im Detail: `app/importer.py`.
 - Vorschaubild selbst wählen (Detailseite): „Als Vorschaubild“ unter einem Bild der Galerie oder in der
   3D-Ansicht „Ansicht als Vorschaubild“. „Vorschaubild wieder automatisch wählen“ macht das rückgängig.
 
+## Papierkorb
+
+Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und
+Druckprotokoll wiederherstellen. Danach werden sie beim nächsten Öffnen der Übersicht endgültig gelöscht.
+Beim Ordner-Import zählen Modelle im Papierkorb nicht als vorhanden.
+
 ## Druckprotokoll
 
 - „Gedruckt“ auf der Detailseite trägt mit einem Klick einen Druck von heute ein und setzt den Status.
