@@ -47,6 +47,24 @@
   });
 </script>
 {% endif %}
+<div class="status-actions">
+  {% if can_edit(request, model) %}
+  <form method="post" action="/models/{{ model.id }}/status">
+    {% if model.status == "zu_drucken" %}
+    <button type="submit" name="status" value="" class="button small secondary active" title="Von der Druckliste nehmen">✓ Zu drucken</button>
+    {% else %}
+    <button type="submit" name="status" value="zu_drucken" class="button small secondary">Zu drucken</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  <form method="post" action="/models/{{ model.id }}/gedruckt">
+    <input type="hidden" name="printed_on" value="{{ today }}" data-today>
+    <button type="submit" class="button small" title="Trägt einen Druck von heute ein, Details kannst du danach ergänzen">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
+  </form>
+  {% if model.status == "gedruckt" and can_edit(request, model) %}
+  <form method="post" action="/models/{{ model.id }}/status"><button type="submit" name="status" value="" class="linklike small">Status entfernen</button></form>
+  {% endif %}
+</div>
 {% if viewable %}
 <section class="viewer-wrap">
   <div id="viewer" class="viewer"

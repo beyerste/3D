@@ -30,6 +30,14 @@
     </form>
   </details>
 </section>
+<script>
+  // Heutiges Datum des Browsers nehmen: Die Uhr des Servers kann in einer anderen Zeitzone laufen.
+  (() => {
+    const d = new Date(), two = (n) => String(n).padStart(2, "0");
+    const today = d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+    document.querySelectorAll("input[data-today]").forEach((el) => (el.value = today));
+  })();
+</script>
 {% if model.prints|selectattr("photo_path")|list %}
 <script type="module">
   import { initLightbox } from "/static/lightbox.js?v={{ asset_version }}";
