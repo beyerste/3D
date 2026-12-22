@@ -6,6 +6,7 @@ from typing import Annotated
 
 import re
 import shutil
+import time
 import unicodedata
 from urllib.parse import quote
 
@@ -53,9 +54,12 @@ from .storage import (
 from .thumbnails import (
     MAX_THUMBNAIL_BYTES,
     extract_3mf_thumbnail,
+    delete_snapshot,
     delete_thumbnail,
     has_thumbnail,
+    save_snapshot,
     save_thumbnail,
+    snapshot_path,
     thumbnail_ids,
     thumbnail_path,
 )
@@ -254,7 +258,7 @@ def index(
         if t.key in counts or t.key in selected
     ]
     thumbs = thumbnail_ids()
-    previews = {m.id for m in models if m.id in thumbs or _first_image(m)}
+    previews = {m.id for m in models if _has_preview(m, thumbs)}
     response = templates.TemplateResponse(
         request,
         "index.html",
@@ -287,6 +291,31 @@ VIEWABLE = {".stl", ".3mf", ".obj"}
 def _first_image(model: Model) -> File | None:
     images = [f for f in model.files if f.kind == "image" and not f.filename.lower().endswith(".svg")]
     return images[0] if images else None
+
+
+def _cover_file(model: Model) -> tuple[File, str] | None:
+    """Datei und ggf. Bildname in der 3MF zum gewählten Vorschaubild (None: keins oder Datei fehlt)."""
+    kind, _, rest = model.cover.partition(":")
+    file_id, _, name = rest.partition(":")
+    if kind not in ("file", "3mf"):
+        return None
+    file = next((f for f in model.files if str(f.id) == file_id), None)
+    return (file, name) if file else None
+
+
+def _has_preview(model: Model, thumbs: set[int] | None = None) -> bool:
+    if model.cover.startswith("ansicht:") or _cover_file(model) or _first_image(model):
+        return True
+    return has_thumbnail(model.id) if thumbs is None else model.id in thumbs
+
+
+def _set_cover(session: Session, model: Model, cover: str) -> None:
+    model.cover = cover
+    session.commit()
+    if not cover.startswith("ansicht:"):
+        delete_snapshot(model.id)
+    if not _has_preview(model):
+        _try_3mf_thumbnail(model)
 
 
 def _try_3mf_thumbnail(model: Model) -> bool:
@@ -611,6 +640,9 @@ def update_model(
     model.tags = get_or_create_tags(session, parse_tags(tags))
     for f in list(model.files):
         if f.id in remove_files:
+            chosen = _cover_file(model)
+            if chosen and chosen[0] is f:
+                model.cover = ""  # gewähltes Vorschaubild entfällt mit der Datei
             _remove_file(f)
             model.files.remove(f)
     for upload in uploads:
@@ -618,7 +650,7 @@ def update_model(
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
-    if not (has_thumbnail(model.id) or _first_image(model)):
+    if not _has_preview(model):
         _try_3mf_thumbnail(model)
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
@@ -639,7 +671,10 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
 
 @app.post("/models/{model_id}/thumbnail/reset")
 def reset_thumbnail(model_id: int, session: DbSession, request: Request):
-    _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_id, request)
+    model.cover = ""
+    session.commit()
+    delete_snapshot(model_id)
     delete_thumbnail(model_id)
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
@@ -659,6 +694,7 @@ def delete_model(model_id: int, session: DbSession, request: Request):
     session.commit()
     shutil.rmtree(files_dir() / str(model_id), ignore_errors=True)
     delete_thumbnail(model_id)
+    delete_snapshot(model_id)
     return RedirectResponse("/", status_code=303)
 
 
@@ -773,10 +809,11 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
         session.flush()
         session.delete(src)
         delete_thumbnail(src.id)
+        delete_snapshot(src.id)
         shutil.rmtree(files_dir() / str(src.id), ignore_errors=True)
     target.description = "\n\n".join(descriptions)
     session.commit()
-    if not (has_thumbnail(target.id) or _first_image(target)):
+    if not _has_preview(target):
         _try_3mf_thumbnail(target)
     return {"id": target.id}
 
@@ -836,6 +873,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
         if f.filename.lower().endswith(".3mf"):
             for img in list_3mf_images(absolute_path(f.stored_path)):
                 embedded.append({
+                    "cover": f"3mf:{f.id}:{img['name']}",
                     "url": f"/files/{f.id}/bild?name={quote(img['name'])}",
                     "label": img["label"],
                     "file": f.filename,
@@ -858,18 +896,31 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "viewable": viewable,
             "images": images,
             "embedded": embedded,
+            "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
             "primary_3mf": _primary_3mf(model),
             "duplicates": duplicates,
-            "needs_thumbnail": not (has_thumbnail(model.id) or _first_image(model)),
+            "needs_thumbnail": not _has_preview(model),
         },
     )
 
 
 @app.get("/models/{model_id}/preview")
 def model_preview(model_id: int, session: DbSession, request: Request):
-    """Vorschaubild: Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
+    """Vorschaubild: von Hand gewähltes Bild, sonst Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
     model = _get_model(session, model_id, request)
+    if model.cover.startswith("ansicht:") and snapshot_path(model_id).is_file():
+        return FileResponse(snapshot_path(model_id), media_type="image/png")
+    chosen = _cover_file(model)
+    if chosen:
+        file, name = chosen
+        path = absolute_path(file.stored_path)
+        if name:
+            result = read_3mf_image(path, name)
+            if result:
+                return Response(result[0], media_type=result[1])
+        elif path.is_file():
+            return FileResponse(path, content_disposition_type="inline")
     image = _first_image(model)
     if image:
         return FileResponse(absolute_path(image.stored_path), content_disposition_type="inline")
@@ -891,6 +942,44 @@ async def upload_thumbnail(model_id: int, request: Request, session: DbSession):
     return Response(status_code=204)
 
 
+class CoverBody(BaseModel):
+    cover: str = ""  # leer = wieder automatisch
+
+
+@app.post("/api/models/{model_id}/cover")
+def api_set_cover(model_id: int, body: CoverBody, session: DbSession, request: Request):
+    """Eines der vorhandenen Bilder als Vorschaubild festlegen."""
+    model = _get_editable_model(session, model_id, request)
+    if body.cover and body.cover not in _cover_choices(model):
+        raise HTTPException(400, "Dieses Bild gehört nicht zum Modell")
+    _set_cover(session, model, body.cover)
+    return {"cover": model.cover}
+
+
+def _cover_choices(model: Model) -> set[str]:
+    choices = {f"file:{f.id}" for f in model.files if f.kind == "image" and not f.filename.lower().endswith(".svg")}
+    for f in model.files:
+        if f.filename.lower().endswith(".3mf"):
+            choices |= {f"3mf:{f.id}:{img['name']}" for img in list_3mf_images(absolute_path(f.stored_path))}
+    return choices
+
+
+@app.post("/api/models/{model_id}/cover/ansicht")
+async def api_cover_from_view(model_id: int, request: Request, session: DbSession):
+    """Die im Browser gerenderte 3D-Ansicht (PNG) als Vorschaubild festlegen."""
+    model = _get_editable_model(session, model_id, request)
+    data = await request.body()
+    if len(data) > MAX_THUMBNAIL_BYTES:
+        raise HTTPException(413, "Bild zu groß")
+    try:
+        save_snapshot(model_id, data)
+    except ValueError:
+        raise HTTPException(400, "Kein gültiges PNG") from None
+    # Der Zeitstempel ändert die Bildadresse, damit der Browser kein altes Bild zeigt
+    _set_cover(session, model, f"ansicht:{time.time_ns()}")
+    return {"cover": model.cover}
+
+
 @app.get("/api/thumbnails/missing")
 def missing_thumbnails(session: DbSession, request: Request):
     """Modelle ohne Vorschaubild. 3MF-Vorschaubilder werden dabei direkt ausgelesen."""
@@ -898,7 +987,7 @@ def missing_thumbnails(session: DbSession, request: Request):
     result = []
     models = session.scalars(select(Model).where(_visible(request)).options(selectinload(Model.files))).all()
     for model in models:
-        if model.id in thumbs or _first_image(model):
+        if _has_preview(model, thumbs):
             continue
         if _try_3mf_thumbnail(model):
             continue

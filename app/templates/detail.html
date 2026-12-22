@@ -54,7 +54,7 @@
        data-needs-thumbnail="{{ 'true' if needs_thumbnail else 'false' }}">
     {% if not needs_thumbnail %}
     <button type="button" id="viewer-poster" class="viewer-poster" title="3D-Ansicht laden">
-      <img src="/models/{{ model.id }}/preview" alt="Vorschaubild von {{ model.title }}">
+      <img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="Vorschaubild von {{ model.title }}">
       <span class="viewer-poster-label">3D-Ansicht laden</span>
     </button>
     {% endif %}
@@ -66,6 +66,7 @@
     <label class="viewer-tool"><span class="viewer-tool-label">Licht</span><select id="vt-light"></select></label>
     <label class="viewer-tool"><input type="checkbox" id="vt-shadow"> Schatten</label>
     <label class="viewer-tool"><span class="viewer-tool-label">Druckbett</span><select id="vt-bed"></select></label>
+    {% if can_edit(request, model) %}<button type="button" class="button small secondary" id="cover-view" title="Speichert die 3D-Ansicht so, wie sie gerade zu sehen ist">Ansicht als Vorschaubild</button>{% endif %}
   </div>
   <p id="viewer-info" class="small muted viewer-info" hidden></p>
   <p id="viewer-msg" class="viewer-msg"></p>
@@ -234,6 +235,19 @@
     }
   }
   buttons.forEach((b) => b.addEventListener("click", () => show(b)));
+  document.getElementById("cover-view")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const blob = await viewer.toBlob();
+      const res = await fetch("/api/models/" + box.dataset.modelId + "/cover/ansicht", { method: "POST", body: blob });
+      if (!res.ok) throw new Error(res.status);
+      location.reload();
+    } catch {
+      btn.disabled = false;
+      msg.textContent = "Das Vorschaubild konnte nicht gespeichert werden.";
+    }
+  });
   const first = buttons.find((b) => b.dataset.name.toLowerCase().endsWith(".3mf")) || buttons[0];
   if (poster) {
     if (buttons.length > 1) msg.textContent = "Datei anklicken, um sie in 3D anzusehen.";
@@ -246,12 +260,22 @@
 </script>
 {% endif %}
 {% if images or embedded %}
+{% macro cover_choice(value) %}
+  {% if value == current_cover %}<span class="cover-current">✓ Vorschaubild</span>
+  {% elif can_edit(request, model) %}<button type="button" class="linklike small" data-cover="{{ value }}">Als Vorschaubild</button>{% endif %}
+{% endmacro %}
 <section class="gallery">
   {% for img in images %}
-  <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener" title="{{ img.filename }}"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
+  <div class="gallery-item">
+    <a href="/files/{{ img.id }}/view" target="_blank" rel="noopener" title="{{ img.filename }}"><img src="/files/{{ img.id }}/view" alt="{{ img.filename }}" loading="lazy"></a>
+    {% if not img.filename.lower().endswith(".svg") %}{{ cover_choice("file:" ~ img.id) }}{% endif %}
+  </div>
   {% endfor %}
   {% for img in embedded %}
-  <a href="{{ img.url }}" target="_blank" rel="noopener" title="{{ img.label }} aus {{ img.file }}"><img src="{{ img.url }}" alt="{{ img.label }} aus {{ img.file }}" loading="lazy"></a>
+  <div class="gallery-item">
+    <a href="{{ img.url }}" target="_blank" rel="noopener" title="{{ img.label }} aus {{ img.file }}"><img src="{{ img.url }}" alt="{{ img.label }} aus {{ img.file }}" loading="lazy"></a>
+    {{ cover_choice(img.cover) }}
+  </div>
   {% endfor %}
 </section>
 <script type="module">
@@ -294,11 +318,27 @@
     <button type="submit" class="linklike">Titel und Beschreibung aus der 3MF übernehmen</button>
   </form>
 {% endif %}
-{% if viewable and not images %}
+{% if model.cover %}
+· <button type="button" class="linklike" data-cover="">Vorschaubild wieder automatisch wählen</button>
+{% elif viewable and not images %}
 · <form method="post" action="/models/{{ model.id }}/thumbnail/reset" class="inline-form">
     <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>
   </form>
 {% endif %}
 {% endif %}</p>
+{% if can_edit(request, model) %}
+<script type="module">
+  // Vorschaubild auswählen (leerer Wert = wieder automatisch)
+  document.querySelectorAll("[data-cover]").forEach((btn) => btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const res = await fetch("/api/models/{{ model.id }}/cover", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cover: btn.dataset.cover }),
+    }).catch(() => null);
+    if (res?.ok) location.reload();
+    else { btn.disabled = false; btn.textContent = "Speichern fehlgeschlagen, nochmal versuchen"; }
+  }));
+</script>
+{% endif %}
 <script type="module" src="/static/bambu.js?v={{ asset_version }}"></script>
 {% endblock %}

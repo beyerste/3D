@@ -102,7 +102,7 @@
   <li class="card{% if not editable %} locked{% endif %}" data-id="{{ model.id }}" data-title="{{ model.title }}"{% if not editable %} data-locked{% endif %}>
     <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen"{% if not editable %} disabled{% endif %}>
     <a href="/models/{{ model.id }}" class="thumb">
-      {% if model.id in previews %}<img src="/models/{{ model.id }}/preview" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
+      {% if model.id in previews %}<img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
       {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
     </a>
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>

@@ -57,6 +57,8 @@ def _migrate(engine) -> None:
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_models_created_by_id ON models (created_by_id)"))
             # Private Modelle hat ihr Besitzer hinzugefügt; bei den übrigen ist der Ersteller unbekannt (nur Admins).
             conn.execute(text("UPDATE models SET created_by_id = private_owner_id WHERE private_owner_id IS NOT NULL"))
+        if "cover" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN cover VARCHAR(1000) NOT NULL DEFAULT ''"))
         if "source_path" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN source_path VARCHAR(1000)"))
             conn.execute(

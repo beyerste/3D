@@ -23,6 +23,11 @@ def thumbnail_path(model_id: int) -> Path:
     return path / f"{model_id}.png"
 
 
+def snapshot_path(model_id: int) -> Path:
+    """Vom Benutzer als Vorschaubild gespeicherte 3D-Ansicht (getrennt vom automatischen Bild)."""
+    return thumbnail_path(model_id).with_name(f"{model_id}-ansicht.png")
+
+
 def has_thumbnail(model_id: int) -> bool:
     return thumbnail_path(model_id).is_file()
 
@@ -51,9 +56,16 @@ def extract_3mf_thumbnail(path: Path) -> bytes | None:
 
 
 def save_thumbnail(model_id: int, data: bytes) -> None:
+    _save_png(thumbnail_path(model_id), data)
+
+
+def save_snapshot(model_id: int, data: bytes) -> None:
+    _save_png(snapshot_path(model_id), data)
+
+
+def _save_png(target: Path, data: bytes) -> None:
     if not data.startswith(PNG_SIGNATURE) or len(data) > MAX_THUMBNAIL_BYTES:
         raise ValueError("Kein gültiges PNG")
-    target = thumbnail_path(model_id)
     tmp = target.with_suffix(".tmp")
     tmp.write_bytes(data)
     tmp.replace(target)
@@ -61,3 +73,7 @@ def save_thumbnail(model_id: int, data: bytes) -> None:
 
 def delete_thumbnail(model_id: int) -> None:
     thumbnail_path(model_id).unlink(missing_ok=True)
+
+
+def delete_snapshot(model_id: int) -> None:
+    snapshot_path(model_id).unlink(missing_ok=True)
