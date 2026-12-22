@@ -92,6 +92,8 @@ Regeln im Detail: `app/importer.py`.
 - Vorschaubilder in der Übersicht: Foto aus den Dateien, sonst das in 3MF-Dateien eingebettete
   Plattenbild (Bambu Studio, OrcaSlicer, PrusaSlicer), sonst ein vom Browser gerendertes Bild.
 - „ohne Vorschaubild – jetzt erzeugen“ in der Übersicht rendert alle fehlenden Bilder auf einmal.
+- Vorschaubild selbst wählen (Detailseite): „Als Vorschaubild“ unter einem Bild der Galerie oder in der
+  3D-Ansicht „Ansicht als Vorschaubild“. „Vorschaubild wieder automatisch wählen“ macht das rückgängig.
 
 ## Tags und Zusammenführen
 

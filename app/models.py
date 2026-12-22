@@ -69,6 +69,10 @@ class Model(Base):
     # Wer das Modell hinzugefügt hat; nur er und Admins dürfen es bearbeiten oder löschen.
     # Leer bei Altbeständen ohne bekannten Ersteller (dann nur Admins).
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    # Von Hand gewähltes Vorschaubild; leer = automatisch. Mögliche Werte:
+    # "file:<Datei-ID>" (Foto), "3mf:<Datei-ID>:<Bildname>" (Bild in der 3MF),
+    # "ansicht:<Zeitstempel>" (gespeicherte 3D-Ansicht)
+    cover: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"

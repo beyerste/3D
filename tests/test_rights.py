@@ -57,6 +57,8 @@ def test_only_creator_and_admin_may_edit(clients):
     for url in (f"/models/{mid}/edit", f"/models/{mid}/delete", f"/models/{mid}/3mf-daten", f"/models/{mid}/thumbnail/reset"):
         assert ben.post(url, data={"title": "Bens"}).status_code == 403, url
     assert ben.post(f"/api/models/{mid}/tags", json={"tags": ["x"]}).status_code == 403
+    assert ben.post(f"/api/models/{mid}/cover", json={"cover": ""}).status_code == 403
+    assert ben.post(f"/api/models/{mid}/cover/ansicht", content=b"x").status_code == 403
     assert ben.post("/api/models/bulk", json={"ids": [mid], "status": "gedruckt"}).json() == {"updated": 0, "skipped": 1}
     assert ben.get(f"/models/{mid}").status_code == 200
     # Herunterladen dürfen alle
