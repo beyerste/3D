@@ -1286,6 +1286,8 @@ def _set_usages(entry: Print, usages: list[tuple[Spool, float]]) -> None:
     # Verbrauch gelöschter Spulen steht nicht im Formular und bleibt deshalb erhalten
     kept = [u for u in entry.usages if u.spool_id is None]
     entry.usages = kept + [SpoolUsage(spool=spool, label=spool.label, grams=grams) for spool, grams in usages]
+    for spool, _ in usages:
+        spool.sealed = False
     if not entry.filament:
         entry.filament = join_filaments(spool.material for spool, _ in usages)
 
@@ -1638,7 +1640,8 @@ def _fill_spool(
 
 
 @app.get("/filament", response_class=HTMLResponse)
-def spools_page(request: Request, session: DbSession):
+def spools_page(request: Request, session: DbSession, vorlage: int | None = None):
+    """Lager; mit ?vorlage=<ID> ist das Formular für eine neue Spule mit deren Werten vorausgefüllt."""
     spools = _spools(session)
     return templates.TemplateResponse(
         request,
@@ -1648,6 +1651,7 @@ def spools_page(request: Request, session: DbSession):
             "used_up": [s for s in spools if s.empty],
             "manufacturers": sorted({s.manufacturer for s in spools if s.manufacturer}, key=str.lower),
             "spool": None,
+            "source": next((s for s in spools if s.id == vorlage), None),
         },
     )
 
@@ -1663,9 +1667,11 @@ def add_spool(
     total_grams: Annotated[str, Form()] = "1000",
     remaining_grams: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
+    sealed: Annotated[str, Form()] = "",
 ):
     spool = Spool(created_by_id=_viewer_id(request))
     _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
+    spool.sealed = bool(sealed)
     session.add(spool)
     session.commit()
     return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
@@ -1690,10 +1696,12 @@ def update_spool(
     remaining_grams: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     empty: Annotated[str, Form()] = "",
+    sealed: Annotated[str, Form()] = "",
 ):
     spool = _get_editable_spool(session, spool_id, request)
     _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
     spool.empty = bool(empty)
+    spool.sealed = bool(sealed) and not spool.empty
     session.commit()
     return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
 

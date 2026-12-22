@@ -4,7 +4,10 @@ import io
 import re
 
 import pytest
+from sqlalchemy import text
 
+from app import db
+from app.models import Spool
 from tests.test_rights import clients, create  # noqa: F401
 from tests.test_slices import PLATE_1, PLATE_2, make
 
@@ -130,3 +133,48 @@ def test_slicer_values_prefill_form(clients):
     page = upload(make(PLATE_1))
     assert 'value="40.0"' in page and "PETG laut Slicer" in page
     assert "laut Slicer</span>\n</div>" not in upload(make(PLATE_1, PLATE_2))  # mehrere Platten: unklar, welche
+
+
+SEALED = "neu, original verpackt</span>"
+
+
+def test_sealed_until_first_print(clients):
+    _, anna, _ = clients
+    spool = add_spool(anna, sealed="1")
+    assert SEALED in anna.get("/filament").text
+    mid = create(anna, "A")
+    assert "original verpackt)" in anna.get(f"/models/{mid}").text
+    log(anna, mid, (spool, "10"))
+    assert SEALED not in anna.get("/filament").text
+    # Von Hand setzen und wieder entfernen; eine leere Spule ist nicht mehr verpackt
+    form = {"material": "PLA", "total_grams": "1000"}
+    for extra, expected in (({"sealed": "1"}, True), ({}, False), ({"sealed": "1", "empty": "1"}, False)):
+        anna.post(f"/filament/{spool}/bearbeiten", data={**form, **extra})
+        assert (SEALED in anna.get("/filament").text) is expected
+
+
+def test_new_spool_from_existing(clients):
+    _, anna, ben = clients
+    spool = add_spool(anna, manufacturer="Prusament", total_grams="750", remaining_grams="12", note="215 Grad")
+    page = ben.get(f"/filament?vorlage={spool}").text  # auch von fremden Spulen
+    form = page.split('id="neue-spule"')[1]
+    for part in ('value="PLA"', 'value="Prusament"', 'value="Rot"', 'value="#ff0000"', 'value="750"', "215 Grad"):
+        assert part in form, part
+    assert "12.0" not in form  # der Rest wird nicht übernommen, die neue Spule ist voll
+    assert re.search(r'name="sealed" value="1" checked', form)
+    assert "Werte übernommen" not in ben.get("/filament?vorlage=99").text
+
+
+def test_migration_adds_sealed(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    db.reset_engine()
+    with db.open_session() as session:
+        session.add(Spool(material="PLA"))
+        session.commit()
+        session.execute(text("ALTER TABLE spools DROP COLUMN sealed"))
+        session.commit()
+    db.reset_engine()
+    with db.open_session() as session:
+        assert session.get(Spool, 1).sealed is False
+    db.reset_engine()

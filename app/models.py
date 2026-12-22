@@ -216,6 +216,8 @@ class Spool(Base):
     start_grams: Mapped[float] = mapped_column(Float, default=1000)
     note: Mapped[str] = mapped_column(Text, default="")
     empty: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Neu und noch original verpackt; endet von selbst mit dem ersten eingetragenen Druck
+    sealed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
