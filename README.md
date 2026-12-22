@@ -101,6 +101,11 @@ Beim Hochladen und Bearbeiten lassen sich ein Link zur Quelle und die Lizenz ang
 automatisch aus der 3MF. Importierte Thingiverse-Ordner („Name - 1234567“) werden mit ihrer Seite verlinkt, auch
 nachträglich für den Bestand. Lizenzen für den Bestand ergänzt „Ordner importieren“ → „Aus 3MF-Dateien ergänzen“.
 
+## Druckzeit und Filamentverbrauch
+
+Die Detailseite zeigt Druckzeit und Filamentverbrauch je Druckplatte, wenn sie in der 3MF stehen. Das ist nur der
+Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach gespeichert wurde.
+
 ## Papierkorb
 
 Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und
