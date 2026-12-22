@@ -1,6 +1,7 @@
 """Web-App zum Verwalten von 3D-Druckvorlagen."""
 
 import hashlib
+import math
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
@@ -50,6 +51,8 @@ from .models import (
     File,
     Model,
     Print,
+    Spool,
+    SpoolUsage,
     Tag,
     User,
     join_filaments,
@@ -214,7 +217,16 @@ def _can_edit_print(request: Request, entry: Print) -> bool:
     return user is not None and (user.is_admin or entry.user_id == user.id)
 
 
+def _can_edit_spool(request: Request, spool: Spool) -> bool:
+    """Spulen ändert, wer sie angelegt hat, und Admins; beim Druck auswählen darf sie jeder."""
+    if not request.state.auth_active:
+        return True
+    user = request.state.user
+    return user is not None and (user.is_admin or spool.created_by_id == user.id)
+
+
 templates.env.globals["can_edit_print"] = _can_edit_print
+templates.env.globals["can_edit_spool"] = _can_edit_spool
 templates.env.globals["print_results"] = PRINT_RESULTS
 
 
@@ -851,6 +863,9 @@ def _purge(session: Session, models: list[Model]) -> None:
     """Modelle samt Dateien endgültig löschen."""
     ids = [m.id for m in models]
     for model in models:
+        # Das Filament ist verbraucht, auch wenn der Eintrag mit dem Modell verschwindet
+        for usage in (u for entry in model.prints for u in entry.usages if u.spool):
+            usage.spool.start_grams -= usage.grams
         session.delete(model)
     session.flush()
     _delete_orphan_tags(session)
@@ -1168,6 +1183,8 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "images": images,
             "embedded": embedded,
             "slices": slices,
+            "spools": [s for s in _spools(session) if not s.empty],
+            "usage_rows": _suggested_usages(slices),
             "favorite": model.id in _favorite_ids(session, request),
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
@@ -1177,6 +1194,14 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "today": date.today().isoformat(),
         },
     )
+
+
+def _suggested_usages(slices: list[dict]) -> list[dict]:
+    """Verbrauch laut Slicer als Vorschlag fürs Formular; nur wenn klar ist, welche Platte gedruckt wurde."""
+    plates = [p for s in slices for p in s["plates"]]
+    if len(plates) != 1:
+        return []
+    return [{"spool_id": None, "grams": round(f["grams"], 1), "type": f["type"]} for f in plates[0].filaments if f["grams"]]
 
 
 # --- Druckprotokoll --------------------------------------------------------------
@@ -1232,6 +1257,47 @@ def _fill_print(entry: Print, printed_on: str, result: str, filament: str, note:
         _delete_stored(old)
 
 
+def _parse_grams(raw: str) -> float:
+    try:
+        value = float(raw.strip().replace(",", ".") or 0)
+    except ValueError:
+        value = -1
+    if not math.isfinite(value) or not 0 <= value <= 100_000:
+        raise HTTPException(400, "Die Menge muss eine Zahl in Gramm sein")
+    return value
+
+
+def _parse_usages(session: Session, spool_ids: list[str], grams: list[str]) -> list[tuple[Spool, float]]:
+    """Zeilen „Spule + Gramm“ aus dem Formular; Zeilen ohne Spule zählen nicht."""
+    if len(spool_ids) != len(grams):
+        raise HTTPException(400, "Unvollständige Angaben zu den Spulen")
+    result = []
+    for spool_id, amount in zip(spool_ids, grams):
+        if not spool_id:
+            continue
+        spool = session.get(Spool, int(spool_id)) if spool_id.isdecimal() else None
+        if spool is None:
+            raise HTTPException(400, "Diese Spule gibt es nicht mehr")
+        result.append((spool, _parse_grams(amount)))
+    return result
+
+
+def _set_usages(entry: Print, usages: list[tuple[Spool, float]]) -> None:
+    # Verbrauch gelöschter Spulen steht nicht im Formular und bleibt deshalb erhalten
+    kept = [u for u in entry.usages if u.spool_id is None]
+    entry.usages = kept + [SpoolUsage(spool=spool, label=spool.label, grams=grams) for spool, grams in usages]
+    if not entry.filament:
+        entry.filament = join_filaments(spool.material for spool, _ in usages)
+
+
+def _spools(session: Session) -> list[Spool]:
+    return list(session.scalars(
+        select(Spool)
+        .options(selectinload(Spool.usages))
+        .order_by(func.lower(Spool.material), func.lower(Spool.manufacturer), func.lower(Spool.color_name), Spool.id)
+    ).all())
+
+
 def _print_url(entry: Print) -> str:
     return f"/models/{entry.model_id}#druck-{entry.id}"
 
@@ -1245,12 +1311,16 @@ def add_print(
     result: Annotated[str, Form()] = "gut",
     filament: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
+    usage_spool: Annotated[list[str], Form()] = [],  # noqa: B006
+    usage_grams: Annotated[list[str], Form()] = [],  # noqa: B006
     photo: UploadFile | None = None,
 ):
     """Druck eintragen: darf jeder, der das Modell sieht. Den Status ändert das nur, wenn er es bearbeiten darf."""
     model = _get_model(session, model_id, request)
+    usages = _parse_usages(session, usage_spool, usage_grams)
     entry = Print(model=model, user_id=_viewer_id(request))
     _fill_print(entry, printed_on, result, filament, note, photo)
+    _set_usages(entry, usages)
     session.add(entry)
     if entry.result != "fehl" and _can_edit(request, model):
         model.status = "gedruckt"
@@ -1285,7 +1355,17 @@ def set_status(model_id: int, request: Request, session: DbSession, status: Anno
 @app.get("/drucke/{print_id}/bearbeiten", response_class=HTMLResponse)
 def edit_print(print_id: int, request: Request, session: DbSession):
     entry = _get_editable_print(session, print_id, request)
-    return templates.TemplateResponse(request, "print_edit.html", {"entry": entry, "model": entry.model})
+    used = {u.spool_id for u in entry.usages}
+    return templates.TemplateResponse(
+        request,
+        "print_edit.html",
+        {
+            "entry": entry,
+            "model": entry.model,
+            "spools": [s for s in _spools(session) if not s.empty or s.id in used],
+            "usage_rows": [{"spool_id": u.spool_id, "grams": u.grams} for u in entry.usages if u.spool_id],
+        },
+    )
 
 
 @app.post("/drucke/{print_id}/bearbeiten")
@@ -1298,10 +1378,14 @@ def update_print(
     filament: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     remove_photo: Annotated[str, Form()] = "",
+    usage_spool: Annotated[list[str], Form()] = [],  # noqa: B006
+    usage_grams: Annotated[list[str], Form()] = [],  # noqa: B006
     photo: UploadFile | None = None,
 ):
     entry = _get_editable_print(session, print_id, request)
+    usages = _parse_usages(session, usage_spool, usage_grams)
     _fill_print(entry, printed_on, result, filament, note, photo)
+    _set_usages(entry, usages)
     if remove_photo and not (photo is not None and photo.filename):
         _delete_stored(entry.photo_path)
         entry.photo_path = ""
@@ -1519,6 +1603,108 @@ def download_via_link(file_id: int, expires: int, signature: str, name: str, ses
     return FileResponse(path, filename=file.filename)
 
 
+# --- Filamentlager ---------------------------------------------------------------
+
+
+def _get_editable_spool(session: Session, spool_id: int, request: Request) -> Spool:
+    spool = session.get(Spool, spool_id)
+    if spool is None:
+        raise HTTPException(404, "Spule nicht gefunden")
+    if not _can_edit_spool(request, spool):
+        raise HTTPException(403, "Nur wer die Spule angelegt hat und Admins dürfen sie ändern")
+    return spool
+
+
+def _fill_spool(
+    spool: Spool, material: str, manufacturer: str, color_name: str, color: str, total: str, remaining: str, note: str
+) -> None:
+    material = join_filaments([material])
+    if not material:
+        raise HTTPException(400, "Bitte das Material angeben")
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+        raise HTTPException(400, "Ungültige Farbe")
+    total_grams = _parse_grams(total)
+    # Ohne Angabe ist die Spule voll
+    remaining_grams = _parse_grams(remaining) if remaining.strip() else total_grams
+    spool.material = material
+    spool.manufacturer = " ".join(manufacturer.split())[:100]
+    spool.color_name = " ".join(color_name.split())[:100]
+    spool.color = color.upper()
+    spool.total_grams = total_grams
+    # Nur bei echter Änderung neu ansetzen: das Formular zeigt den Rest gerundet
+    if spool.id is None or remaining_grams != round(spool.remaining_grams, 1):
+        spool.start_grams = remaining_grams + spool.used_grams
+    spool.note = note.strip()
+
+
+@app.get("/filament", response_class=HTMLResponse)
+def spools_page(request: Request, session: DbSession):
+    spools = _spools(session)
+    return templates.TemplateResponse(
+        request,
+        "spools.html",
+        {
+            "active": [s for s in spools if not s.empty],
+            "used_up": [s for s in spools if s.empty],
+            "manufacturers": sorted({s.manufacturer for s in spools if s.manufacturer}, key=str.lower),
+            "spool": None,
+        },
+    )
+
+
+@app.post("/filament")
+def add_spool(
+    request: Request,
+    session: DbSession,
+    material: Annotated[str, Form()] = "",
+    manufacturer: Annotated[str, Form()] = "",
+    color_name: Annotated[str, Form()] = "",
+    color: Annotated[str, Form()] = "#808080",
+    total_grams: Annotated[str, Form()] = "1000",
+    remaining_grams: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+):
+    spool = Spool(created_by_id=_viewer_id(request))
+    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
+    session.add(spool)
+    session.commit()
+    return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
+
+
+@app.get("/filament/{spool_id}/bearbeiten", response_class=HTMLResponse)
+def edit_spool(spool_id: int, request: Request, session: DbSession):
+    spool = _get_editable_spool(session, spool_id, request)
+    return templates.TemplateResponse(request, "spool_edit.html", {"spool": spool, "manufacturers": []})
+
+
+@app.post("/filament/{spool_id}/bearbeiten")
+def update_spool(
+    spool_id: int,
+    request: Request,
+    session: DbSession,
+    material: Annotated[str, Form()] = "",
+    manufacturer: Annotated[str, Form()] = "",
+    color_name: Annotated[str, Form()] = "",
+    color: Annotated[str, Form()] = "#808080",
+    total_grams: Annotated[str, Form()] = "1000",
+    remaining_grams: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+    empty: Annotated[str, Form()] = "",
+):
+    spool = _get_editable_spool(session, spool_id, request)
+    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
+    spool.empty = bool(empty)
+    session.commit()
+    return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
+
+
+@app.post("/filament/{spool_id}/loeschen")
+def delete_spool(spool_id: int, request: Request, session: DbSession):
+    session.delete(_get_editable_spool(session, spool_id, request))
+    session.commit()
+    return RedirectResponse("/filament", status_code=303)
+
+
 # --- Anmeldung und Benutzerverwaltung ---
 
 
@@ -1717,6 +1903,8 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         model.created_by_id = None
     for entry in session.scalars(select(Print).where(Print.user_id == user.id)).all():
         entry.user_id = None
+    for spool in session.scalars(select(Spool).where(Spool.created_by_id == user.id)).all():
+        spool.created_by_id = None
     session.execute(delete(Favorite).where(Favorite.user_id == user.id))
     session.delete(user)
     session.commit()

@@ -274,3 +274,23 @@ main:has(.overview), body:has(.overview) .app-version { max-width: 1400px; }
 body.selecting .favorite { display: none; }
 .favorite-item:hover { background: #fef3c7; color: #92400e; }
 .favorite-item.selected { background: #d97706; }
+
+/* Filamentlager */
+.form input[type=number] { font: inherit; padding: 0.45rem; border: 1px solid var(--border); border-radius: 6px; font-weight: normal; min-width: 0; }
+.form input[type=color] { width: 3.5rem; height: 2.4rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.form-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+.form-row label:not(:has([type=color])) { flex: 1 1 10rem; }
+.spool { scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+.spool:target { border-color: var(--accent); }
+.spool p { margin: 0.4rem 0; }
+.spool-head { display: flex; align-items: center; gap: 0.75rem; }
+.spool-color { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); }
+.spool-bar { height: 0.5rem; margin-top: 0.75rem; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+.spool-bar span { display: block; height: 100%; background: var(--accent); }
+.usage-list { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; justify-items: start; }
+.usage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.usage-row { min-width: 0; max-width: 100%; }
+.usage-row select { min-width: 0; max-width: 100%; }
+.usage-row input[type=number] { width: 6.5rem; }
+.print-usage { margin: 0.3rem 0 0; }
+.print-usage .use:first-child { margin-left: 0; }

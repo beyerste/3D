@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -192,10 +192,66 @@ class Print(Base):
 
     model: Mapped[Model] = relationship(back_populates="prints")
     user: Mapped["User | None"] = relationship(lazy="joined")
+    usages: Mapped[list["SpoolUsage"]] = relationship(
+        back_populates="entry", cascade="all, delete-orphan", order_by="SpoolUsage.id"
+    )
 
     @property
     def result_label(self) -> str:
         return PRINT_RESULTS.get(self.result, self.result)
+
+
+class Spool(Base):
+    """Eine Filamentspule im Lager."""
+
+    __tablename__ = "spools"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    material: Mapped[str] = mapped_column(String(30))
+    manufacturer: Mapped[str] = mapped_column(String(100), default="")
+    color_name: Mapped[str] = mapped_column(String(100), default="")
+    color: Mapped[str] = mapped_column(String(7), default="#808080")
+    total_grams: Mapped[float] = mapped_column(Float, default=1000)  # Filament auf der vollen Spule
+    # Ausgangsmenge, von der die eingetragenen Drucke abgehen (Rest = start_grams - Verbrauch)
+    start_grams: Mapped[float] = mapped_column(Float, default=1000)
+    note: Mapped[str] = mapped_column(Text, default="")
+    empty: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    usages: Mapped[list["SpoolUsage"]] = relationship(back_populates="spool")
+
+    @property
+    def label(self) -> str:
+        return " ".join(p for p in (self.manufacturer, self.material, self.color_name) if p)
+
+    @property
+    def used_grams(self) -> float:
+        return sum(u.grams for u in self.usages)
+
+    @property
+    def remaining_grams(self) -> float:
+        return max(0.0, self.start_grams - self.used_grams)
+
+    @property
+    def remaining_percent(self) -> int:
+        return min(100, round(100 * self.remaining_grams / self.total_grams)) if self.total_grams else 0
+
+
+class SpoolUsage(Base):
+    """Verbrauch einer Spule bei einem Druck."""
+
+    __tablename__ = "spool_usages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    print_id: Mapped[int] = mapped_column(ForeignKey("prints.id", ondelete="CASCADE"), index=True)
+    # Leer, wenn die Spule gelöscht wurde; der Name bleibt dann im Druckprotokoll stehen
+    spool_id: Mapped[int | None] = mapped_column(ForeignKey("spools.id", ondelete="SET NULL"), index=True, default=None)
+    label: Mapped[str] = mapped_column(String(250), default="")
+    grams: Mapped[float] = mapped_column(Float, default=0)
+
+    entry: Mapped[Print] = relationship(back_populates="usages")
+    spool: Mapped[Spool | None] = relationship(back_populates="usages")
 
 
 class Tag(Base):

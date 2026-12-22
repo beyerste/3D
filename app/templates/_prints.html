@@ -13,6 +13,7 @@
           {% if entry.user %}<span class="muted small">von {{ entry.user.username }}</span>{% endif %}
           {% if can_edit_print(request, entry) %}<a class="small" href="/drucke/{{ entry.id }}/bearbeiten">Bearbeiten</a>{% endif %}
         </div>
+        {% if entry.usages %}<p class="print-usage small">{% for u in entry.usages %}<span class="use">{% if u.spool %}<span class="color-dot" style="background: {{ u.spool.color }}"></span>{% endif %}{{ u.spool.label if u.spool else u.label }}{% if u.grams %} {{ u.grams|grams }}{% endif %}</span>{% endfor %}</p>{% endif %}
         {% if entry.note %}<p class="print-note">{{ entry.note }}</p>{% endif %}
       </div>
     </li>
