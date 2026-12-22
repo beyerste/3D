@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, datetime, timezone
+from urllib.parse import urlsplit
 
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -32,6 +33,15 @@ PRINT_RESULTS = {
 }
 
 TRASH_DAYS = 30
+
+SOURCE_SITES = {
+    "makerworld.com": "MakerWorld",
+    "printables.com": "Printables",
+    "thingiverse.com": "Thingiverse",
+    "thangs.com": "Thangs",
+    "cults3d.com": "Cults",
+    "myminifactory.com": "MyMiniFactory",
+}
 
 MODEL_EXTENSIONS = {".stl", ".3mf", ".obj", ".step", ".stp", ".glb", ".gltf"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
@@ -83,6 +93,9 @@ class Model(Base):
     # "ansicht:<Zeitstempel>" (gespeicherte 3D-Ansicht)
     cover: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
+    # Woher das Modell stammt (Link zu MakerWorld, Printables, Thingiverse …) und unter welcher Lizenz
+    source_url: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    license: Mapped[str] = mapped_column(String(200), default="", server_default="")
     # Gesetzt = im Papierkorb; wird nach TRASH_DAYS Tagen endgültig gelöscht
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True, default=None)
 
@@ -96,6 +109,12 @@ class Model(Base):
     prints: Mapped[list["Print"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="Print.printed_on.desc(), Print.id.desc()"
     )
+
+    @property
+    def source_name(self) -> str:
+        """Kurzname der Quelle: bekannte Seiten mit Namen, sonst die Domain."""
+        host = (urlsplit(self.source_url).hostname or "").removeprefix("www.")
+        return SOURCE_SITES.get(host, host)
 
     @property
     def trash_days_left(self) -> int:

@@ -25,6 +25,7 @@ class Meta3MF:
     title: str = ""
     description: str = ""
     filaments: list[str] = field(default_factory=list)
+    license: str = ""
 
 
 # --- Beschreibung: HTML (MakerWorld) -> lesbarer Text -------------------------
@@ -191,6 +192,7 @@ def read_3mf_meta(path: Path) -> Meta3MF:
                 title=_clean_title(meta.get("title", "")),
                 description=html_to_text(meta.get("description", "")),
                 filaments=_filaments(zf, names),
+                license=_clean_title(meta.get("license", ""))[:200],
             )
     except (zipfile.BadZipFile, OSError, KeyError, ValueError, RuntimeError):
         return Meta3MF()

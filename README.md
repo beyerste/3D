@@ -95,6 +95,12 @@ Regeln im Detail: `app/importer.py`.
 - Vorschaubild selbst wählen (Detailseite): „Als Vorschaubild“ unter einem Bild der Galerie oder in der
   3D-Ansicht „Ansicht als Vorschaubild“. „Vorschaubild wieder automatisch wählen“ macht das rückgängig.
 
+## Quelle und Lizenz
+
+Beim Hochladen und Bearbeiten lassen sich ein Link zur Quelle und die Lizenz angeben. Die Lizenz kommt, wenn vorhanden,
+automatisch aus der 3MF. Importierte Thingiverse-Ordner („Name - 1234567“) werden mit ihrer Seite verlinkt, auch
+nachträglich für den Bestand. Lizenzen für den Bestand ergänzt „Ordner importieren“ → „Aus 3MF-Dateien ergänzen“.
+
 ## Papierkorb
 
 Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und

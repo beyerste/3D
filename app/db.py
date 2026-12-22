@@ -59,6 +59,12 @@ def _migrate(engine) -> None:
             conn.execute(text("UPDATE models SET created_by_id = private_owner_id WHERE private_owner_id IS NOT NULL"))
         if "cover" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN cover VARCHAR(1000) NOT NULL DEFAULT ''"))
+        if "license" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN license VARCHAR(200) NOT NULL DEFAULT ''"))
+        if "source_url" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN source_url VARCHAR(1000) NOT NULL DEFAULT ''"))
+            if "source_path" in columns:
+                _add_thingiverse_links(conn)
         if "deleted_at" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN deleted_at DATETIME"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_models_deleted_at ON models (deleted_at)"))
@@ -67,6 +73,17 @@ def _migrate(engine) -> None:
             conn.execute(
                 text("CREATE UNIQUE INDEX IF NOT EXISTS ix_models_source_path ON models (source_path)")
             )
+
+
+def _add_thingiverse_links(conn) -> None:
+    """Importierte Thingiverse-Ordner ("Name - 1234567") mit ihrer Seite verlinken."""
+    from .importer import thingiverse_url
+
+    rows = conn.execute(text("SELECT id, source_path FROM models WHERE source_path IS NOT NULL")).all()
+    for model_id, source_path in rows:
+        url = thingiverse_url(source_path)
+        if url:
+            conn.execute(text("UPDATE models SET source_url = :u WHERE id = :i"), {"u": url, "i": model_id})
 
 
 def _move_filament_tags(conn) -> None:
