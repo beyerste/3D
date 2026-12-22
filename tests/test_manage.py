@@ -95,8 +95,11 @@ def test_delete_model(client):
     r = client.post(f"/models/{model_id}/delete", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/models/{model_id}").status_code == 404
-    assert not (client.data_dir / "files" / str(model_id)).exists()
     assert "Temp" not in client.get("/api/tags").text
+    # Die Dateien verschwinden erst mit dem endgültigen Löschen
+    assert (client.data_dir / "files" / str(model_id)).exists()
+    client.post(f"/papierkorb/{model_id}/loeschen")
+    assert not (client.data_dir / "files" / str(model_id)).exists()
 
 
 def test_sorting(client):

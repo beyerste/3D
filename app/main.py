@@ -1,7 +1,7 @@
 """Web-App zum Verwalten von 3D-Druckvorlagen."""
 
 import hashlib
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -16,8 +16,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
 from .auth import (
     COOKIE_NAME,
@@ -40,7 +41,18 @@ from . import __version__
 from .db import get_session, open_session
 from .importer import clean_title, parse_renames, plan_import
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
-from .models import PRINT_RESULTS, STATUSES, File, Model, Print, Tag, User, join_filaments, model_tags
+from .models import (
+    PRINT_RESULTS,
+    STATUSES,
+    TRASH_DAYS,
+    File,
+    Model,
+    Print,
+    Tag,
+    User,
+    join_filaments,
+    model_tags,
+)
 from .config import files_dir
 from .storage import (
     absolute_path,
@@ -142,14 +154,22 @@ def _viewer_id(request: Request) -> int | None:
     return user.id if user is not None else None
 
 
-def _visible(request: Request):
+def _allowed(request: Request):
     """Bedingung für Modelle, die der angemeldete Benutzer sehen darf: öffentliche und eigene private."""
     viewer = _viewer_id(request)
     public = Model.private_owner_id.is_(None)
     return public if viewer is None else or_(public, Model.private_owner_id == viewer)
 
 
-def _can_see(request: Request, model: Model) -> bool:
+def _visible(request: Request):
+    """Wie _allowed, aber ohne Modelle im Papierkorb."""
+    return and_(_allowed(request), Model.deleted_at.is_(None))
+
+
+def _can_see(request: Request, model: Model, *, trashed: bool = False) -> bool:
+    """Darf der Benutzer das Modell sehen? Modelle im Papierkorb nur mit trashed=True."""
+    if model.deleted_at is not None and not trashed:
+        return False
     return model.private_owner_id is None or model.private_owner_id == _viewer_id(request)
 
 
@@ -226,6 +246,7 @@ def index(
         saved = request.cookies.get(FILTER_COOKIE, "")
         if saved:
             return RedirectResponse("/?" + saved, status_code=303)
+    _purge_expired(session)
     models = session.scalars(
         select(Model)
         .where(_visible(request))
@@ -457,7 +478,11 @@ def _known_model_ids(session: Session, digests: list[str]) -> dict[str, int]:
     """Prüfsumme -> ID eines Modells, das eine Datei mit diesem Inhalt schon hat."""
     if not digests:
         return {}
-    rows = session.execute(select(File.sha256, File.model_id).where(File.sha256.in_(digests))).all()
+    rows = session.execute(
+        select(File.sha256, File.model_id)
+        .join(Model, Model.id == File.model_id)
+        .where(File.sha256.in_(digests), Model.deleted_at.is_(None))
+    ).all()
     return {digest: model_id for digest, model_id in rows}
 
 
@@ -510,7 +535,9 @@ def backfill_3mf_meta(request: Request, session: DbSession):
     """
     _require_admin(request)
     models = session.scalars(
-        select(Model).options(selectinload(Model.files), selectinload(Model.tags))
+        select(Model)
+        .where(Model.deleted_at.is_(None))
+        .options(selectinload(Model.files), selectinload(Model.tags))
     ).all()
     changed = 0
     for model in models:
@@ -532,7 +559,7 @@ def import_plan(request: Request, body: PlanRequest, session: DbSession):
     _require_admin(request)
     plan = plan_import(body.paths, bundles=body.bundles, renames=parse_renames(body.renames))
     existing = set(
-        session.scalars(select(Model.source_path).where(Model.source_path.is_not(None))).all()
+        session.scalars(select(Model.source_path).where(Model.source_path.is_not(None), Model.deleted_at.is_(None))).all()
     )
     data = plan.as_dict()
     for m in data["models"]:
@@ -558,7 +585,11 @@ def import_model(
     if status not in STATUSES:
         return JSONResponse({"error": "Unbekannter Status"}, status_code=400)
     existing = session.scalar(select(Model).where(Model.source_path == source_path))
-    if existing is not None:
+    if existing is not None and existing.deleted_at is not None:
+        # Liegt im Papierkorb: neu importieren und den (eindeutigen) Pfad dafür freigeben
+        existing.source_path = None
+        session.flush()
+    elif existing is not None:
         return {"id": existing.id, "skipped": True, "reason": "path"}
     # Gleicher Inhalt schon vorhanden (z. B. Datei verschoben oder umbenannt)?
     model_uploads = [u for u in uploads if file_kind(u.filename) == "model"] or uploads
@@ -695,20 +726,103 @@ def reset_thumbnail(model_id: int, session: DbSession, request: Request):
 @app.get("/models/{model_id}/delete", response_class=HTMLResponse)
 def confirm_delete(model_id: int, request: Request, session: DbSession):
     model = _get_editable_model(session, model_id, request)
-    return templates.TemplateResponse(request, "delete.html", {"model": model})
+    return templates.TemplateResponse(request, "delete.html", {"model": model, "days": TRASH_DAYS})
 
 
 @app.post("/models/{model_id}/delete")
 def delete_model(model_id: int, session: DbSession, request: Request):
+    """In den Papierkorb legen; Dateien, Tags und Druckprotokoll bleiben bis zum endgültigen Löschen erhalten."""
     model = _get_editable_model(session, model_id, request)
-    session.delete(model)
+    model.deleted_at = datetime.now(timezone.utc)
+    session.commit()
+    return RedirectResponse("/", status_code=303)
+
+
+# --- Papierkorb ------------------------------------------------------------------
+
+
+def _purge(session: Session, models: list[Model]) -> None:
+    """Modelle samt Dateien endgültig löschen."""
+    ids = [m.id for m in models]
+    for model in models:
+        session.delete(model)
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
-    shutil.rmtree(files_dir() / str(model_id), ignore_errors=True)
-    delete_thumbnail(model_id)
-    delete_snapshot(model_id)
-    return RedirectResponse("/", status_code=303)
+    for model_id in ids:
+        shutil.rmtree(files_dir() / str(model_id), ignore_errors=True)
+        delete_thumbnail(model_id)
+        delete_snapshot(model_id)
+
+
+def _purge_expired(session: Session) -> None:
+    limit = datetime.now(timezone.utc) - timedelta(days=TRASH_DAYS)
+    expired = session.scalars(select(Model).where(Model.deleted_at < limit)).all()
+    if not expired:
+        return
+    try:
+        _purge(session, expired)
+    except StaleDataError:  # eine gleichzeitige Anfrage hat schon aufgeräumt
+        session.rollback()
+
+
+def _trash(session: Session, request: Request) -> list[Model]:
+    """Modelle im Papierkorb, die der Benutzer wiederherstellen oder löschen darf."""
+    models = session.scalars(
+        select(Model)
+        .where(Model.deleted_at.is_not(None), _allowed(request))
+        .options(selectinload(Model.files))
+        .order_by(Model.deleted_at.desc(), Model.id.desc())
+    ).all()
+    return [m for m in models if _can_edit(request, m)]
+
+
+def _get_trashed(session: Session, model_id: int, request: Request) -> Model:
+    model = session.get(Model, model_id)
+    if model is None or model.deleted_at is None or not _can_see(request, model, trashed=True):
+        raise HTTPException(404, "Modell nicht gefunden")
+    if not _can_edit(request, model):
+        raise HTTPException(403, "Nur wer das Modell hinzugefügt hat und Admins dürfen es ändern")
+    return model
+
+
+@app.get("/papierkorb", response_class=HTMLResponse)
+def trash_page(request: Request, session: DbSession, msg: str = ""):
+    _purge_expired(session)
+    models = _trash(session, request)
+    thumbs = thumbnail_ids()
+    previews = {m.id for m in models if _has_preview(m, thumbs)}
+    return templates.TemplateResponse(
+        request, "trash.html", {"models": models, "previews": previews, "days": TRASH_DAYS, "msg": msg}
+    )
+
+
+@app.post("/papierkorb/leeren")
+def empty_trash(request: Request, session: DbSession):
+    models = _trash(session, request)
+    _purge(session, models)
+    return RedirectResponse("/papierkorb?msg=" + quote("Der Papierkorb ist geleert."), status_code=303)
+
+
+@app.post("/papierkorb/{model_id}/wiederherstellen")
+def restore_model(model_id: int, request: Request, session: DbSession):
+    model = _get_trashed(session, model_id, request)
+    model.deleted_at = None
+    session.commit()
+    return RedirectResponse(f"/models/{model.id}", status_code=303)
+
+
+@app.post("/papierkorb/{model_id}/loeschen")
+def purge_model(model_id: int, request: Request, session: DbSession):
+    model = _get_trashed(session, model_id, request)
+    title = model.title
+    _purge(session, [model])
+    return RedirectResponse("/papierkorb?msg=" + quote(f"„{title}“ ist endgültig gelöscht."), status_code=303)
+
+
+@app.get("/papierkorb/{model_id}/vorschau")
+def trash_preview(model_id: int, request: Request, session: DbSession):
+    return _preview_response(_get_trashed(session, model_id, request))
 
 
 # --- Tags ----------------------------------------------------------------------
@@ -1075,7 +1189,11 @@ def print_photo(print_id: int, request: Request, session: DbSession):
 @app.get("/models/{model_id}/preview")
 def model_preview(model_id: int, session: DbSession, request: Request):
     """Vorschaubild: von Hand gewähltes Bild, sonst Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
-    model = _get_model(session, model_id, request)
+    return _preview_response(_get_model(session, model_id, request))
+
+
+def _preview_response(model: Model) -> Response:
+    model_id = model.id
     if model.cover.startswith("ansicht:") and snapshot_path(model_id).is_file():
         return FileResponse(snapshot_path(model_id), media_type="image/png")
     chosen = _cover_file(model)
@@ -1236,7 +1354,7 @@ def download_via_link(file_id: int, expires: int, signature: str, name: str, ses
     if not check_file_link_token(file_id, expires, signature):
         raise HTTPException(404, "Link ungültig oder abgelaufen")
     file = session.get(File, file_id)
-    if file is None:
+    if file is None or file.model.deleted_at is not None:
         raise HTTPException(404, "Datei nicht gefunden")
     path = absolute_path(file.stored_path)
     if not path.is_file():

@@ -19,6 +19,7 @@
     {% if current_user or not request.state.auth_active %}
     <nav>
       <a class="navlink" href="/tags">Tags</a>
+      <a class="navlink" href="/papierkorb">Papierkorb</a>
       {% if not current_user or current_user.is_admin %}<a class="navlink" href="/benutzer">Benutzer</a>{% endif %}
       {% if not current_user or current_user.is_admin %}<a class="button secondary" href="/import">Ordner importieren</a>{% endif %}
       <a class="button" href="/models/new">+ Hochladen</a>

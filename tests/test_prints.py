@@ -105,4 +105,6 @@ def test_delete_model_removes_prints(clients, tmp_path):
     pid = print_id(add_print(anna, mid, photo="a.png"))
     anna.post(f"/models/{mid}/delete")
     assert anna.get(f"/drucke/{pid}/foto").status_code == 404
+    anna.post(f"/papierkorb/{mid}/loeschen")
+    assert anna.get(f"/drucke/{pid}/foto").status_code == 404
     assert stored_photos(tmp_path) == []

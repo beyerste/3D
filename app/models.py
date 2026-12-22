@@ -31,6 +31,8 @@ PRINT_RESULTS = {
     "fehl": "fehlgeschlagen",
 }
 
+TRASH_DAYS = 30
+
 MODEL_EXTENSIONS = {".stl", ".3mf", ".obj", ".step", ".stp", ".glb", ".gltf"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
 
@@ -81,6 +83,9 @@ class Model(Base):
     # "ansicht:<Zeitstempel>" (gespeicherte 3D-Ansicht)
     cover: Mapped[str] = mapped_column(String(1000), default="", server_default="")
 
+    # Gesetzt = im Papierkorb; wird nach TRASH_DAYS Tagen endgültig gelöscht
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True, default=None)
+
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
     )
@@ -91,6 +96,12 @@ class Model(Base):
     prints: Mapped[list["Print"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="Print.printed_on.desc(), Print.id.desc()"
     )
+
+    @property
+    def trash_days_left(self) -> int:
+        """Volle Tage, bis das Modell im Papierkorb endgültig gelöscht wird."""
+        deleted = self.deleted_at.replace(tzinfo=timezone.utc)  # SQLite liefert Zeiten ohne Zeitzone (UTC)
+        return max(0, TRASH_DAYS - (_now() - deleted).days)
 
     @property
     def is_private(self) -> bool:
