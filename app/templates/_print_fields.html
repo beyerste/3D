@@ -1,0 +1,20 @@
+{# Felder eines Eintrags im Druckprotokoll. entry = none: neuer Eintrag #}
+<label>Datum
+  <input type="date" name="printed_on" required value="{{ entry.printed_on.isoformat() if entry else today }}">
+</label>
+<label>Ergebnis
+  <select name="result">
+    {% for key, label in print_results.items() %}
+    <option value="{{ key }}" {% if entry and entry.result == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</label>
+<label>Filament
+  <input type="text" name="filament" maxlength="200" value="{{ entry.filament if entry else model.filament_list|join(', ') }}" placeholder="z. B. PLA">
+</label>
+<label>Notiz
+  <textarea name="note" rows="3" placeholder="z. B. mit Stützen, 0,2 mm">{{ entry.note if entry else '' }}</textarea>
+</label>
+<label>{{ "Foto ersetzen" if entry and entry.photo_path else "Foto" }}
+  <input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
+</label>

@@ -1,0 +1,38 @@
+<section class="prints" id="drucke">
+  <h2>Drucke{% if model.prints %} <span class="muted">({{ model.prints|length }})</span>{% endif %}</h2>
+  {% if model.prints %}
+  <ul class="print-list">
+    {% for entry in model.prints %}
+    <li class="print" id="druck-{{ entry.id }}">
+      {% if entry.photo_path %}<a class="print-photo" href="/drucke/{{ entry.id }}/foto" target="_blank" rel="noopener" title="Druck vom {{ entry.printed_on.strftime('%d.%m.%Y') }}"><img src="/drucke/{{ entry.id }}/foto?v={{ entry.photo_path|urlencode }}" alt="Foto vom Druck am {{ entry.printed_on.strftime('%d.%m.%Y') }}" loading="lazy"></a>{% endif %}
+      <div class="print-body">
+        <div class="meta">
+          <strong>{{ entry.printed_on.strftime("%d.%m.%Y") }}</strong>
+          <span class="print-result print-{{ entry.result }}">{{ entry.result_label }}</span>
+          {% for f in entry.filament.split(",") if f %}<span class="filament">{{ f }}</span>{% endfor %}
+          {% if entry.user %}<span class="muted small">von {{ entry.user.username }}</span>{% endif %}
+          {% if can_edit_print(request, entry) %}<a class="small" href="/drucke/{{ entry.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+        </div>
+        {% if entry.note %}<p class="print-note">{{ entry.note }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Noch kein Druck eingetragen.</p>
+  {% endif %}
+  <details class="print-new">
+    <summary>+ Druck eintragen</summary>
+    {% set entry = none %}
+    <form method="post" action="/models/{{ model.id }}/drucke" enctype="multipart/form-data" class="form">
+      {% include "_print_fields.html" %}
+      <button type="submit">Druck speichern</button>
+    </form>
+  </details>
+</section>
+{% if model.prints|selectattr("photo_path")|list %}
+<script type="module">
+  import { initLightbox } from "/static/lightbox.js?v={{ asset_version }}";
+  initLightbox(document.querySelector(".print-list"));
+</script>
+{% endif %}

@@ -1,6 +1,7 @@
 """Web-App zum Verwalten von 3D-Druckvorlagen."""
 
 import hashlib
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 
@@ -39,7 +40,7 @@ from . import __version__
 from .db import get_session, open_session
 from .importer import clean_title, parse_renames, plan_import
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta
-from .models import STATUSES, File, Model, Tag, User, join_filaments, model_tags
+from .models import PRINT_RESULTS, STATUSES, File, Model, Print, Tag, User, join_filaments, model_tags
 from .config import files_dir
 from .storage import (
     absolute_path,
@@ -163,6 +164,18 @@ def _can_edit(request: Request, model: Model) -> bool:
 
 
 templates.env.globals["can_edit"] = _can_edit
+
+
+def _can_edit_print(request: Request, entry: Print) -> bool:
+    """Einträge im Druckprotokoll ändert, wer sie angelegt hat, und Admins (ohne Benutzer: jeder)."""
+    if not request.state.auth_active:
+        return True
+    user = request.state.user
+    return user is not None and (user.is_admin or entry.user_id == user.id)
+
+
+templates.env.globals["can_edit_print"] = _can_edit_print
+templates.env.globals["print_results"] = PRINT_RESULTS
 
 
 def _private_owner(request: Request, private: str | bool) -> int | None:
@@ -806,6 +819,10 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
         if not target.status and src.status:
             target.status = src.status
         target.filaments = join_filaments(target.filament_list + src.filament_list)
+        for entry in list(src.prints):
+            if entry.photo_path:
+                entry.photo_path = move_stored_file(entry.photo_path, target.id)
+            entry.model = target
         session.flush()
         session.delete(src)
         delete_thumbnail(src.id)
@@ -901,8 +918,134 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "primary_3mf": _primary_3mf(model),
             "duplicates": duplicates,
             "needs_thumbnail": not _has_preview(model),
+            "today": date.today().isoformat(),
         },
     )
+
+
+# --- Druckprotokoll --------------------------------------------------------------
+
+# Kein SVG: Fotos werden direkt ausgeliefert, SVG könnte Skripte enthalten.
+PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
+
+def _parse_date(raw: str) -> date:
+    try:
+        return date.fromisoformat(raw.strip())
+    except ValueError:
+        return date.today()
+
+
+def _get_print(session: Session, print_id: int, request: Request) -> Print:
+    entry = session.get(Print, print_id)
+    if entry is None or not _can_see(request, entry.model):
+        raise HTTPException(404, "Eintrag nicht gefunden")
+    return entry
+
+
+def _get_editable_print(session: Session, print_id: int, request: Request) -> Print:
+    entry = _get_print(session, print_id, request)
+    if not _can_edit_print(request, entry):
+        raise HTTPException(403, "Nur wer den Druck eingetragen hat und Admins dürfen ihn ändern")
+    return entry
+
+
+def _delete_stored(stored_path: str) -> None:
+    if not stored_path:
+        return
+    try:
+        absolute_path(stored_path).unlink(missing_ok=True)
+    except ValueError:
+        pass
+
+
+def _fill_print(entry: Print, printed_on: str, result: str, filament: str, note: str, photo: UploadFile | None) -> None:
+    """Formularwerte prüfen und übernehmen; ein neues Foto ersetzt das bisherige."""
+    if result not in PRINT_RESULTS:
+        raise HTTPException(400, "Unbekanntes Ergebnis")
+    suffix = Path(photo.filename).suffix.lower() if photo is not None and photo.filename else ""
+    if photo is not None and photo.filename and suffix not in PHOTO_EXTENSIONS:
+        raise HTTPException(400, "Das Foto muss ein JPG, PNG, GIF oder WebP sein")
+    entry.printed_on = _parse_date(printed_on)
+    entry.result = result
+    entry.filament = join_filaments(filament.split(","))
+    entry.note = note.strip()
+    if suffix:
+        old = entry.photo_path
+        entry.photo_path = store_file(entry.model.id, f"druck-{entry.printed_on}{suffix}", photo.file)[0]
+        _delete_stored(old)
+
+
+def _print_url(entry: Print) -> str:
+    return f"/models/{entry.model_id}#druck-{entry.id}"
+
+
+@app.post("/models/{model_id}/drucke")
+def add_print(
+    model_id: int,
+    request: Request,
+    session: DbSession,
+    printed_on: Annotated[str, Form()] = "",
+    result: Annotated[str, Form()] = "gut",
+    filament: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+    photo: UploadFile | None = None,
+):
+    """Druck eintragen: darf jeder, der das Modell sieht. Den Status ändert das nur, wenn er es bearbeiten darf."""
+    model = _get_model(session, model_id, request)
+    entry = Print(model=model, user_id=_viewer_id(request))
+    _fill_print(entry, printed_on, result, filament, note, photo)
+    session.add(entry)
+    if entry.result != "fehl" and _can_edit(request, model):
+        model.status = "gedruckt"
+    session.commit()
+    return RedirectResponse(_print_url(entry), status_code=303)
+
+
+@app.get("/drucke/{print_id}/bearbeiten", response_class=HTMLResponse)
+def edit_print(print_id: int, request: Request, session: DbSession):
+    entry = _get_editable_print(session, print_id, request)
+    return templates.TemplateResponse(request, "print_edit.html", {"entry": entry, "model": entry.model})
+
+
+@app.post("/drucke/{print_id}/bearbeiten")
+def update_print(
+    print_id: int,
+    request: Request,
+    session: DbSession,
+    printed_on: Annotated[str, Form()] = "",
+    result: Annotated[str, Form()] = "gut",
+    filament: Annotated[str, Form()] = "",
+    note: Annotated[str, Form()] = "",
+    remove_photo: Annotated[str, Form()] = "",
+    photo: UploadFile | None = None,
+):
+    entry = _get_editable_print(session, print_id, request)
+    _fill_print(entry, printed_on, result, filament, note, photo)
+    if remove_photo and not (photo is not None and photo.filename):
+        _delete_stored(entry.photo_path)
+        entry.photo_path = ""
+    session.commit()
+    return RedirectResponse(_print_url(entry), status_code=303)
+
+
+@app.post("/drucke/{print_id}/loeschen")
+def delete_print(print_id: int, request: Request, session: DbSession):
+    entry = _get_editable_print(session, print_id, request)
+    model_id, photo_path = entry.model_id, entry.photo_path
+    session.delete(entry)
+    session.commit()
+    _delete_stored(photo_path)
+    return RedirectResponse(f"/models/{model_id}#drucke", status_code=303)
+
+
+@app.get("/drucke/{print_id}/foto")
+def print_photo(print_id: int, request: Request, session: DbSession):
+    entry = _get_print(session, print_id, request)
+    path = absolute_path(entry.photo_path) if entry.photo_path else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Kein Foto")
+    return FileResponse(path, content_disposition_type="inline")
 
 
 @app.get("/models/{model_id}/preview")
@@ -1273,6 +1416,8 @@ def delete_user(request: Request, user_id: int, session: DbSession):
     # Seine übrigen Modelle dürfen danach nur noch Admins ändern
     for model in session.scalars(select(Model).where(Model.created_by_id == user.id)).all():
         model.created_by_id = None
+    for entry in session.scalars(select(Print).where(Print.user_id == user.id)).all():
+        entry.user_id = None
     session.delete(user)
     session.commit()
     msg = f"Benutzer „{name}“ gelöscht."
