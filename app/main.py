@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.exc import StaleDataError
@@ -883,6 +883,63 @@ def slice_now(model_id: int, session: DbSession, request: Request):
     session.commit()
     estimates.prioritize(model.id)
     return RedirectResponse(f"/models/{model_id}?slicen=1#filamentmenge", status_code=303)
+
+
+FAILED_STATES = ("fehler", "speicher")
+
+
+def _slice_counts(session: Session) -> dict:
+    """Stand über alle Dateien. Nur Zahlen, denn auch private Modelle anderer Benutzer zählen mit."""
+    states = dict(session.execute(
+        select(File.grams_state, func.count())
+        .join(Model, Model.id == File.model_id)
+        .where(estimates.sliceable(), Model.deleted_at.is_(None))
+        .group_by(File.grams_state)
+    ).all())
+    total, pending = sum(states.values()), states.get("", 0)
+    failed = sum(states.get(state, 0) for state in FAILED_STATES)
+    text = f"{total - pending} von {total} Dateien fertig"
+    text += f", {pending} offen" if pending else ""
+    text += f", {failed} nicht berechenbar" if failed else ""
+    return {"total": total, "pending": pending, "failed": failed, "text": text + "."}
+
+
+@app.get("/slicen", response_class=HTMLResponse)
+def slicing_page(request: Request, session: DbSession, msg: str = ""):
+    _require_admin(request)
+    failed = session.scalars(
+        select(File)
+        .join(Model, Model.id == File.model_id)
+        .where(File.grams_state.in_(FAILED_STATES), _visible(request))
+        .order_by(func.lower(Model.title), File.filename)
+    ).all()
+    return templates.TemplateResponse(
+        request,
+        "slicing.html",
+        {"counts": _slice_counts(session), "failed": failed, "available": slicing.available(), "msg": msg},
+    )
+
+
+@app.post("/slicen")
+def slice_all(request: Request, session: DbSession, nur_fehler: Annotated[str, Form()] = ""):
+    """Alle Dateien (oder nur die fehlgeschlagenen) neu einreihen; die bisherigen Werte bleiben solange stehen."""
+    _require_admin(request)
+    if not slicing.available():
+        raise HTTPException(409, "OrcaSlicer ist auf dem Server nicht installiert")
+    query = update(File).where(estimates.sliceable()).values(grams_state="")
+    if nur_fehler:
+        query = query.where(File.grams_state.in_(FAILED_STATES))
+    session.execute(query)
+    session.commit()
+    estimates.wake()
+    msg = "Fehlgeschlagene Dateien werden neu gesliced." if nur_fehler else "Alle Dateien werden neu gesliced."
+    return RedirectResponse("/slicen?msg=" + quote(msg), status_code=303)
+
+
+@app.get("/api/slicen")
+def api_slice_counts(request: Request, session: DbSession):
+    _require_admin(request)
+    return _slice_counts(session)
 
 
 @app.get("/api/models/{model_id}/slicen")
