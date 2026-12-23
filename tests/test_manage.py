@@ -125,3 +125,20 @@ def test_tile_shows_collection_badge_instead_of_file_count(client):
     assert html.count('class="collection-badge"') == 1
     bausatz = html.split('data-title="Bausatz"')[1].split("</li>")[0]
     assert "Sammlung" in bausatz
+
+
+def test_edit_can_clear_optional_fields(client):
+    r = client.post(
+        "/models", files=[("files", ("a.stl", b"a"))], follow_redirects=False,
+        data={"title": "Halter", "source_url": "https://makerworld.com/models/1", "license": "CC0"},
+    )
+    url = r.headers["location"]
+    client.post(url + "/edit", data={"title": "Halter", "filaments": "PETG", "grams": "12"})
+    page = client.get(url).text
+    assert "makerworld.com" in page and "CC0" in page  # nicht mitgeschickt = unverändert
+    assert "PETG" in page and "von Hand eingetragen" in page
+
+    client.post(url + "/edit", data={"title": "Halter", "filaments": "", "source_url": "", "license": "", "grams": ""})
+    page = client.get(url).text
+    for text in ("makerworld.com", "CC0", "PETG", "von Hand eingetragen"):
+        assert text not in page
