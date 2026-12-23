@@ -284,6 +284,9 @@ body.selecting .favorite { display: none; }
 .spool:target { border-color: var(--accent); }
 .spool p { margin: 0.4rem 0; }
 .sealed-badge { display: inline-block; border-radius: 4px; padding: 0.05rem 0.5rem; font-size: 0.8rem; background: #dcfce7; color: #166534; }
+.spool-overview .overview-main > :first-child { margin-top: 0; }
+.side-hint { margin-left: 0.25rem; font-size: 0.78rem; font-weight: normal; opacity: 0.7; }
+.side-name .color-dot { margin-right: 0.25rem; vertical-align: -0.1em; }
 #neue-spule { scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
 .spool-head { display: flex; align-items: center; gap: 0.75rem; }
 .spool-color { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); }

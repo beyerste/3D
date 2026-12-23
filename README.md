@@ -122,6 +122,8 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 ## Filamentlager
 
 - Unter „Filament“ (oben) stehen die Spulen mit Material, Hersteller, Farbe und Restmenge.
+- Links lässt sich das Lager nach Material, Farbe und „Fast leer“ (unter 100 g) filtern, auch kombiniert. Die Farbe wird
+  aus dem Farbfeld der Spule einem Grundton zugeordnet (z. B. Rot, Blau, Beige), nicht aus dem Farbnamen.
 - Beim Eintragen eines Drucks eine oder mehrere Spulen mit Gramm angeben, der Verbrauch geht dann von der Restmenge ab.
   Steht der Verbrauch in einer gesliceten 3MF mit einer Platte, ist er schon vorausgefüllt.
 - Wird ein Eintrag im Druckprotokoll gelöscht, kommt sein Verbrauch zurück auf die Spule. Beim endgültigen Löschen
