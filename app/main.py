@@ -1337,11 +1337,20 @@ def _set_usages(entry: Print, usages: list[tuple[Spool, float]]) -> None:
 
 
 def _spools(session: Session) -> list[Spool]:
-    return list(session.scalars(
-        select(Spool)
-        .options(selectinload(Spool.usages))
-        .order_by(func.lower(Spool.material), func.lower(Spool.manufacturer), func.lower(Spool.color_name), Spool.id)
-    ).all())
+    spools = session.scalars(select(Spool).options(selectinload(Spool.usages))).all()
+    return sorted(spools, key=_spool_order)
+
+
+def _spool_order(s: Spool) -> tuple:
+    """Material, Farbe (Grundton wie in der Filterleiste, dann Farbname), offene vor verpackten, wenig Rest zuerst."""
+    return (
+        s.material.lower(),
+        list(COLOR_GROUPS).index(s.color_group),
+        (s.color_name or s.color).lower(),
+        s.sealed,
+        s.remaining_grams,
+        s.id,
+    )
 
 
 def _print_url(entry: Print) -> str:

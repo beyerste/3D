@@ -5,7 +5,8 @@
   <div class="spool-head">
     <span class="spool-color" style="background: {{ s.color }}"></span>
     <div>
-      <strong>{{ s.material }}{% if s.color_name %} {{ s.color_name }}{% endif %}</strong>
+      <strong>{{ s.material }}</strong>
+      <div>{{ s.color_name or s.color_group }}</div>
       {% if s.manufacturer %}<div class="muted small">{{ s.manufacturer }}</div>{% endif %}
     </div>
   </div>
