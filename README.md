@@ -122,6 +122,7 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 ## Filamentlager
 
 - Unter „Filament“ (oben) stehen die Spulen mit Material, Hersteller, Farbe und Restmenge.
+- Sortiert ist nach Material, Farbe und Füllmenge: offene Spulen vor original verpackten, die mit dem wenigsten Rest zuerst.
 - Links lässt sich das Lager nach Material, Farbe und „Fast leer“ (unter 100 g) filtern, auch kombiniert. Die Farbe wird
   aus dem Farbfeld der Spule einem Grundton zugeordnet (z. B. Rot, Blau, Beige), nicht aus dem Farbnamen.
 - Beim Eintragen eines Drucks eine oder mehrere Spulen mit Gramm angeben, der Verbrauch geht dann von der Restmenge ab.

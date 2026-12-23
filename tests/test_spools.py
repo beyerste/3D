@@ -208,6 +208,36 @@ def test_filter_by_material_color_and_rest(clients):
         assert f'href="{url}' in page, url
 
 
+def test_order_material_color_rest(clients):
+    _, anna, _ = clients
+    red, black = {"color": "#C12E1F"}, {"color": "#101010", "color_name": "Schwarz"}
+    expected = [
+        add_spool(anna, **data)
+        for data in (
+            {"material": "PETG", **red},
+            {"material": "PLA", **black, "manufacturer": "Z", "remaining_grams": "200"},
+            {"material": "PLA", **black, "manufacturer": "A", "remaining_grams": "700"},
+            {"material": "PLA", **black, "total_grams": "500", "sealed": "1"},  # verpackt: auch mit weniger Rest dahinter
+            {"material": "PLA", **black, "sealed": "1"},
+            {"material": "PLA", "color_name": "Dunkelrot", "color": "#9D2235"},
+            {"material": "PLA", **red, "color_name": "Rot", "remaining_grams": "50"},
+        )
+    ]
+    assert shown(anna) == expected
+    # Unabhängig von der Reihenfolge beim Anlegen
+    first = add_spool(anna, material="ASA", color="#FFFFFF")
+    assert shown(anna) == [first, *expected]
+
+
+def test_card_lines(clients):
+    _, anna, _ = clients
+    add_spool(anna, manufacturer="Prusament", color_name="Galaxieblau")
+    add_spool(anna, material="PETG", color_name="", color="#00AE42")
+    page = anna.get("/filament").text
+    assert re.search(r"<strong>PLA</strong>\s*<div>Galaxieblau</div>\s*<div class=\"muted small\">Prusament</div>", page)
+    assert re.search(r"<strong>PETG</strong>\s*<div>Grün</div>", page)  # ohne Farbname: Grundton
+
+
 def test_filter_hides_unmatching_empty_spools(clients):
     _, anna, _ = clients
     add_spool(anna, material="PETG")
