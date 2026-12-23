@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app import db
+from app.colors import color_group
 from app.models import Spool
 from tests.test_rights import clients, create  # noqa: F401
 from tests.test_slices import PLATE_1, PLATE_2, make
@@ -178,3 +179,51 @@ def test_migration_adds_sealed(tmp_path, monkeypatch):
     with db.open_session() as session:
         assert session.get(Spool, 1).sealed is False
     db.reset_engine()
+
+
+def shown(client, query=""):
+    """IDs der angezeigten vollen und angebrochenen Spulen."""
+    page = client.get("/filament" + query).text.split("Leere Spulen")[0]
+    return [int(i) for i in re.findall(r'id="spule-(\d+)"', page)]
+
+
+def test_filter_by_material_color_and_rest(clients):
+    _, anna, _ = clients
+    red = add_spool(anna, material="PLA", color="#C12E1F")
+    dark_red = add_spool(anna, material="PETG-CF", color="#9D2235", remaining_grams="99")
+    blue = add_spool(anna, material="PLA", color="#0A2989", remaining_grams="100")
+    assert sorted(shown(anna)) == [red, dark_red, blue]
+    assert sorted(shown(anna, "?material=PLA")) == [red, blue]
+    assert sorted(shown(anna, "?farbe=Rot")) == [red, dark_red]
+    assert shown(anna, "?fast_leer=1") == [dark_red]
+    assert shown(anna, "?material=PLA&farbe=Rot") == [red]
+    assert shown(anna, "?material=PLA&fast_leer=1") == []
+    assert "Keine Spule passt" in anna.get("/filament?material=PLA&fast_leer=1").text
+    assert shown(anna, "?farbe=Unsinn") == []
+
+    # Andere Gruppen behalten ihren Filter, die eigene lässt sich umschalten oder abwählen
+    page = anna.get("/filament?material=PLA&farbe=Rot").text
+    assert "(1 von 3)" in page
+    for url in ("/filament?material=PETG-CF&amp;farbe=Rot", "/filament?material=PLA&amp;farbe=Blau", '/filament?farbe=Rot"', '/filament?material=PLA"'):
+        assert f'href="{url}' in page, url
+
+
+def test_filter_hides_unmatching_empty_spools(clients):
+    _, anna, _ = clients
+    add_spool(anna, material="PETG")
+    used = add_spool(anna)
+    anna.post(f"/filament/{used}/bearbeiten", data={"material": "PLA", "remaining_grams": "0", "empty": "1"})
+    assert "Leere Spulen (1)" in anna.get("/filament").text
+    assert "Leere Spulen" not in anna.get("/filament?material=PETG").text
+    assert "Leere Spulen" not in anna.get("/filament?fast_leer=1").text
+
+
+@pytest.mark.parametrize("color, group", [
+    ("#FFFFFF", "Weiß"), ("#808080", "Grau"), ("#5B6579", "Grau"), ("#000000", "Schwarz"), ("#161616", "Schwarz"),
+    ("#FF0000", "Rot"), ("#9D2235", "Rot"), ("#FF6A13", "Orange"), ("#FEC600", "Gelb"), ("#E4BD68", "Gelb"),
+    ("#00AE42", "Grün"), ("#00B1B7", "Türkis"), ("#0086D6", "Blau"), ("#0A2342", "Blau"), ("#5E43B7", "Lila"),
+    ("#F55A74", "Rot"), ("#EC008C", "Rosa"), ("#F5B6CD", "Rosa"), ("#F7E6DE", "Beige"), ("#D3B7A7", "Beige"),
+    ("#9D432C", "Braun"), ("#6F5034", "Braun"),
+])
+def test_color_group(color, group):
+    assert color_group(color) == group

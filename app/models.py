@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from .colors import color_group
+
 
 class Base(DeclarativeBase):
     pass
@@ -264,6 +266,14 @@ class Spool(Base):
     @property
     def remaining_percent(self) -> int:
         return min(100, round(100 * self.remaining_grams / self.total_grams)) if self.total_grams else 0
+
+    @property
+    def almost_empty(self) -> bool:
+        return not self.empty and self.remaining_grams < 100
+
+    @property
+    def color_group(self) -> str:
+        return color_group(self.color)
 
 
 class SpoolUsage(Base):

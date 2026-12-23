@@ -11,7 +11,7 @@
   </div>
   <div class="spool-bar" role="img" aria-label="{{ s.remaining_percent }} % übrig"><span style="width: {{ s.remaining_percent }}%"></span></div>
   <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
-    {% if not s.empty and s.remaining_grams < 100 %}<span class="status">fast leer</span>{% endif %}
+    {% if s.almost_empty %}<span class="status">fast leer</span>{% endif %}
     {% if s.sealed %}<span class="sealed-badge">neu, original verpackt</span>{% endif %}</p>
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
   <div class="actions small">
@@ -20,15 +20,49 @@
   </div>
 </li>
 {% endmacro %}
+{% macro filter_url(material, color, almost_empty) -%}
+/filament{% set params = {} %}{% if material %}{% set _ = params.update(material=material) %}{% endif %}{% if color %}{% set _ = params.update(farbe=color) %}{% endif %}{% if almost_empty %}{% set _ = params.update(fast_leer=1) %}{% endif %}{% if params %}?{{ params|urlencode }}{% endif %}
+{%- endmacro %}
 {% block content %}
-<h1>Filamentlager <span class="muted">({{ active|length }})</span></h1>
+<h1>Filamentlager <span class="muted">({% if filtered %}{{ active|length }} von {% endif %}{{ total }})</span></h1>
 <p class="muted">Wählst du beim Eintragen eines Drucks eine Spule aus, geht der Verbrauch hier automatisch ab.</p>
+{% if total %}
+<div class="overview spool-overview">
+<aside class="sidebar" aria-label="Filter">
+  <section class="side-section">
+    <h2 class="side-title">Restmenge</h2>
+    <ul class="side-list">
+      <li><a class="side-item{% if almost_empty %} selected{% endif %}" href="{{ filter_url(material, color, false) if almost_empty else filter_url(material, color, true) }}"{% if almost_empty %} title="Filter entfernen"{% endif %}><span class="side-name">Fast leer <span class="side-hint">unter 100 g</span></span>{% if almost_empty %}<span class="side-x">×</span>{% else %}<span class="count">{{ almost_empty_count }}</span>{% endif %}</a></li>
+    </ul>
+  </section>
+  <section class="side-section">
+    <h2 class="side-title">Material</h2>
+    <ul class="side-list">
+      {% for name, count in material_facets %}
+      <li><a class="side-item filament-item{% if name == material %} selected{% endif %}" href="{{ filter_url(none, color, almost_empty) if name == material else filter_url(name, color, almost_empty) }}"{% if name == material %} title="Filter entfernen"{% endif %}><span class="side-name">{{ name }}</span>{% if name == material %}<span class="side-x">×</span>{% else %}<span class="count">{{ count }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="side-section">
+    <h2 class="side-title">Farbe</h2>
+    <ul class="side-list">
+      {% for name, dot, count in color_facets %}
+      <li><a class="side-item{% if name == color %} selected{% endif %}" href="{{ filter_url(material, none, almost_empty) if name == color else filter_url(material, name, almost_empty) }}"{% if name == color %} title="Filter entfernen"{% endif %}><span class="side-name"><span class="color-dot" style="background: {{ dot }}"></span> {{ name }}</span>{% if name == color %}<span class="side-x">×</span>{% else %}<span class="count">{{ count }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+</aside>
+<div class="overview-main">
+{% endif %}
+{% if filtered %}<p class="small"><a href="/filament">Filter zurücksetzen</a></p>{% endif %}
 {% if active %}
 <ul class="grid">{% for s in active %}{{ spool_card(s) }}{% endfor %}</ul>
+{% elif total %}
+<p class="empty">Keine Spule passt zu diesem Filter.</p>
 {% else %}
 <p class="empty">Noch keine Spulen im Lager.</p>
 {% endif %}
-<details class="print-new" id="neue-spule"{% if source or not active %} open{% endif %}>
+<details class="print-new" id="neue-spule"{% if source or not total %} open{% endif %}>
   <summary>+ Spule hinzufügen</summary>
   {% if source %}<p class="muted">Werte übernommen von „{{ source.label }}“. <a href="/filament">Leeres Formular</a></p>{% endif %}
   <form method="post" action="/filament" class="form">
@@ -42,4 +76,6 @@
   <ul class="grid">{% for s in used_up %}{{ spool_card(s) }}{% endfor %}</ul>
 </details>
 {% endif %}
+{% if total %}</div>
+</div>{% endif %}
 {% endblock %}

@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -59,6 +60,7 @@ from .models import (
     join_filaments,
     model_tags,
 )
+from .colors import COLOR_GROUPS
 from .config import files_dir
 from .storage import (
     absolute_path,
@@ -1682,15 +1684,46 @@ def _fill_spool(
 
 
 @app.get("/filament", response_class=HTMLResponse)
-def spools_page(request: Request, session: DbSession, vorlage: int | None = None):
+def spools_page(
+    request: Request,
+    session: DbSession,
+    vorlage: int | None = None,
+    material: str = "",
+    farbe: str = "",
+    fast_leer: bool = False,
+):
     """Lager; mit ?vorlage=<ID> ist das Formular für eine neue Spule mit deren Werten vorausgefüllt."""
     spools = _spools(session)
+    active = [s for s in spools if not s.empty]
+
+    def matches(s: Spool, skip: str = "") -> bool:
+        return (
+            (skip == "material" or not material or s.material == material)
+            and (skip == "farbe" or not farbe or s.color_group == farbe)
+            and (skip == "fast_leer" or not fast_leer or s.almost_empty)
+        )
+
+    # Jede Gruppe zählt mit den Filtern der anderen Gruppen, so lässt sich direkt umschalten
+    materials = Counter(s.material for s in active if matches(s, skip="material"))
+    colors = Counter(s.color_group for s in active if matches(s, skip="farbe"))
+    if material:
+        materials.setdefault(material, 0)
+    if farbe in COLOR_GROUPS:
+        colors.setdefault(farbe, 0)
     return templates.TemplateResponse(
         request,
         "spools.html",
         {
-            "active": [s for s in spools if not s.empty],
-            "used_up": [s for s in spools if s.empty],
+            "active": [s for s in active if matches(s)],
+            "total": len(active),
+            "used_up": [s for s in spools if s.empty and matches(s)],
+            "material": material,
+            "color": farbe,
+            "almost_empty": fast_leer,
+            "filtered": bool(material or farbe or fast_leer),
+            "material_facets": sorted(materials.items(), key=lambda f: f[0].lower()),
+            "color_facets": [(name, dot, colors[name]) for name, dot in COLOR_GROUPS.items() if name in colors],
+            "almost_empty_count": sum(s.almost_empty for s in active if matches(s, skip="fast_leer")),
             "manufacturers": sorted({s.manufacturer for s in spools if s.manufacturer}, key=str.lower),
             "spool": None,
             "source": next((s for s in spools if s.id == vorlage), None),
