@@ -763,18 +763,27 @@ def edit_model(model_id: int, request: Request, session: DbSession):
     )
 
 
+async def _sent_fields(request: Request) -> set[str]:
+    """Namen der abgeschickten Formularfelder.
+
+    FastAPI behandelt ein geleertes Feld wie ein fehlendes. Nur so lässt sich „leeren“ von „nicht ändern“ unterscheiden.
+    """
+    return set(await request.form())
+
+
 @app.post("/models/{model_id}/edit", response_class=HTMLResponse)
 def update_model(
     model_id: int,
     request: Request,
     session: DbSession,
+    sent: Annotated[set[str], Depends(_sent_fields)],
     title: Annotated[str, Form()] = "",
     description: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "",
     status: Annotated[str, Form()] = "",
-    filaments: Annotated[str | None, Form()] = None,
-    source_url: Annotated[str | None, Form()] = None,
-    license: Annotated[str | None, Form()] = None,
+    filaments: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+    license: Annotated[str, Form()] = "",
     grams: Annotated[str, Form()] = "",
     remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
     private: Annotated[str, Form()] = "",
@@ -790,7 +799,7 @@ def update_model(
         error = "Unbekannter Status."
     elif not remaining and not uploads:
         error = "Ein Modell braucht mindestens eine Datei."
-    elif source_url is not None and _clean_url(source_url) is None:
+    elif _clean_url(source_url) is None:
         error = BAD_URL
     if error is None:
         try:
@@ -808,13 +817,14 @@ def update_model(
     model.title = unicodedata.normalize("NFC", title.strip())[:300]
     model.description = description.strip()
     model.status = status
-    if filaments is not None:
+    if "filaments" in sent:
         model.filaments = join_filaments(filaments.split(","))
-    if source_url is not None:
+    if "source_url" in sent:
         model.source_url = _clean_url(source_url)
-    if license is not None:
+    if "license" in sent:
         model.license = " ".join(license.split())[:200]
-    model.grams_manual = grams_manual
+    if "grams" in sent:
+        model.grams_manual = grams_manual
     if request.state.user is not None:
         model.private_owner_id = _private_owner(request, private)
     model.tags = get_or_create_tags(session, parse_tags(tags))
