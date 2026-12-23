@@ -18,6 +18,9 @@
   <label>Filament <span class="muted small">(kommagetrennt, z. B. „PLA, PETG“)</span>
     <input type="text" name="filaments" maxlength="200" value="{{ model.filament_list|join(', ') }}">
   </label>
+  <label>Filamentmenge in Gramm <span class="muted small">(leer = automatisch{% if model.grams_total %}, berechnet: {{ model.grams_total|grams }}{% endif %})</span>
+    <input type="number" name="grams" min="0" max="100000" step="any" value="{{ model.grams_manual if model.grams_manual is not none else '' }}">
+  </label>
   <label>Quelle <span class="muted small">(Link zu MakerWorld, Printables, Thingiverse …)</span>
     <input type="text" inputmode="url" name="source_url" maxlength="1000" value="{{ model.source_url }}" placeholder="https://…">
   </label>

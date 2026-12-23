@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
@@ -39,8 +40,8 @@ from .auth import (
     validate_password,
     verify_password,
 )
-from . import __version__
-from .db import get_session, open_session
+from . import __version__, estimates, slicing
+from .db import get_engine, get_session, open_session
 from .importer import clean_title, parse_renames, plan_import, thingiverse_url
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta, read_3mf_slices
 from .models import (
@@ -86,7 +87,16 @@ from .zipstream import stream_zip
 
 BASE_DIR = Path(__file__).parent
 
-app = FastAPI(title="3D-Druckvorlagen", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_engine()  # Datenbank anlegen/ergänzen, bevor Hintergrundarbeit und Anfragen gleichzeitig zugreifen
+    estimates.start()
+    yield
+    estimates.stop()
+
+
+app = FastAPI(title="3D-Druckvorlagen", version=__version__, lifespan=lifespan)
 
 
 PUBLIC_PATHS = {"/login"}
@@ -622,6 +632,7 @@ def _save_model(
         _add_file(model, upload)
     _apply_3mf_meta(session, model, replace_title=auto_title)
     session.commit()
+    estimates.wake()
     if not _first_image(model):
         _try_3mf_thumbnail(model)
     return model
@@ -764,6 +775,7 @@ def update_model(
     filaments: Annotated[str | None, Form()] = None,
     source_url: Annotated[str | None, Form()] = None,
     license: Annotated[str | None, Form()] = None,
+    grams: Annotated[str, Form()] = "",
     remove_files: Annotated[list[int], Form()] = [],  # noqa: B006
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
@@ -780,6 +792,11 @@ def update_model(
         error = "Ein Modell braucht mindestens eine Datei."
     elif source_url is not None and _clean_url(source_url) is None:
         error = BAD_URL
+    if error is None:
+        try:
+            grams_manual = _parse_grams(grams) or None
+        except HTTPException as exc:
+            error = exc.detail
     if error:
         all_tags = _tag_names(session, request)
         return templates.TemplateResponse(
@@ -797,6 +814,7 @@ def update_model(
         model.source_url = _clean_url(source_url)
     if license is not None:
         model.license = " ".join(license.split())[:200]
+    model.grams_manual = grams_manual
     if request.state.user is not None:
         model.private_owner_id = _private_owner(request, private)
     model.tags = get_or_create_tags(session, parse_tags(tags))
@@ -812,6 +830,7 @@ def update_model(
     session.flush()
     _delete_orphan_tags(session)
     session.commit()
+    estimates.wake()
     if not _has_preview(model):
         _try_3mf_thumbnail(model)
     return RedirectResponse(f"/models/{model.id}", status_code=303)
@@ -828,6 +847,17 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
             model.description = ""
         _apply_3mf_meta(session, model, replace_title=True, replace_filaments=True)
         session.commit()
+    return RedirectResponse(f"/models/{model_id}", status_code=303)
+
+
+@app.post("/models/{model_id}/filamentmenge")
+def recalculate_grams(model_id: int, session: DbSession, request: Request):
+    """Filamentmenge aller Dateien neu berechnen (z. B. nach einem Fehler oder geändertem Filament)."""
+    model = _get_editable_model(session, model_id, request)
+    for f in model.files:
+        f.grams, f.grams_state = None, ""
+    session.commit()
+    estimates.wake()
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
 
@@ -1077,6 +1107,7 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
         target.filaments = join_filaments(target.filament_list + src.filament_list)
         target.source_url = target.source_url or src.source_url
         target.license = target.license or src.license
+        target.grams_manual = None  # gilt nur für die bisherigen Dateien; danach zählt die Summe der Teile
         for entry in list(src.prints):
             if entry.photo_path:
                 entry.photo_path = move_stored_file(entry.photo_path, target.id)
@@ -1183,6 +1214,7 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "images": images,
             "embedded": embedded,
             "slices": slices,
+            "slicing_available": slicing.available(),
             "spools": [s for s in _spools(session) if not s.empty],
             "usage_rows": _suggested_usages(slices),
             "favorite": model.id in _favorite_ids(session, request),

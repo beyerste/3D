@@ -318,6 +318,25 @@
   {% endif %}
 </section>
 {% endfor %}
+{% set gram_files = model.gram_files %}
+{% set pending = gram_files|selectattr("grams_state", "equalto", "")|list if slicing_available else [] %}
+{% set failed = gram_files|selectattr("grams_state", "in", ["fehler", "speicher"])|list %}
+{% set estimated = gram_files|selectattr("grams_state", "equalto", "orca")|list %}
+{% if model.grams_manual or estimated or pending or failed %}
+<section class="slice-info">
+  <p><strong>Filamentmenge:</strong>
+    {% if model.grams_manual %}{{ model.grams_manual|grams }} <span class="muted small">von Hand eingetragen</span>
+    {% else %}
+    {% if model.grams_total %}ca. {{ model.grams_total|grams }}
+    <span class="muted small">{% if gram_files|length > 1 %}alle Teile zusammen, {% endif %}geschätzt{% if estimated|rejectattr("is_3mf")|list %}; STL mit 15 % Füllung und 2 Wänden{% endif %}</span>{% endif %}
+    {% if pending %}<span class="muted small">{{ "Wird berechnet …" if gram_files|length == 1 else "Wird noch berechnet: " ~ pending|length ~ " von " ~ gram_files|length ~ " Dateien" }}</span>{% endif %}
+    {% if failed %}<span class="muted small">{{ "Nicht berechenbar" if gram_files|length == 1 else "Nicht berechenbar: " ~ failed|map(attribute="filename")|join(", ") }}{% if failed|selectattr("grams_state", "equalto", "speicher")|list %} (zu wenig Arbeitsspeicher auf dem Server){% endif %}</span>{% endif %}
+    {% endif %}
+    {% if slicing_available and not pending and not model.grams_manual and can_edit(request, model) %}
+    <form method="post" action="/models/{{ model.id }}/filamentmenge" class="inline-form"><button type="submit" class="linklike small">Neu berechnen</button></form>
+    {% endif %}</p>
+</section>
+{% endif %}
 {% if model.source_url or model.license %}
 <p class="source">
   {% if model.source_url %}Quelle: <a href="{{ model.source_url }}" target="_blank" rel="noopener noreferrer">{{ model.source_name }}</a>{% endif %}
@@ -339,13 +358,14 @@
 </div>
 {% endif %}
 <table class="files">
-  <thead><tr><th>Name</th><th>Art</th><th>Größe</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Art</th><th>Größe</th><th>Filament</th><th></th></tr></thead>
   <tbody>
   {% for file in model.files %}
     <tr>
       <td>{{ file.filename }}</td>
       <td>{{ {"model": "3D-Modell", "image": "Bild", "other": "Sonstiges"}[file.kind] }}</td>
       <td>{{ file.size|filesize }}</td>
+      <td>{% if file.grams %}{{ "ca. " if file.grams_state == "orca" }}{{ file.grams|grams }}{% endif %}</td>
       <td class="file-actions">
         {% if file.filename.lower().endswith(".3mf") %}<button type="button" class="button small secondary" data-bambu-file="{{ file.id }}">In Bambu Studio öffnen</button>{% endif %}
         <a class="button small" href="/files/{{ file.id }}/download">Download</a>

@@ -1,0 +1,249 @@
+"""Filamentmenge einer 3MF- oder STL-Datei mit OrcaSlicer (Kommandozeile, ohne Oberfläche) schätzen.
+
+Die Dateien werden nicht direkt an OrcaSlicer gegeben: Projekteinstellungen aus Bambu Studio bringen die
+Kommandozeile zum Absturz (Stand 2.5.4). Stattdessen wird eine Kopie ohne diese Einstellungen gesliced, und nur
+die für die Menge wichtigen Werte (WANTED_PROCESS, WANTED_FILAMENT) kommen über eigene Profile dazu.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import zipfile
+from pathlib import Path
+
+from .config import data_dir
+from .meta3mf import read_3mf_slices
+
+SLICEABLE = {".3mf", ".stl"}
+TIMEOUT_SECONDS = 15 * 60
+MAX_FILAMENTS = 32
+
+# Von deploy/install.sh angelegt; fehlt die Datei, ist die Berechnung abgeschaltet
+DEFAULT_COMMAND = "/opt/orcaslicer/orca-slicer"
+
+# Werte für STL-Dateien und für 3MF-Dateien ohne Einstellungen: "0.20mm Standard" aus Bambu Studio
+DEFAULT_PROCESS = {
+    "layer_height": "0.2",
+    "initial_layer_print_height": "0.2",
+    "wall_loops": "2",
+    "wall_generator": "classic",
+    "top_shell_layers": "5",
+    "top_shell_thickness": "1",
+    "bottom_shell_layers": "3",
+    "bottom_shell_thickness": "0",
+    "sparse_infill_density": "15%",
+    "sparse_infill_pattern": "grid",
+    "line_width": "0.42",
+    "initial_layer_line_width": "0.5",
+    "inner_wall_line_width": "0.45",
+    "outer_wall_line_width": "0.42",
+    "internal_solid_infill_line_width": "0.42",
+    "sparse_infill_line_width": "0.45",
+    "top_surface_line_width": "0.42",
+    "enable_support": "0",
+}
+
+# Aus der 3MF übernommene Einstellungen. Bewusst eine feste Auswahl, siehe oben.
+WANTED_PROCESS = """
+    layer_height initial_layer_print_height wall_loops wall_generator infill_wall_overlap spiral_mode
+    top_shell_layers bottom_shell_layers top_shell_thickness bottom_shell_thickness
+    top_surface_pattern bottom_surface_pattern sparse_infill_density sparse_infill_pattern
+    line_width initial_layer_line_width inner_wall_line_width outer_wall_line_width internal_solid_infill_line_width
+    sparse_infill_line_width top_surface_line_width support_line_width
+    enable_support support_type support_style support_threshold_angle support_on_build_plate_only
+    support_base_pattern support_base_pattern_spacing support_interface_top_layers support_interface_bottom_layers
+    support_interface_spacing support_top_z_distance support_bottom_z_distance support_object_xy_distance
+    tree_support_wall_count brim_type brim_width skirt_loops raft_layers
+""".split()
+WANTED_FILAMENT = """
+    filament_type filament_density filament_diameter filament_flow_ratio
+    nozzle_temperature nozzle_temperature_initial_layer
+""".split()
+
+# Übliche Dichten in g/cm³ für Dateien ohne Filamentangaben
+DENSITIES = {
+    "PLA": 1.24, "PETG": 1.27, "PET": 1.29, "ABS": 1.04, "ASA": 1.07, "TPU": 1.21, "PC": 1.2,
+    "PA": 1.14, "PVA": 1.23, "HIPS": 1.04, "PP": 0.9,
+}
+
+_SAFE_VALUE = re.compile(r"[\w.%+\- ]{1,60}")
+
+
+class SlicingError(Exception):
+    """OrcaSlicer konnte die Datei nicht slicen."""
+
+
+class OutOfMemory(SlicingError):
+    """OrcaSlicer wurde vom System beendet, meist wegen zu wenig Arbeitsspeicher."""
+
+
+class Stopped(Exception):
+    """Der Server wird beendet; die Datei kommt beim nächsten Start wieder an die Reihe."""
+
+
+def command() -> str:
+    return os.environ.get("ORCA_SLICER", DEFAULT_COMMAND)
+
+
+def available() -> bool:
+    return os.access(command(), os.X_OK) and Path(command()).is_file()
+
+
+def is_sliceable(filename: str) -> bool:
+    return Path(filename).suffix.lower() in SLICEABLE
+
+
+def _first(value):
+    return value[0] if isinstance(value, list) and value else value
+
+
+def _safe(value) -> str | None:
+    text = str(value) if isinstance(value, (str, int, float)) else ""
+    return text if _SAFE_VALUE.fullmatch(text) else None
+
+
+def _read_settings(path: Path) -> dict:
+    """Projekteinstellungen (Bambu Studio, OrcaSlicer) aus der 3MF; leer, wenn es keine gibt."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            for info in zf.infolist():
+                if info.filename.lower() == "metadata/project_settings.config" and info.file_size < 5_000_000:
+                    settings = json.loads(zf.read(info))
+                    return settings if isinstance(settings, dict) else {}
+    except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
+        pass
+    return {}
+
+
+def _copy_without_settings(source: Path, target: Path) -> None:
+    """3MF ohne Projekteinstellungen kopieren; Bilder und Beilagen braucht OrcaSlicer nicht."""
+    try:
+        with zipfile.ZipFile(source) as src, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as dst:
+            for info in src.infolist():
+                name = info.filename.lower()
+                if info.is_dir() or name == "metadata/project_settings.config" or name.startswith("auxiliaries/"):
+                    continue
+                if name.endswith((".png", ".gcode")):
+                    continue
+                with src.open(info) as reader, dst.open(info.filename, "w", force_zip64=True) as writer:
+                    shutil.copyfileobj(reader, writer, 1024 * 1024)
+    except (zipfile.BadZipFile, ValueError, RuntimeError, NotImplementedError) as exc:
+        raise SlicingError("Die 3MF-Datei ist beschädigt") from exc
+
+
+def build_profiles(settings: dict, material: str = "") -> tuple[dict, dict, list[dict]]:
+    """Maschine, Prozess und Filamente für OrcaSlicer.
+
+    Das Druckbett ist absichtlich riesig: OrcaSlicer ordnet darauf alle Teile neu an, damit Plattengrenzen
+    die Berechnung nicht verhindern. Auf die Menge hat das keinen Einfluss.
+    """
+    common = {"from": "User", "version": "2.5.4.0", "instantiation": "true"}
+    machine = {
+        **common, "type": "machine", "name": "Schaetzung", "printer_technology": "FFF", "gcode_flavor": "marlin",
+        "nozzle_diameter": [_safe(_first(settings.get("nozzle_diameter"))) or "0.4"],
+        "printable_area": ["0x0", "1000x0", "1000x1000", "0x1000"], "printable_height": "1000",
+        "single_extruder_multi_material": "1", "use_relative_e_distances": "1", "layer_change_gcode": "G92 E0",
+        "machine_start_gcode": "G28", "change_filament_gcode": "T[next_extruder]",
+    }
+    process = {
+        **common, "type": "process", "name": "Schaetzung Prozess", "compatible_printers": ["Schaetzung"],
+        **DEFAULT_PROCESS,
+    }
+    for key in WANTED_PROCESS:
+        value = _safe(_first(settings.get(key)))
+        if value is not None:
+            process[key] = value
+    process["enable_prime_tower"] = "0"
+
+    types = settings.get("filament_type")
+    count = min(len(types), MAX_FILAMENTS) if isinstance(types, list) and types else 1
+    filaments = []
+    for i in range(count):
+        filament = {**common, "type": "filament", "name": f"Filament {i + 1}", "compatible_printers": ["Schaetzung"]}
+        for key in WANTED_FILAMENT:
+            values = settings.get(key)
+            if not isinstance(values, list) or not values:
+                continue
+            # Drucker mit mehreren Düsen speichern mehrere Werte je Filament hintereinander
+            value = _safe(values[i * len(values) // len(types)] if len(values) >= len(types) else values[0])
+            if value is not None:
+                filament[key] = [value]
+        if "filament_type" not in filament:
+            filament["filament_type"] = [material or "PLA"]
+        if "filament_density" not in filament:
+            base = re.match(r"[A-Z]+", filament["filament_type"][0].upper())
+            filament["filament_density"] = [str(DENSITIES.get(base.group() if base else "", 1.24))]
+        filaments.append(filament)
+    return machine, process, filaments
+
+
+def _child_setup() -> None:
+    """Die Berechnung soll die Webseite nicht bremsen und bei Speichermangel zuerst beendet werden."""
+    os.nice(19)
+    try:
+        Path("/proc/self/oom_score_adj").write_text("1000")
+    except OSError:
+        pass
+
+
+def _run(args: list[str], cwd: Path, stop: threading.Event | None) -> int:
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "TMPDIR": str(cwd), "XDG_RUNTIME_DIR": str(cwd)}
+    process = subprocess.Popen(
+        args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        preexec_fn=_child_setup,
+    )
+    waited = 0.0
+    try:
+        while True:
+            try:
+                return process.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                waited += 0.5
+            if stop is not None and stop.is_set():
+                raise Stopped
+            if waited >= TIMEOUT_SECONDS:
+                raise SlicingError("Die Berechnung hat zu lange gedauert")
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
+def estimate_grams(path: Path, material: str = "", stop: threading.Event | None = None) -> float:
+    """Filamentmenge in Gramm für alle druckbaren Teile der Datei, ohne Spülabfall beim Farbwechsel."""
+    suffix = path.suffix.lower()
+    # Nicht nach /tmp: das liegt unter Debian 13 im Arbeitsspeicher, G-Code kann aber sehr groß werden
+    work_root = data_dir() / "tmp"
+    work_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="orca-", dir=work_root) as tmp:
+        work = Path(tmp)
+        model = work / f"modell{suffix}"
+        settings: dict = {}
+        if suffix == ".3mf":
+            settings = _read_settings(path)
+            _copy_without_settings(path, model)
+        else:
+            shutil.copyfile(path, model)
+        machine, process, filaments = build_profiles(settings, material)
+        (work / "maschine.json").write_text(json.dumps(machine))
+        (work / "prozess.json").write_text(json.dumps(process))
+        for i, filament in enumerate(filaments):
+            (work / f"filament{i}.json").write_text(json.dumps(filament))
+        args = [
+            command(), "--slice", "0", "--arrange", "1", "--ensure-on-bed", "--no-check", "--allow-newer-file",
+            "--allow-mix-temp",
+            "--load-settings", f"{work}/maschine.json;{work}/prozess.json",
+            "--load-filaments", ";".join(f"{work}/filament{i}.json" for i in range(len(filaments))),
+            "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
+        ]
+        code = _run(args, work, stop)
+        if code in (-9, 137):
+            raise OutOfMemory("Zu wenig Arbeitsspeicher")
+        grams = sum(p.grams for p in read_3mf_slices(work / "ergebnis.3mf"))
+        if code != 0 or grams <= 0:
+            raise SlicingError(f"OrcaSlicer meldet Fehler {code}")
+        return round(grams, 2)
