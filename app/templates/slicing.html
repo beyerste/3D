@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Slicing – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<h1>Slicing</h1>
+{% if msg %}<p class="success">{{ msg }}</p>{% endif %}
+<p class="muted">OrcaSlicer berechnet im Hintergrund für jede 3MF- und STL-Datei, wie viel Filament sie braucht.</p>
+{% if not available %}<p class="notice">OrcaSlicer ist auf dem Server nicht installiert, deshalb wird gerade nichts berechnet.</p>{% endif %}
+<section class="panel">
+  <h2>Fortschritt</h2>
+  <progress id="slice-progress" value="{{ counts.total - counts.pending }}" max="{{ counts.total or 1 }}"></progress>
+  <p id="slice-text">{{ counts.text }}</p>
+  <div class="actions">
+    {% if counts.failed %}<form method="post" action="/slicen"><button type="submit" name="nur_fehler" value="1" class="button secondary"{% if not available %} disabled{% endif %}>Nur fehlgeschlagene neu slicen</button></form>{% endif %}
+    <form method="post" action="/slicen"><button type="submit"{% if not available or not counts.total %} disabled{% endif %}>Alle neu slicen</button></form>
+  </div>
+  <p class="muted small">Die bisherigen Mengen bleiben stehen, bis die neuen da sind. Beim ganzen Bestand kann das einige Stunden dauern.
+    Werte aus bereits geslicten 3MF-Dateien und von Hand eingetragene Mengen ändern sich nicht.</p>
+</section>
+{% if failed %}
+<section class="panel">
+  <h2>Nicht berechenbar</h2>
+  <ul>
+    {% for f in failed %}<li><a href="/models/{{ f.model_id }}">{{ f.model.title }}</a>: {{ f.filename }}{% if f.grams_state == "speicher" %} <span class="muted small">(zu wenig Arbeitsspeicher)</span>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<script type="module">
+  // Fortschritt nachführen; am Ende neu laden, damit auch fehlgeschlagene Dateien erscheinen
+  let pending = {{ counts.pending }};
+  const timer = setInterval(async () => {
+    const res = await fetch("/api/slicen").catch(() => null);
+    if (!res?.ok) return;
+    const c = await res.json();
+    const bar = document.getElementById("slice-progress");
+    bar.max = c.total || 1;
+    bar.value = c.total - c.pending;
+    document.getElementById("slice-text").textContent = c.text;
+    if (pending && !c.pending) { clearInterval(timer); location.replace("/slicen"); }
+    pending = c.pending;
+  }, 5000);
+</script>
+{% endblock %}

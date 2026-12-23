@@ -270,3 +270,39 @@ def test_manual_start_needs_orca(client, monkeypatch):
     url = upload(client, ("teil.stl", b"solid x"))
     monkeypatch.setenv("ORCA_SLICER", "/gibt/es/nicht")
     assert client.post(url + "/slicen", follow_redirects=False).status_code == 409
+
+
+def test_restart_all_and_failed_only(client):
+    ok = upload(client, ("gut.stl", b"solid x"))
+    upload(client, ("schlecht.stl", b"KAPUTT"))
+    upload(client, ("egal.obj", b"o x"))
+    assert client.get("/api/slicen").json()["pending"] == 2  # OBJ zählt nicht
+    run_all()
+    page = client.get("/slicen").text
+    assert "2 von 2 Dateien fertig, 1 nicht berechenbar" in page and "schlecht.stl" in page
+    client.post("/slicen", data={"nur_fehler": "1"})
+    assert client.get("/api/slicen").json()["pending"] == 1
+    run_all()
+    page = client.post("/slicen").text
+    assert "Alle Dateien werden neu gesliced" in page and "0 von 2 Dateien fertig, 2 offen" in page
+    assert "ca. 20 g" in client.get(ok).text  # alte Menge bleibt stehen
+
+
+def test_restart_all_is_for_admins_and_hides_private_titles(client):
+    def login(name, password):
+        c = TestClient(app)
+        c.post("/login", data={"username": name, "password": password})
+        return c
+
+    client.post("/benutzer", data={"username": "chef", "password": "geheim1"})
+    admin = login("chef", "geheim1")
+    admin.post("/benutzer", data={"username": "anna", "password": "geheim1"})
+    anna = login("anna", "geheim1")
+    anna.post("/models", files=[("files", ("geheimteil.stl", b"KAPUTT"))], data={"title": "Geheim", "private": "1"})
+    run_all()
+    page = admin.get("/slicen").text
+    assert "1 nicht berechenbar" in page and "geheimteil" not in page and "Geheim" not in page
+    assert "/slicen" in admin.get("/").text and 'href="/slicen"' not in anna.get("/").text
+    assert anna.get("/slicen").status_code == 403
+    assert anna.post("/slicen").status_code == 403
+    assert anna.get("/api/slicen").status_code == 403

@@ -82,6 +82,7 @@ Die Seite berechnet für jede 3MF- und STL-Datei im Hintergrund, wie viel Filame
 - Dazu zeigt die Modellseite die Menge je Filament und Einzelteil und das Stützmaterial. Steht bei den Spulen im
   Filamentlager ein Kilopreis, kommen die Materialkosten dazu (Mittelwert der Spulen gleichen Materials).
 - „Jetzt slicen“ berechnet ein Modell neu und zieht es in der Warteschlange nach vorn.
+- Admins sehen unter „Slicing“ den Fortschritt und können alle oder nur die fehlgeschlagenen Dateien neu slicen.
 - Große Modelle brauchen gut 2 GB RAM. Reicht der Speicher nicht, steht das beim Modell; die Seite läuft weiter.
 
 Ohne OrcaSlicer installieren: `INSTALL_ORCA=0` vor den Installationsbefehl setzen.

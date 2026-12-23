@@ -36,6 +36,11 @@ def wake() -> None:
     _wake.set()
 
 
+def sliceable():
+    """Bedingung: 3MF- oder STL-Datei."""
+    return or_(*(File.filename.ilike(f"%{suffix}") for suffix in sorted(slicing.SLICEABLE)))
+
+
 def _next_file() -> tuple[int, str, str, str] | None:
     query = (
         select(File.id, File.filename, File.stored_path, Model.filaments)
@@ -43,7 +48,7 @@ def _next_file() -> tuple[int, str, str, str] | None:
         .where(
             File.grams_state == "",
             Model.deleted_at.is_(None),
-            or_(*(File.filename.ilike(f"%{suffix}") for suffix in sorted(slicing.SLICEABLE))),
+            sliceable(),
         )
         .order_by(File.id.desc())  # gerade Hochgeladenes zuerst, dann den Bestand
         .limit(1)
