@@ -66,6 +66,12 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE files ADD COLUMN grams FLOAT"))
         if "grams_state" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN grams_state VARCHAR(20) NOT NULL DEFAULT ''"))
+        if "grams_details" not in file_columns:
+            conn.execute(text("ALTER TABLE files ADD COLUMN grams_details TEXT NOT NULL DEFAULT ''"))
+            # Bereits berechnete Dateien noch einmal rechnen; die bisherige Menge bleibt so lange stehen
+            conn.execute(text("UPDATE files SET grams_state = '' WHERE grams_state IN ('orca', 'datei')"))
+        if "price_per_kg" not in spool_columns:
+            conn.execute(text("ALTER TABLE spools ADD COLUMN price_per_kg FLOAT"))
         if "sealed" not in spool_columns:
             conn.execute(text("ALTER TABLE spools ADD COLUMN sealed BOOLEAN NOT NULL DEFAULT 0"))
         if "license" not in columns:

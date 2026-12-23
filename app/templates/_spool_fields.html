@@ -24,6 +24,9 @@
     <input type="number" name="remaining_grams" min="0" max="100000" step="any" value="{{ spool.remaining_grams|round(1) if spool else '' }}"{% if not spool %} placeholder="leer = volle Spule"{% endif %}>
   </label>
 </div>
+<label>Kilopreis in € <span class="muted small">(für die Materialkosten der Modelle)</span>
+  <input type="number" name="price_per_kg" min="0" max="10000" step="any" value="{{ '%.2f'|format(values.price_per_kg) if values and values.price_per_kg else '' }}" placeholder="z. B. 24,99">
+</label>
 <label>Notiz
   <textarea name="note" rows="2">{{ values.note if values else '' }}</textarea>
 </label>

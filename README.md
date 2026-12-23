@@ -79,6 +79,9 @@ Die Seite berechnet für jede 3MF- und STL-Datei im Hintergrund, wie viel Filame
 - STL: mit 15 % Füllung, 2 Wänden, 0,2 mm Schichthöhe und dem Filament, das beim Modell eingetragen ist (sonst PLA).
 - Bereits geslicte 3MF-Dateien behalten den Wert aus dem Slicer.
 - Der Wert ist eine Schätzung ohne Spülabfall beim Farbwechsel. Unter „Bearbeiten“ lässt sich ein eigener eintragen.
+- Dazu zeigt die Modellseite die Menge je Filament und Einzelteil und das Stützmaterial. Steht bei den Spulen im
+  Filamentlager ein Kilopreis, kommen die Materialkosten dazu (Mittelwert der Spulen gleichen Materials).
+- „Jetzt slicen“ berechnet ein Modell neu und zieht es in der Warteschlange nach vorn.
 - Große Modelle brauchen gut 2 GB RAM. Reicht der Speicher nicht, steht das beim Modell; die Seite läuft weiter.
 
 Ohne OrcaSlicer installieren: `INSTALL_ORCA=0` vor den Installationsbefehl setzen.

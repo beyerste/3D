@@ -175,6 +175,16 @@ def _grams(value: float) -> str:
     return text.replace(".", ",") + " g"
 
 
+def _euro(value: float) -> str:
+    return f"{value:.2f}".replace(".", ",") + " €"
+
+
+def _meters(value: float) -> str:
+    return f"{value:.1f}".replace(".", ",") + " m"
+
+
+templates.env.filters["euro"] = _euro
+templates.env.filters["meters"] = _meters
 templates.env.filters["duration"] = _duration
 templates.env.filters["grams"] = _grams
 
@@ -862,15 +872,23 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
     return RedirectResponse(f"/models/{model_id}", status_code=303)
 
 
-@app.post("/models/{model_id}/filamentmenge")
-def recalculate_grams(model_id: int, session: DbSession, request: Request):
-    """Filamentmenge aller Dateien neu berechnen (z. B. nach einem Fehler oder geändertem Filament)."""
+@app.post("/models/{model_id}/slicen")
+def slice_now(model_id: int, session: DbSession, request: Request):
+    """Alle Dateien des Modells neu slicen, vor dem übrigen Bestand. Die bisherigen Werte bleiben solange stehen."""
     model = _get_editable_model(session, model_id, request)
+    if not slicing.available():
+        raise HTTPException(409, "OrcaSlicer ist auf dem Server nicht installiert")
     for f in model.files:
-        f.grams, f.grams_state = None, ""
+        f.grams_state = ""
     session.commit()
-    estimates.wake()
-    return RedirectResponse(f"/models/{model_id}", status_code=303)
+    estimates.prioritize(model.id)
+    return RedirectResponse(f"/models/{model_id}?slicen=1#filamentmenge", status_code=303)
+
+
+@app.get("/api/models/{model_id}/slicen")
+def slice_state(model_id: int, session: DbSession, request: Request):
+    model = _get_model(session, model_id, request)
+    return {"pending": sum(f.grams_state == "" for f in model.gram_files)}
 
 
 @app.post("/models/{model_id}/thumbnail/reset")
@@ -1207,6 +1225,8 @@ def model_detail(model_id: int, request: Request, session: DbSession):
                     "seconds": sum(p.seconds for p in plates),
                     "grams": sum(p.grams for p in plates),
                 })
+    spools = _spools(session)
+    needs = _filament_needs(model)
     digests = [f.sha256 for f in model.files if f.sha256]
     duplicates = []
     if digests:
@@ -1227,7 +1247,9 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "embedded": embedded,
             "slices": slices,
             "slicing_available": slicing.available(),
-            "spools": [s for s in _spools(session) if not s.empty],
+            "needs": needs,
+            "costs": _material_costs(model, needs["filaments"], spools),
+            "spools": [s for s in spools if not s.empty],
             "usage_rows": _suggested_usages(slices),
             "favorite": model.id in _favorite_ids(session, request),
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
@@ -1238,6 +1260,47 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "today": date.today().isoformat(),
         },
     )
+
+
+def _filament_needs(model: Model) -> dict:
+    """Berechnete Werte aller Dateien des Modells zusammen: je Filament, Einzelteile, Stützmaterial."""
+    filaments: dict[tuple, dict] = {}
+    parts: list[dict] = []
+    support = 0.0
+    for file in model.gram_files:
+        details = file.estimate
+        support += details.get("support", 0)
+        parts += details.get("parts", [])
+        for used in details.get("filaments", []):
+            entry = filaments.setdefault((used["type"], used["color"]), {**used, "grams": 0.0, "meters": 0.0})
+            entry["grams"] += used["grams"]
+            entry["meters"] += used["meters"]
+    return {"filaments": list(filaments.values()), "parts": parts, "support": support}
+
+
+def _material_costs(model: Model, filaments: list[dict], spools: list[Spool]) -> dict | None:
+    """Materialkosten mit dem mittleren Kilopreis der Spulen gleichen Materials (nicht leere zuerst)."""
+    needs = Counter()
+    for used in filaments:
+        needs[used["type"]] += used["grams"]
+    if model.grams_manual:
+        # Eigener Wert: Anteile der Filamente beibehalten, sonst alles dem eingetragenen Filament zurechnen
+        total = sum(needs.values())
+        if total:
+            needs = Counter({name: grams * model.grams_manual / total for name, grams in needs.items()})
+        elif model.filament_list:
+            needs = Counter({model.filament_list[0]: model.grams_manual})
+    amount, prices, missing = 0.0, [], []
+    for name, grams in needs.items():
+        priced = [s for s in spools if s.price_per_kg and s.material == name]
+        priced = [s for s in priced if not s.empty] or priced
+        if not priced:
+            missing.append(name)
+            continue
+        price = sum(s.price_per_kg for s in priced) / len(priced)
+        amount += grams / 1000 * price
+        prices.append({"type": name, "price": price})
+    return {"amount": amount, "prices": prices, "missing": missing} if prices else None
 
 
 def _suggested_usages(slices: list[dict]) -> list[dict]:
@@ -1670,8 +1733,20 @@ def _get_editable_spool(session: Session, spool_id: int, request: Request) -> Sp
     return spool
 
 
+def _parse_price(raw: str) -> float | None:
+    """Kilopreis in Euro; leer oder 0 = unbekannt."""
+    try:
+        value = float(raw.replace("€", "").strip().replace(",", ".") or 0)
+    except ValueError:
+        value = -1
+    if not math.isfinite(value) or not 0 <= value <= 10_000:
+        raise HTTPException(400, "Der Kilopreis muss eine Zahl in Euro sein")
+    return value or None
+
+
 def _fill_spool(
-    spool: Spool, material: str, manufacturer: str, color_name: str, color: str, total: str, remaining: str, note: str
+    spool: Spool, material: str, manufacturer: str, color_name: str, color: str, total: str, remaining: str, note: str,
+    price_per_kg: str,
 ) -> None:
     material = join_filaments([material])
     if not material:
@@ -1690,6 +1765,7 @@ def _fill_spool(
     if spool.id is None or remaining_grams != round(spool.remaining_grams, 1):
         spool.start_grams = remaining_grams + spool.used_grams
     spool.note = note.strip()
+    spool.price_per_kg = _parse_price(price_per_kg)
 
 
 @app.get("/filament", response_class=HTMLResponse)
@@ -1750,11 +1826,12 @@ def add_spool(
     color: Annotated[str, Form()] = "#808080",
     total_grams: Annotated[str, Form()] = "1000",
     remaining_grams: Annotated[str, Form()] = "",
+    price_per_kg: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     sealed: Annotated[str, Form()] = "",
 ):
     spool = Spool(created_by_id=_viewer_id(request))
-    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
+    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note, price_per_kg)
     spool.sealed = bool(sealed)
     session.add(spool)
     session.commit()
@@ -1778,12 +1855,13 @@ def update_spool(
     color: Annotated[str, Form()] = "#808080",
     total_grams: Annotated[str, Form()] = "1000",
     remaining_grams: Annotated[str, Form()] = "",
+    price_per_kg: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     empty: Annotated[str, Form()] = "",
     sealed: Annotated[str, Form()] = "",
 ):
     spool = _get_editable_spool(session, spool_id, request)
-    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note)
+    _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note, price_per_kg)
     spool.empty = bool(empty)
     spool.sealed = bool(sealed) and not spool.empty
     session.commit()

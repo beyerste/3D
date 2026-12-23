@@ -30,6 +30,13 @@ out = os.path.join(args[args.index("--outputdir") + 1], args[args.index("--expor
 with zipfile.ZipFile(out, "w") as zf:
     zf.writestr("Metadata/slice_info.config", "".join(
         f'<plate><metadata key="index" value="{i}"/><metadata key="weight" value="{grams / 2}"/></plate>' for i in (1, 2)))
+if "--export-statistics" in args and b"OHNE STATISTIK" not in content:
+    count = len(args[args.index("--load-filaments") + 1].split(";"))
+    used = [{"id": i + 1, "length": 1000, "weight": grams / 2 / count, "support": {"weight": 0.5}} for i in range(count)]
+    parts = [{"name": "Rad <b>", "weight": 3}, {"name": "Rad <b>", "weight": 3}, {"name": "Achse", "weight": 1}]
+    for i in (1, 2):
+        with open(os.path.join(os.path.dirname(out), f"plate_{i}.statistics.json"), "w") as f:
+            json.dump({"summary": {"filaments": used}, "objects": parts if i == 1 else []}, f)
 """
 
 
@@ -107,8 +114,8 @@ def test_failure_is_shown_and_can_be_retried(client):
     url = upload(client, ("teil.stl", b"KAPUTT"))
     run_all()
     page = client.get(url).text
-    assert "Nicht berechenbar" in page and "Neu berechnen" in page
-    assert client.post(url + "/filamentmenge", follow_redirects=False).status_code == 303
+    assert "Nicht berechenbar" in page and "Jetzt slicen" in page
+    assert client.post(url + "/slicen", follow_redirects=False).status_code == 303
     assert "Wird berechnet" in client.get(url).text
 
 
@@ -138,11 +145,12 @@ def test_nothing_shown_without_orca(client, monkeypatch):
 
 def test_profiles_take_only_safe_known_values():
     machine, process, filaments = slicing.build_profiles({
-        "wall_loops": "4", "sparse_infill_density": ["25%"], "post_process": ["rm -rf /"], "brim_type": "x;y\n",
+        "wall_loops": "4", "support_type": "tree(auto)", "sparse_infill_density": ["25%"], "post_process": ["rm -rf /"], "brim_type": "x;y\n",
         "nozzle_diameter": ["0.6"], "filament_type": ["PLA", "PETG"],
         "filament_density": ["1.24", "1.24", "1.27", "1.27"],  # zwei Düsen: je Filament zwei Werte
     })
     assert process["wall_loops"] == "4" and process["sparse_infill_density"] == "25%"
+    assert process["support_type"] == "tree(auto)"
     assert "post_process" not in process and "brim_type" not in process
     assert machine["nozzle_diameter"] == ["0.6"]
     assert [f["filament_density"] for f in filaments] == [["1.24"], ["1.27"]]
@@ -168,3 +176,97 @@ def test_old_database_gets_new_columns(tmp_path, monkeypatch):
     columns = {c["name"] for c in inspect(db.get_engine()).get_columns("files")}
     assert {"grams", "grams_state"} <= columns
     db.reset_engine()
+
+
+TWO_COLORS = {"filament_type": ["PLA", "PETG"], "filament_colour": ["#FF0000", "#00FF00FF"]}
+
+
+def test_details_per_filament_part_and_support(client):
+    url = upload(client, ("teil.3mf", make_3mf(TWO_COLORS)))
+    run_all()
+    page = client.get(url).text
+    assert "PLA: 10 g" in page and "PETG: 10 g" in page and "(2,0 m)" in page
+    assert "background: #FF0000" in page and "background: #00FF00" in page
+    assert "Davon Stützmaterial: 2 g" in page
+    assert "Menge je Einzelteil (3)" in page and "2 × Rad &lt;b&gt;: 6 g" in page
+
+
+def test_estimate_survives_missing_statistics(client):
+    url = upload(client, ("teil.stl", b"OHNE STATISTIK"))
+    run_all()
+    assert "ca. 20 g" in client.get(url).text
+
+
+def add_spool(client, **data):
+    data = {"material": "PLA", **data}
+    return client.post("/filament", data=data, follow_redirects=False)
+
+
+def test_material_costs_use_average_price_of_same_material(client):
+    url = upload(client, ("teil.3mf", make_3mf(TWO_COLORS)))
+    run_all()
+    assert "Materialkosten" not in client.get(url).text
+    add_spool(client, price_per_kg="20")
+    add_spool(client, price_per_kg="30")
+    add_spool(client)  # ohne Preis zählt nicht mit
+    page = client.get(url).text
+    assert "ca. 0,25 €" in page and "PLA 25,00 €/kg" in page and "ohne PETG" in page
+    add_spool(client, material="PETG", price_per_kg="50")
+    page = client.get(url).text
+    assert "ca. 0,75 €" in page and "ohne PETG" not in page
+    client.post(url + "/edit", data={"title": "Teil", "grams": "200"})
+    assert "ca. 7,50 €" in client.get(url).text  # Anteile bleiben, Menge von Hand
+
+
+def test_costs_for_already_sliced_file(client):
+    info = (
+        '<plate><metadata key="index" value="1"/><metadata key="weight" value="100"/>'
+        '<filament id="1" type="PLA" color="#FF0000" used_g="100"/></plate>'
+    )
+    url = upload(client, ("teil.3mf", make_3mf({}, info)))
+    run_all()
+    add_spool(client, price_per_kg="20")
+    page = client.get(url).text
+    assert "ca. 2,00 €" in page and "Filamentmenge:" not in page
+
+
+def test_spool_price_is_shown_checked_and_clearable(client):
+    add_spool(client, price_per_kg="24,99")
+    assert "24,99 € pro kg" in client.get("/filament").text
+    assert 'value="24.99"' in client.get("/filament/1/bearbeiten").text
+    client.post("/filament/1/bearbeiten", data={"material": "PLA", "price_per_kg": ""})
+    assert "pro kg" not in client.get("/filament").text
+    assert add_spool(client, price_per_kg="teuer").status_code == 400
+
+
+def test_existing_estimates_are_recalculated_after_update(client, tmp_path):
+    url = upload(client, ("teil.stl", b"solid x"))
+    run_all()
+    with db.get_engine().begin() as conn:
+        conn.execute(text("ALTER TABLE files DROP COLUMN grams_details"))
+    db.reset_engine()
+    page = client.get(url).text
+    assert "ca. 20 g" in page and "Wird berechnet" in page  # alte Menge bleibt solange stehen
+    run_all()
+    assert "PLA: 20 g" in client.get(url).text
+
+
+def test_manual_start_goes_first_and_keeps_old_value(client):
+    first = upload(client, ("a.stl", b"solid a"))
+    run_all()
+    second = upload(client, ("b.stl", b"solid b"))  # wäre als neueste Datei an der Reihe
+    r = client.post(first + "/slicen", follow_redirects=False)
+    page = client.get(r.headers["location"]).text
+    assert "ca. 20 g" in page and "Wird berechnet" in page and "setInterval" in page
+    assert client.get(f"/api{first}/slicen").json() == {"pending": 1}
+    estimates.process_next()
+    assert client.get(f"/api{first}/slicen").json() == {"pending": 0}
+    assert client.get(f"/api{second}/slicen").json() == {"pending": 1}
+    run_all()
+    assert client.get(f"/api{second}/slicen").json() == {"pending": 0}
+
+
+def test_manual_start_needs_orca(client, monkeypatch):
+    url = upload(client, ("teil.stl", b"solid x"))
+    monkeypatch.setenv("ORCA_SLICER", "/gibt/es/nicht")
+    assert client.post(url + "/slicen", follow_redirects=False).status_code == 409

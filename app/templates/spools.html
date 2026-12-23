@@ -14,6 +14,7 @@
   <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
     {% if s.almost_empty %}<span class="status">fast leer</span>{% endif %}
     {% if s.sealed %}<span class="sealed-badge">neu, original verpackt</span>{% endif %}</p>
+  {% if s.price_per_kg %}<p class="muted small">{{ s.price_per_kg|euro }} pro kg</p>{% endif %}
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
   <div class="actions small">
     {% if can_edit_spool(request, s) %}<a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
