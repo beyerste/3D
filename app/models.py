@@ -98,6 +98,8 @@ class Model(Base):
     license: Mapped[str] = mapped_column(String(200), default="", server_default="")
     # Gesetzt = im Papierkorb; wird nach TRASH_DAYS Tagen endgültig gelöscht
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True, default=None)
+    # Von Hand eingetragene Filamentmenge in Gramm; leer = aus den Dateien berechnet
+    grams_manual: Mapped[float | None] = mapped_column(Float, default=None)
 
     files: Mapped[list["File"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="File.filename"
@@ -139,6 +141,22 @@ class Model(Base):
         return [f for f in self.files if f.kind == "model"]
 
     @property
+    def gram_files(self) -> list["File"]:
+        """Dateien, deren Menge zählt: je Teil eine, bei teil.3mf + teil.stl die 3MF (hat die Einstellungen)."""
+        parts: dict[str, File] = {}
+        for f in self.model_files:
+            stem, _, suffix = f.filename.lower().rpartition(".")
+            if suffix == "3mf" or (suffix == "stl" and stem not in parts):
+                parts[stem] = f
+        return list(parts.values())
+
+    @property
+    def grams_total(self) -> float | None:
+        """Berechnete Filamentmenge aller Teile; None, solange noch keine feststeht."""
+        known = [f.grams for f in self.gram_files if f.grams]
+        return sum(known) if known else None
+
+    @property
     def file_types(self) -> list[str]:
         """Dateitypen der 3D-Dateien, z. B. ["3MF", "STL"] (für die Kacheln)."""
         types = {f.filename.rsplit(".", 1)[-1].upper() for f in self.model_files if "." in f.filename}
@@ -161,8 +179,16 @@ class File(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
     kind: Mapped[str] = mapped_column(String(20), default="other")  # model | image | other
     sha256: Mapped[str | None] = mapped_column(String(64), index=True, default=None)
+    # Filamentmenge und woher sie stammt: "" = noch nicht berechnet, "datei" = stand in der geslicten 3MF,
+    # "orca" = mit OrcaSlicer geschätzt, "fehler" = nicht berechenbar, "speicher" = zu wenig Arbeitsspeicher
+    grams: Mapped[float | None] = mapped_column(Float, default=None)
+    grams_state: Mapped[str] = mapped_column(String(20), default="", server_default="")
 
     model: Mapped[Model] = relationship(back_populates="files")
+
+    @property
+    def is_3mf(self) -> bool:
+        return self.filename.lower().endswith(".3mf")
 
 
 class Favorite(Base):

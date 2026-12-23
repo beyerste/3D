@@ -12,6 +12,8 @@ WorkingDirectory=/opt/3d-druckvorlagen
 ExecStart=/bin/sh -c 'exec /opt/3d-druckvorlagen/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips="*"'
 Restart=on-failure
 RestartSec=3
+# Geht OrcaSlicer der Speicher aus, soll nur die Berechnung enden, nicht die ganze Seite
+OOMPolicy=continue
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

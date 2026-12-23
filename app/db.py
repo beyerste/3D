@@ -60,6 +60,12 @@ def _migrate(engine) -> None:
             conn.execute(text("UPDATE models SET created_by_id = private_owner_id WHERE private_owner_id IS NOT NULL"))
         if "cover" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN cover VARCHAR(1000) NOT NULL DEFAULT ''"))
+        if "grams_manual" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN grams_manual FLOAT"))
+        if "grams" not in file_columns:
+            conn.execute(text("ALTER TABLE files ADD COLUMN grams FLOAT"))
+        if "grams_state" not in file_columns:
+            conn.execute(text("ALTER TABLE files ADD COLUMN grams_state VARCHAR(20) NOT NULL DEFAULT ''"))
         if "sealed" not in spool_columns:
             conn.execute(text("ALTER TABLE spools ADD COLUMN sealed BOOLEAN NOT NULL DEFAULT 0"))
         if "license" not in columns:

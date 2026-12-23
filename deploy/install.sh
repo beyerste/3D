@@ -14,6 +14,8 @@ ENV_FILE="/etc/${APP_NAME}.env"
 SERVICE_FILE="/etc/systemd/system/${APP_NAME}.service"
 APP_USER="druck3d"
 PORT="${PORT:-8000}"
+ORCA_DIR="/opt/orcaslicer"
+INSTALL_ORCA="${INSTALL_ORCA:-1}"  # INSTALL_ORCA=0: ohne OrcaSlicer (keine automatische Filamentmenge)
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 
@@ -79,6 +81,60 @@ CONF
   chmod 640 "${ENV_FILE}"
 fi
 
+# OrcaSlicer berechnet die Filamentmenge der Modelle. Die Seite läuft auch ohne; deshalb bricht hier nichts ab.
+# Das Flathub-Paket wird nur ausgepackt und ohne Flatpak-Sandbox gestartet, denn die braucht Rechte,
+# die ein unprivilegierter LXC-Container nicht hat. Neu installieren: ${ORCA_DIR} löschen, Skript erneut starten.
+install_orca() {
+  local free app runtime loader
+  if [[ "$(uname -m)" != "x86_64" ]]; then
+    echo "  übersprungen: OrcaSlicer gibt es hier nur für x86_64"
+    return 1
+  fi
+  free="$(df --output=avail -BM /opt | tail -1 | tr -dc '0-9')"
+  if (( free < 3500 )); then
+    echo "  übersprungen: ${free} MB frei, nötig sind 3500 MB. Disk vergrößern und Skript erneut starten."
+    return 1
+  fi
+  apt-get install -y -qq --no-install-recommends flatpak patchelf >/dev/null || return 1
+  rm -rf "${ORCA_DIR}"
+  mkdir -p "${ORCA_DIR}/flatpak"
+  export FLATPAK_USER_DIR="${ORCA_DIR}/flatpak" FLATPAK_BWRAP=/bin/false
+  flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || return 1
+  flatpak --user install -y --noninteractive --no-related flathub com.orcaslicer.OrcaSlicer || return 1
+  app="$(readlink -f "${ORCA_DIR}/flatpak/app/com.orcaslicer.OrcaSlicer/current/active/files")"
+  runtime="$(readlink -f "${ORCA_DIR}"/flatpak/runtime/org.gnome.Platform/x86_64/*/active/files)"
+  loader="${runtime}/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"
+  [[ -x "${app}/bin/orca-slicer" && -e "${loader}" ]] || return 1
+  patchelf --set-interpreter "${loader}" --output "${app}/bin/orca-cli" "${app}/bin/orca-slicer" || return 1
+  chmod 755 "${app}/bin/orca-cli"
+  cat > "${ORCA_DIR}/orca-slicer" <<WRAPPER
+#!/bin/sh
+export LANG=C.UTF-8 LC_NUMERIC=C
+export LD_LIBRARY_PATH="${app}/lib:${app}/lib64:${runtime}/lib/x86_64-linux-gnu:${runtime}/lib:${runtime}/lib/x86_64-linux-gnu/pulseaudio"
+exec "${app}/bin/orca-cli" "\$@"
+WRAPPER
+  chmod 755 "${ORCA_DIR}/orca-slicer"
+  if ! runuser -u "${APP_USER}" -- env -i PATH=/usr/bin:/bin "${ORCA_DIR}/orca-slicer" --help >/dev/null 2>&1; then
+    echo "  OrcaSlicer startet hier nicht"
+    return 1
+  fi
+}
+
+if [[ "${INSTALL_ORCA}" == "1" && ! -x "${ORCA_DIR}/orca-slicer" ]]; then
+  log "OrcaSlicer für die Filamentmenge installieren (rund 1,6 GB, dauert einige Minuten)"
+  if ! install_orca; then
+    rm -rf "${ORCA_DIR}"
+    echo "  Ohne OrcaSlicer wird die Filamentmenge nicht automatisch berechnet, alles andere läuft normal."
+  fi
+fi
+ORCA_NOTE=""
+if [[ -x "${ORCA_DIR}/orca-slicer" ]]; then
+  MEM_MB="$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo)"
+  if (( MEM_MB < 3500 )); then
+    ORCA_NOTE="Der Container hat ${MEM_MB} MB RAM. Für die Filamentmenge großer Modelle sind 4096 MB empfohlen."
+  fi
+fi
+
 log "systemd-Dienst einrichten"
 install -m 644 "${APP_DIR}/deploy/${APP_NAME}.service" "${SERVICE_FILE}"
 systemctl daemon-reload
@@ -105,6 +161,10 @@ if [[ -n "${OLD_REV}" && "${OLD_REV}" != "${NEW_REV}" ]]; then
   git -C "${APP_DIR}" log -n 20 --format='    - %s' "${OLD_REV}..${NEW_REV}"
 elif [[ -n "${OLD_REV}" ]]; then
   echo "  (keine Änderungen seit dem letzten Update)"
+fi
+if [[ -n "${ORCA_NOTE}" ]]; then
+  echo
+  echo "  Hinweis: ${ORCA_NOTE}"
 fi
 if [[ -n "${NEW_PASSWORD}" ]]; then
   echo

@@ -11,8 +11,8 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 
 ## Installation auf Proxmox (LXC)
 
-1. In Proxmox einen Container anlegen: Vorlage **Debian 12** (oder 13), 1 CPU-Kern, 512 MB bis 1 GB RAM,
-   8 GB Disk. Netzwerk per DHCP oder feste IP. „Unprivilegiert“ ist in Ordnung.
+1. In Proxmox einen Container anlegen: Vorlage **Debian 12** (oder 13), 2 CPU-Kerne, 4 GB RAM,
+   12 GB Disk (ohne automatische Filamentmenge reichen 1 Kern, 1 GB RAM und 8 GB Disk). Netzwerk per DHCP oder feste IP. „Unprivilegiert“ ist in Ordnung.
 2. Empfohlen: eine eigene Disk bzw. einen **Mountpoint** für die Daten anlegen und im Container unter
    `/var/lib/3d-druckvorlagen` einhängen (Ressourcen → Hinzufügen → Mountpoint). Dann lassen sich die Modelle
    getrennt sichern und der Container jederzeit neu aufsetzen.
@@ -69,6 +69,19 @@ python3 -m venv .venv
 Dann http://localhost:8000 öffnen. Ohne Benutzer ist die Seite offen; mit `APP_PASSWORD=geheim` wird beim Start der Admin `admin` angelegt
 (oder den ersten Benutzer unter „Benutzer“ anlegen). Datenbank (SQLite) und Dateien landen im Ordner `data/`
 (änderbar über die Umgebungsvariable `DATA_DIR`).
+
+## Filamentmenge
+
+Die Seite berechnet für jede 3MF- und STL-Datei im Hintergrund, wie viel Filament sie braucht. Dafür installiert
+`install.sh` [OrcaSlicer](https://www.orcaslicer.com) nach `/opt/orcaslicer` (rund 1,6 GB; nötig sind 3,5 GB freier Platz).
+
+- 3MF: mit den gespeicherten Druckeinstellungen (Füllung, Wände, Schichthöhe, Stützen …), alle druckbaren Teile zusammen.
+- STL: mit 15 % Füllung, 2 Wänden, 0,2 mm Schichthöhe und dem Filament, das beim Modell eingetragen ist (sonst PLA).
+- Bereits geslicte 3MF-Dateien behalten den Wert aus dem Slicer.
+- Der Wert ist eine Schätzung ohne Spülabfall beim Farbwechsel. Unter „Bearbeiten“ lässt sich ein eigener eintragen.
+- Große Modelle brauchen gut 2 GB RAM. Reicht der Speicher nicht, steht das beim Modell; die Seite läuft weiter.
+
+Ohne OrcaSlicer installieren: `INSTALL_ORCA=0` vor den Installationsbefehl setzen.
 
 ## Ordner importieren
 
