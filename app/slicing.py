@@ -13,14 +13,16 @@ import subprocess
 import tempfile
 import threading
 import zipfile
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .config import data_dir
-from .meta3mf import read_3mf_slices
+from .meta3mf import SlicedPlate, read_3mf_slices
 
 SLICEABLE = {".3mf", ".stl"}
 TIMEOUT_SECONDS = 15 * 60
 MAX_FILAMENTS = 32
+MAX_PARTS = 500  # so viele Einzelteile werden höchstens gespeichert
 
 # Von deploy/install.sh angelegt; fehlt die Datei, ist die Berechnung abgeschaltet
 DEFAULT_COMMAND = "/opt/orcaslicer/orca-slicer"
@@ -70,7 +72,7 @@ DENSITIES = {
     "PA": 1.14, "PVA": 1.23, "HIPS": 1.04, "PP": 0.9,
 }
 
-_SAFE_VALUE = re.compile(r"[\w.%+\- ]{1,60}")
+_SAFE_VALUE = re.compile(r"[\w.%+\-() ]{1,60}")
 
 
 class SlicingError(Exception):
@@ -83,6 +85,71 @@ class OutOfMemory(SlicingError):
 
 class Stopped(Exception):
     """Der Server wird beendet; die Datei kommt beim nächsten Start wieder an die Reihe."""
+
+
+@dataclass
+class Estimate:
+    """Ergebnis der Berechnung; details() wird als JSON bei der Datei gespeichert."""
+
+    grams: float
+    support: float = 0.0
+    filaments: list[dict] = field(default_factory=list)  # {"type", "color", "grams", "meters"}
+    parts: list[dict] = field(default_factory=list)  # {"name", "count", "grams"}, Menge aller Exemplare
+
+    def details(self) -> str:
+        return json.dumps({k: v for k, v in asdict(self).items() if k != "grams"}, ensure_ascii=False)
+
+
+def from_plates(plates: list[SlicedPlate]) -> Estimate:
+    """Werte einer bereits geslicten 3MF; Teile und Stützmaterial stehen dort nicht drin."""
+    filaments: dict[tuple, dict] = {}
+    for used in (f for p in plates for f in p.filaments if f["grams"]):
+        entry = filaments.setdefault((used["type"], used["color"]), {**used, "grams": 0.0, "meters": 0.0})
+        entry["grams"] += used["grams"]
+    return Estimate(sum(p.grams for p in plates), filaments=list(filaments.values()))
+
+
+def _number(value) -> float:
+    return float(value) if isinstance(value, (int, float)) and 0 <= value < 1e9 else 0.0
+
+
+def read_statistics(folder: Path, profiles: list[dict], settings: dict) -> Estimate | None:
+    """Die von --export-statistics geschriebenen Dateien (eine je Platte) zusammenfassen."""
+    colors = settings.get("filament_colour")
+    colors = colors if isinstance(colors, list) else []
+    result = Estimate(0.0)
+    filaments: dict[int, dict] = {}
+    parts: dict[str, dict] = {}
+    for path in sorted(folder.glob("plate_*.statistics.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            for used in data["summary"]["filaments"]:
+                index = int(used["id"]) - 1
+                if index not in filaments:
+                    color = str(colors[index])[:7] if 0 <= index < len(colors) else ""
+                    filaments[index] = {
+                        "type": profiles[index]["filament_type"][0].upper() if 0 <= index < len(profiles) else "",
+                        "color": color if re.fullmatch(r"#[0-9A-Fa-f]{6}", color) else "",
+                        "grams": 0.0, "meters": 0.0,
+                    }
+                filaments[index]["grams"] += _number(used["weight"])
+                filaments[index]["meters"] += _number(used["length"]) / 1000
+                result.support += _number(used["support"]["weight"])
+            for part in data.get("objects", []):
+                name = str(part["name"])[:200]
+                if name in parts or len(parts) < MAX_PARTS:
+                    entry = parts.setdefault(name, {"name": name, "count": 0, "grams": 0.0})
+                    entry["count"] += 1
+                    entry["grams"] += _number(part["weight"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    result.filaments = [f for _, f in sorted(filaments.items()) if f["grams"]]
+    result.parts = sorted(parts.values(), key=lambda p: -p["grams"])
+    result.grams = sum(f["grams"] for f in result.filaments)
+    for entry in result.filaments + result.parts:
+        entry.update({k: round(v, 2) for k, v in entry.items() if isinstance(v, float)})
+    result.support = round(result.support, 2)
+    return result if result.grams else None
 
 
 def command() -> str:
@@ -213,8 +280,8 @@ def _run(args: list[str], cwd: Path, stop: threading.Event | None) -> int:
             process.wait()
 
 
-def estimate_grams(path: Path, material: str = "", stop: threading.Event | None = None) -> float:
-    """Filamentmenge in Gramm für alle druckbaren Teile der Datei, ohne Spülabfall beim Farbwechsel."""
+def estimate(path: Path, material: str = "", stop: threading.Event | None = None) -> Estimate:
+    """Filamentmenge für alle druckbaren Teile der Datei, ohne Spülabfall beim Farbwechsel."""
     suffix = path.suffix.lower()
     # Nicht nach /tmp: das liegt unter Debian 13 im Arbeitsspeicher, G-Code kann aber sehr groß werden
     work_root = data_dir() / "tmp"
@@ -235,7 +302,7 @@ def estimate_grams(path: Path, material: str = "", stop: threading.Event | None 
             (work / f"filament{i}.json").write_text(json.dumps(filament))
         args = [
             command(), "--slice", "0", "--arrange", "1", "--ensure-on-bed", "--no-check", "--allow-newer-file",
-            "--allow-mix-temp",
+            "--allow-mix-temp", "--export-statistics",
             "--load-settings", f"{work}/maschine.json;{work}/prozess.json",
             "--load-filaments", ";".join(f"{work}/filament{i}.json" for i in range(len(filaments))),
             "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
@@ -246,4 +313,8 @@ def estimate_grams(path: Path, material: str = "", stop: threading.Event | None 
         grams = sum(p.grams for p in read_3mf_slices(work / "ergebnis.3mf"))
         if code != 0 or grams <= 0:
             raise SlicingError(f"OrcaSlicer meldet Fehler {code}")
-        return round(grams, 2)
+        result = read_statistics(work, filaments, settings) or Estimate(grams)
+        result.grams = round(grams, 2)
+        if suffix != ".3mf":
+            result.parts = []  # eine STL ist ein einziges Teil
+        return result

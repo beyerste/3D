@@ -323,7 +323,7 @@
 {% set failed = gram_files|selectattr("grams_state", "in", ["fehler", "speicher"])|list %}
 {% set estimated = gram_files|selectattr("grams_state", "equalto", "orca")|list %}
 {% if model.grams_manual or estimated or pending or failed %}
-<section class="slice-info">
+<section class="slice-info" id="filamentmenge">
   <p><strong>Filamentmenge:</strong>
     {% if model.grams_manual %}{{ model.grams_manual|grams }} <span class="muted small">von Hand eingetragen</span>
     {% else %}
@@ -331,11 +331,40 @@
     <span class="muted small">{% if gram_files|length > 1 %}alle Teile zusammen, {% endif %}geschätzt{% if estimated|rejectattr("is_3mf")|list %}; STL mit 15 % Füllung und 2 Wänden{% endif %}</span>{% endif %}
     {% if pending %}<span class="muted small">{{ "Wird berechnet …" if gram_files|length == 1 else "Wird noch berechnet: " ~ pending|length ~ " von " ~ gram_files|length ~ " Dateien" }}</span>{% endif %}
     {% if failed %}<span class="muted small">{{ "Nicht berechenbar" if gram_files|length == 1 else "Nicht berechenbar: " ~ failed|map(attribute="filename")|join(", ") }}{% if failed|selectattr("grams_state", "equalto", "speicher")|list %} (zu wenig Arbeitsspeicher auf dem Server){% endif %}</span>{% endif %}
-    {% endif %}
-    {% if slicing_available and not pending and not model.grams_manual and can_edit(request, model) %}
-    <form method="post" action="/models/{{ model.id }}/filamentmenge" class="inline-form"><button type="submit" class="linklike small">Neu berechnen</button></form>
     {% endif %}</p>
+  {% if slicing_available and can_edit(request, model) and gram_files|rejectattr("grams_state", "equalto", "datei")|list %}
+  <form method="post" action="/models/{{ model.id }}/slicen"><button type="submit" class="button small secondary" title="Berechnet Menge, Einzelteile und Stützmaterial neu, vor allen anderen Modellen">Jetzt slicen</button></form>
+  {% endif %}
+  {% if pending and request.query_params.get("slicen") %}
+  <script type="module">
+    // Von Hand gestartet: Seite neu laden, sobald das Ergebnis da ist
+    const timer = setInterval(async () => {
+      const res = await fetch("/api/models/{{ model.id }}/slicen").catch(() => null);
+      if (!res?.ok || (await res.json()).pending) return;
+      clearInterval(timer);
+      location.replace("/models/{{ model.id }}");
+    }, 3000);
+  </script>
+  {% endif %}
+  {% if estimated and not model.grams_manual %}
+  {% if needs.filaments %}
+  <ul>
+    {% for f in needs.filaments %}<li>{% if f.color %}<span class="color-dot" style="background: {{ f.color }}"></span> {% endif %}{{ f.type }}: {{ f.grams|grams }}{% if f.meters %} <span class="muted small">({{ f.meters|meters }})</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if needs.support >= 0.05 %}<p>Davon Stützmaterial: {{ needs.support|grams }}</p>{% endif %}
+  {% if needs.parts|length > 1 or (needs.parts and needs.parts[0].count > 1) %}
+  <details class="part-list">
+    <summary>Menge je Einzelteil ({{ needs.parts|sum(attribute="count") }}) <span class="muted small">ohne Stützen</span></summary>
+    <ul>{% for p in needs.parts %}<li>{% if p.count > 1 %}{{ p.count }} × {% endif %}{{ p.name }}: {{ p.grams|grams }}{% if p.count > 1 %} <span class="muted small">zusammen</span>{% endif %}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% endif %}
 </section>
+{% endif %}
+{% if costs %}
+<p class="material-costs"><strong>Materialkosten:</strong> ca. {{ costs.amount|euro }}
+  <span class="muted small">({% for p in costs.prices %}{{ p.type }} {{ p.price|euro }}/kg{% if not loop.last %}, {% endif %}{% endfor %} laut <a href="/filament">Filamentlager</a>{% if costs.missing %}; ohne {{ costs.missing|join(", ") }}, dort fehlt der Kilopreis{% endif %})</span></p>
 {% endif %}
 {% if model.source_url or model.license %}
 <p class="source">

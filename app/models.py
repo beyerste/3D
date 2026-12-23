@@ -1,5 +1,6 @@
 """Datenmodell: Modelle (ein Druckobjekt), Dateien, Tags und Benutzer."""
 
+import json
 import re
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
@@ -185,8 +186,14 @@ class File(Base):
     # "orca" = mit OrcaSlicer geschätzt, "fehler" = nicht berechenbar, "speicher" = zu wenig Arbeitsspeicher
     grams: Mapped[float | None] = mapped_column(Float, default=None)
     grams_state: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    # JSON aus slicing.Estimate.details(): je Filament, Einzelteile, Stützmaterial
+    grams_details: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     model: Mapped[Model] = relationship(back_populates="files")
+
+    @property
+    def estimate(self) -> dict:
+        return json.loads(self.grams_details) if self.grams_details else {}
 
     @property
     def is_3mf(self) -> bool:
@@ -243,6 +250,7 @@ class Spool(Base):
     # Ausgangsmenge, von der die eingetragenen Drucke abgehen (Rest = start_grams - Verbrauch)
     start_grams: Mapped[float] = mapped_column(Float, default=1000)
     note: Mapped[str] = mapped_column(Text, default="")
+    price_per_kg: Mapped[float | None] = mapped_column(Float, default=None)  # in Euro, leer = unbekannt
     empty: Mapped[bool] = mapped_column(Boolean, default=False)
     # Neu und noch original verpackt; endet von selbst mit dem ersten eingetragenen Druck
     sealed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
