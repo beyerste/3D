@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -17,7 +18,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .config import data_dir
-from .meta3mf import SlicedPlate, read_3mf_slices
+from .meta3mf import ZIP_ERRORS, SlicedPlate, read_3mf_slices
 
 SLICEABLE = {".3mf", ".stl"}
 TIMEOUT_SECONDS = 15 * 60
@@ -97,7 +98,7 @@ class Estimate:
     parts: list[dict] = field(default_factory=list)  # {"name", "count", "grams"}, Menge aller Exemplare
 
     def details(self) -> str:
-        return json.dumps({k: v for k, v in asdict(self).items() if k != "grams"}, ensure_ascii=False)
+        return json.dumps({k: v for k, v in asdict(self).items() if k != "grams"})
 
 
 def from_plates(plates: list[SlicedPlate]) -> Estimate:
@@ -181,7 +182,7 @@ def _read_settings(path: Path) -> dict:
                 if info.filename.lower() == "metadata/project_settings.config" and info.file_size < 5_000_000:
                     settings = json.loads(zf.read(info))
                     return settings if isinstance(settings, dict) else {}
-    except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
+    except ZIP_ERRORS:
         pass
     return {}
 
@@ -198,7 +199,9 @@ def _copy_without_settings(source: Path, target: Path) -> None:
                     continue
                 with src.open(info) as reader, dst.open(info.filename, "w", force_zip64=True) as writer:
                     shutil.copyfileobj(reader, writer, 1024 * 1024)
-    except (zipfile.BadZipFile, ValueError, RuntimeError, NotImplementedError) as exc:
+    except OSError:
+        raise  # z. B. kein Platz mehr
+    except ZIP_ERRORS as exc:
         raise SlicingError("Die 3MF-Datei ist beschädigt") from exc
 
 
@@ -227,16 +230,18 @@ def build_profiles(settings: dict, material: str = "") -> tuple[dict, dict, list
     process["enable_prime_tower"] = "0"
 
     types = settings.get("filament_type")
-    count = min(len(types), MAX_FILAMENTS) if isinstance(types, list) and types else 1
+    if not isinstance(types, list) or not types:
+        types = settings.get("filament_colour")  # manche 3MF nennen keinen Filamenttyp; Farben gibt es gleich viele
+    slots = len(types) if isinstance(types, list) and types else 1
     filaments = []
-    for i in range(count):
+    for i in range(min(slots, MAX_FILAMENTS)):
         filament = {**common, "type": "filament", "name": f"Filament {i + 1}", "compatible_printers": ["Schaetzung"]}
         for key in WANTED_FILAMENT:
             values = settings.get(key)
             if not isinstance(values, list) or not values:
                 continue
             # Drucker mit mehreren Düsen speichern mehrere Werte je Filament hintereinander
-            value = _safe(values[i * len(values) // len(types)] if len(values) >= len(types) else values[0])
+            value = _safe(values[i * len(values) // slots] if len(values) >= slots else values[0])
             if value is not None:
                 filament[key] = [value]
         if "filament_type" not in filament:
@@ -273,11 +278,20 @@ def _run(args: list[str], cwd: Path, stop: threading.Event | None) -> int:
             if stop is not None and stop.is_set():
                 raise Stopped
             if waited >= TIMEOUT_SECONDS:
-                raise SlicingError("Die Berechnung hat zu lange gedauert")
+                raise SlicingError(f"Nach {TIMEOUT_SECONDS // 60} Minuten abgebrochen")
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
+
+
+def _error_text(folder: Path, code: int) -> str:
+    """Fehlermeldung von OrcaSlicer (result.json), sonst nur die Nummer."""
+    try:
+        text = str(json.loads((folder / "result.json").read_text(errors="replace"))["error_string"]).strip()
+    except (OSError, ValueError, KeyError, TypeError):
+        text = ""
+    return f"OrcaSlicer meldet Fehler {code}" + (f": {text}" if text else "")
 
 
 def estimate(path: Path, material: str = "", stop: threading.Event | None = None) -> Estimate:
@@ -308,11 +322,13 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
             "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
         ]
         code = _run(args, work, stop)
+        if code == -signal.SIGTERM:
+            raise Stopped  # der ganze Dienst wird beendet
         if code in (-9, 137):
             raise OutOfMemory("Zu wenig Arbeitsspeicher")
         grams = sum(p.grams for p in read_3mf_slices(work / "ergebnis.3mf"))
         if code != 0 or grams <= 0:
-            raise SlicingError(f"OrcaSlicer meldet Fehler {code}")
+            raise SlicingError(_error_text(work, code))
         result = read_statistics(work, filaments, settings) or Estimate(grams)
         result.grams = round(grams, 2)
         if suffix != ".3mf":

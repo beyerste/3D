@@ -5,6 +5,7 @@ import html
 import json
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -72,6 +73,10 @@ class _TextExtractor(HTMLParser):
             self.parts.append("• ")
             self.bullet = False
         self.parts.append(data)
+
+
+# Was beim Lesen einer beschädigten oder ungewöhnlichen 3MF auftreten kann
+ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, OSError, KeyError, ValueError, RuntimeError)
 
 
 def html_to_text(raw: str) -> str:
@@ -209,7 +214,7 @@ def read_3mf_slices(path: Path) -> list[SlicedPlate]:
     try:
         with zipfile.ZipFile(path) as zf:
             text = _read(zf, _names(zf).get("metadata/slice_info.config"))
-    except (zipfile.BadZipFile, OSError, KeyError, ValueError, RuntimeError):
+    except ZIP_ERRORS:
         return []
     plates = []
     for block in re.findall(r"<plate>.*?</plate>", text or "", re.S):
@@ -249,7 +254,7 @@ def read_3mf_meta(path: Path) -> Meta3MF:
                 filaments=_filaments(zf, names),
                 license=_clean_title(meta.get("license", ""))[:200],
             )
-    except (zipfile.BadZipFile, OSError, KeyError, ValueError, RuntimeError):
+    except ZIP_ERRORS:
         return Meta3MF()
 
 
@@ -261,7 +266,7 @@ def list_3mf_images(path: Path) -> list[dict]:
     try:
         with zipfile.ZipFile(path) as zf:
             infos = [i for i in zf.infolist() if not i.is_dir() and 0 < i.file_size <= MAX_IMAGE_BYTES]
-    except (zipfile.BadZipFile, OSError):
+    except ZIP_ERRORS:
         return []
     plates, photos = [], []
     for info in infos:
@@ -286,5 +291,5 @@ def read_3mf_image(path: Path, name: str) -> tuple[bytes, str] | None:
     try:
         with zipfile.ZipFile(path) as zf:
             return zf.read(name), media_type
-    except (zipfile.BadZipFile, OSError, KeyError):
+    except ZIP_ERRORS:
         return None
