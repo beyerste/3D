@@ -306,3 +306,90 @@ def test_restart_all_is_for_admins_and_hides_private_titles(client):
     assert anna.get("/slicen").status_code == 403
     assert anna.post("/slicen").status_code == 403
     assert anna.get("/api/slicen").status_code == 403
+
+
+def broken_zip(name="3D/Objects/teil.model") -> bytes:
+    """3MF mit lesbarem Verzeichnis, aber zerstörtem Inhalt (z. B. abgebrochener Download)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, "<model>" + "abc" * 500 + "</model>")
+    data = bytearray(buf.getvalue())
+    start = 30 + len(name)
+    data[start:start + 10] = b"\xff" * 10
+    return bytes(data)
+
+
+def test_broken_file_does_not_block_the_queue(client):
+    other = upload(client, ("gut.stl", b"solid x"))
+    upload(client, ("defekt.3mf", broken_zip()))  # neueste Datei, kommt zuerst dran
+    run_all()
+    assert "ca. 20 g" in client.get(other).text
+    page = client.get("/slicen").text
+    assert "defekt.3mf" in page and "beschädigt" in page and "Gerade in Arbeit" not in page
+
+
+def test_running_file_is_shown_and_reset(client, monkeypatch):
+    upload(client, ("teil.stl", b"solid x"))
+    seen = []
+
+    def slow(*_):
+        seen.append(client.get("/api/slicen").json()["running"])
+        raise slicing.SlicingError("Test")
+
+    monkeypatch.setattr(slicing, "estimate", slow)
+    run_all()
+    assert seen == ["Gerade in Arbeit: teil.stl, seit 0 Sek."]
+    assert client.get("/api/slicen").json()["running"] == ""
+
+
+def test_timeout_moves_on_to_next_file(client, monkeypatch, tmp_path):
+    slow = tmp_path / "orca-langsam"
+    slow.write_text("#!/bin/sh\nexec sleep 30\n")
+    slow.chmod(0o755)
+    monkeypatch.setenv("ORCA_SLICER", str(slow))
+    monkeypatch.setattr(slicing, "TIMEOUT_SECONDS", 1)
+    upload(client, ("a.stl", b"solid a"))
+    upload(client, ("b.stl", b"solid b"))
+    run_all()
+    counts = client.get("/api/slicen").json()
+    assert counts["pending"] == 0 and counts["failed"] == 2
+
+
+def test_unexpected_error_does_not_block_the_queue(client, monkeypatch):
+    upload(client, ("teil.stl", b"solid x"))
+    monkeypatch.setattr(slicing, "estimate", lambda *_: 1 / 0)
+    run_all()
+    assert "Datei nicht lesbar" in client.get("/slicen").text
+
+
+def test_upload_of_broken_3mf_works(client):
+    url = upload(client, ("defekt.3mf", broken_zip("3D/3dmodel.model")))
+    assert client.get(url).status_code == 200
+
+
+def test_3mf_without_filament_type(client):
+    settings = {"nozzle_temperature": ["220", "230"], "filament_density": ["1.3"], "sparse_infill_density": "15%"}
+    url = upload(client, ("teil.3mf", make_3mf(settings)))
+    run_all()
+    assert "ca. 20 g" in client.get(url).text
+
+
+def test_service_stop_leaves_file_pending(client, monkeypatch, tmp_path):
+    orca = tmp_path / "orca-beendet"
+    orca.write_text("#!/bin/sh\nkill -TERM $$\n")
+    orca.chmod(0o755)
+    monkeypatch.setenv("ORCA_SLICER", str(orca))
+    upload(client, ("teil.stl", b"solid x"))
+    with pytest.raises(slicing.Stopped):
+        estimates.process_next()
+    assert client.get("/api/slicen").json()["pending"] == 1
+
+
+def test_error_text_from_orca_is_shown(client, monkeypatch, tmp_path):
+    orca = tmp_path / "orca-fehler"
+    orca.write_text("#!/bin/sh\necho '{\"error_string\": \"Objekt zu <gross>\"}' > result.json\nexit 205\n")
+    orca.chmod(0o755)
+    monkeypatch.setenv("ORCA_SLICER", str(orca))
+    upload(client, ("teil.stl", b"solid x"))
+    run_all()
+    assert "Fehler 205: Objekt zu &lt;gross&gt;" in client.get("/slicen").text

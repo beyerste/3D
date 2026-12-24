@@ -888,8 +888,8 @@ def slice_now(model_id: int, session: DbSession, request: Request):
 FAILED_STATES = ("fehler", "speicher")
 
 
-def _slice_counts(session: Session) -> dict:
-    """Stand über alle Dateien. Nur Zahlen, denn auch private Modelle anderer Benutzer zählen mit."""
+def _slice_counts(session: Session, request: Request) -> dict:
+    """Stand über alle Dateien. Private Modelle anderer Benutzer zählen mit, werden aber nicht genannt."""
     states = dict(session.execute(
         select(File.grams_state, func.count())
         .join(Model, Model.id == File.model_id)
@@ -901,7 +901,12 @@ def _slice_counts(session: Session) -> dict:
     text = f"{total - pending} von {total} Dateien fertig"
     text += f", {pending} offen" if pending else ""
     text += f", {failed} nicht berechenbar" if failed else ""
-    return {"total": total, "pending": pending, "failed": failed, "text": text + "."}
+    running = ""
+    if job := estimates.current():
+        file = session.get(File, job[0])
+        name = file.filename if file and _can_see(request, file.model) else "eine private Datei"
+        running = f"Gerade in Arbeit: {name}, seit " + (f"{job[1] // 60} Min." if job[1] >= 60 else f"{job[1]} Sek.")
+    return {"total": total, "pending": pending, "failed": failed, "text": text + ".", "running": running}
 
 
 @app.get("/slicen", response_class=HTMLResponse)
@@ -916,7 +921,7 @@ def slicing_page(request: Request, session: DbSession, msg: str = ""):
     return templates.TemplateResponse(
         request,
         "slicing.html",
-        {"counts": _slice_counts(session), "failed": failed, "available": slicing.available(), "msg": msg},
+        {"counts": _slice_counts(session, request), "failed": failed, "available": slicing.available(), "msg": msg},
     )
 
 
@@ -939,7 +944,7 @@ def slice_all(request: Request, session: DbSession, nur_fehler: Annotated[str, F
 @app.get("/api/slicen")
 def api_slice_counts(request: Request, session: DbSession):
     _require_admin(request)
-    return _slice_counts(session)
+    return _slice_counts(session, request)
 
 
 @app.get("/api/models/{model_id}/slicen")

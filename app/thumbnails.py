@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 from .config import files_dir
+from .meta3mf import ZIP_ERRORS
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024
@@ -50,7 +51,7 @@ def extract_3mf_thumbnail(path: Path) -> bytes | None:
                     data = zf.read(info)
                     if data.startswith(PNG_SIGNATURE):
                         return data
-    except (zipfile.BadZipFile, OSError, KeyError):
+    except ZIP_ERRORS:
         return None
     return None
 
