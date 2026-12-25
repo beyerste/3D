@@ -1,0 +1,218 @@
+"""Drucker anlegen und Vorlagen als Druckaufträge in ihre Warteschlange stellen."""
+
+import re
+import sqlite3
+
+from app import db
+from tests.test_deduct import RED, plate, upload
+from tests.test_rights import clients, create  # noqa: F401
+from tests.test_spools import add_spool, remaining
+
+
+def add_printer(client, name="P1S", **data):
+    r = client.post("/drucker", data={"name": name, **data}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return int(r.headers["location"].rsplit("-", 1)[1])
+
+
+def add_job(client, mid, printer, note=""):
+    r = client.post(f"/models/{mid}/auftraege", data={"printer_id": printer, "note": note}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    return max(int(i) for i in re.findall(r"#auftrag-(\d+)", client.get(f"/models/{mid}").text))
+
+
+def queue(client, printer):
+    """Auftrags-IDs eines Druckers in der angezeigten Reihenfolge."""
+    section = client.get("/drucker").text.split(f'id="drucker-{printer}"')[1].split("</section>")[0]
+    return [int(i) for i in re.findall(r'id="auftrag-(\d+)"', section)]
+
+
+def test_create_edit_delete_printer(clients):
+    _, anna, ben = clients
+    pid = add_printer(anna, "Keller", type="Bambu Lab P1S", note="0,4 mm")
+    page = ben.get("/drucker").text
+    assert "Keller" in page and "Bambu Lab P1S" in page and "0,4 mm" in page
+    assert f"/drucker/{pid}/bearbeiten" not in page
+    assert ben.post(f"/drucker/{pid}/bearbeiten", data={"name": "X"}).status_code == 403
+    assert ben.post(f"/drucker/{pid}/loeschen").status_code == 403
+    assert anna.post("/drucker", data={"name": "  "}).status_code == 400
+    anna.post(f"/drucker/{pid}/bearbeiten", data={"name": "Werkstatt"})
+    assert "Werkstatt" in anna.get("/drucker").text
+    mid = create(anna, "Halter")
+    add_job(anna, mid, pid)
+    anna.post(f"/drucker/{pid}/loeschen")
+    assert "Noch kein Drucker angelegt" in anna.get("/drucker").text
+    assert "Druckauftrag auf" not in anna.get(f"/models/{mid}").text
+
+
+def test_queue_order_and_change(clients):
+    _, anna, _ = clients
+    one, two = add_printer(anna, "Eins"), add_printer(anna, "Zwei")
+    a, b, c = (add_job(anna, create(anna, t), one, note=f"Notiz {t}") for t in "ABC")
+    assert queue(anna, one) == [a, b, c]
+    anna.post(f"/auftraege/{c}/verschieben", data={"richtung": "hoch"})
+    anna.post(f"/auftraege/{a}/verschieben", data={"richtung": "hoch"})  # steht schon vorn
+    assert queue(anna, one) == [a, c, b]
+    anna.post(f"/auftraege/{a}/verschieben", data={"richtung": "runter"})
+    assert queue(anna, one) == [c, a, b]
+    anna.post(f"/auftraege/{c}/bearbeiten", data={"printer_id": two, "note": "eilig"})
+    assert (queue(anna, one), queue(anna, two)) == ([a, b], [c])
+    assert "eilig" in anna.get("/drucker").text
+    anna.post(f"/auftraege/{a}/loeschen")
+    assert queue(anna, one) == [b]
+
+
+def test_printed_finishes_job_and_deducts(clients):
+    _, anna, _ = clients
+    red, pid = add_spool(anna), add_printer(anna, "Keller")
+    mid = upload(anna, [plate(RED)])
+    first, second = add_job(anna, mid, pid), add_job(anna, mid, pid)
+    # Bei mehreren Aufträgen erledigt der allgemeine Knopf keinen davon
+    assert 'type="hidden" name="auftrag"' not in anna.get(f"/models/{mid}").text
+    r = anna.post(f"/models/{mid}/gedruckt", data={"auftrag": first})
+    assert "auf Keller" in r.text and "status-gedruckt" in r.text
+    assert queue(anna, pid) == [second]
+    assert remaining(anna, red) == "960"
+    # Doppelklick zieht nicht noch einmal ab
+    assert anna.post(f"/models/{mid}/gedruckt", data={"auftrag": first}).status_code == 404
+    assert remaining(anna, red) == "960"
+    assert f'type="hidden" name="auftrag" value="{second}"' in anna.get(f"/models/{mid}").text
+
+
+def test_question_keeps_job_until_answered(clients):
+    _, anna, _ = clients
+    green, pid = add_spool(anna, color="#00AE42"), add_printer(anna)
+    mid = upload(anna, [plate(RED)])
+    job = add_job(anna, mid, pid)
+    r = anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job})
+    assert "Welche Spulen" in r.text and f'name="auftrag" value="{job}"' in r.text
+    assert queue(anna, pid) == [job]
+    form = {"auftrag": job, "usage_spool": green, "usage_grams": "40"}
+    anna.post(f"/models/{mid}/drucke", data={**form, "result": "fehl"})
+    assert queue(anna, pid) == [job]  # Fehldruck: Auftrag bleibt offen
+    anna.post(f"/models/{mid}/drucke", data=form)
+    assert queue(anna, pid) == []
+    assert remaining(anna, green) == "920"
+
+
+def test_rights_and_private_models(clients):
+    admin, anna, ben = clients
+    pid = add_printer(admin)
+    public, secret = create(anna, "Offen"), create(anna, "Geheim")
+    anna.post("/api/models/bulk", json={"ids": [secret], "private": True})
+    bens, hidden, annas = add_job(ben, public, pid), add_job(anna, secret, pid), add_job(anna, public, pid)
+    assert queue(anna, pid) == [bens, hidden, annas]
+    assert queue(ben, pid) == queue(admin, pid) == [bens, annas]
+    assert ben.post(f"/models/{secret}/auftraege", data={"printer_id": pid}).status_code == 404
+    assert ben.post(f"/auftraege/{hidden}/loeschen").status_code == 404
+    for action in ("loeschen", "verschieben"):
+        assert ben.post(f"/auftraege/{annas}/{action}", data={"richtung": "hoch"}).status_code == 403
+    assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": annas}).status_code == 403
+    assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": ""}).status_code == 200
+    assert anna.post(f"/models/{secret}/gedruckt", data={"auftrag": annas}).status_code == 400
+    # Der versteckte Auftrag dazwischen stört das Umsortieren nicht
+    ben.post(f"/auftraege/{bens}/verschieben", data={"richtung": "runter"})
+    assert queue(ben, pid) == [annas, bens]
+    admin.post(f"/auftraege/{annas}/loeschen")
+    assert queue(ben, pid) == [bens]
+
+
+def test_bulk_trash_merge_and_user_delete(clients):
+    admin, anna, _ = clients
+    pid = add_printer(anna)
+    a, b = create(anna, "A"), create(anna, "B")
+    assert anna.post(f"/api/drucker/{pid}/auftraege", json={"ids": [b, a, b, 999]}).json() == {"added": 2}
+    jobs = queue(anna, pid)
+    assert len(jobs) == 2 and anna.get("/drucker").text.index(">B</a>") < anna.get("/drucker").text.index(">A</a>")
+    anna.post(f"/models/{a}/delete")
+    assert queue(anna, pid) == jobs[:1]
+    anna.post(f"/papierkorb/{a}/wiederherstellen")
+    assert queue(anna, pid) == jobs
+    anna.post("/api/models/merge", json={"ids": [a, b], "target_id": a})
+    assert queue(anna, pid) == jobs
+    assert admin.post("/benutzer/2/delete").status_code == 200
+    assert queue(admin, pid) == jobs
+    admin.post(f"/models/{a}/delete")
+    admin.post("/papierkorb/leeren")
+    assert queue(admin, pid) == []
+
+
+def changer(client, printer):
+    section = client.get("/drucker").text.split(f'id="drucker-{printer}"')[1].split("</section>")[0]
+    return [int(i) for i in re.findall(r'href="/filament#spule-(\d+)"', section)]
+
+
+def test_changer_spools(clients):
+    _, anna, ben = clients
+    one, two = add_printer(anna, "Eins"), add_printer(anna, "Zwei")
+    red, blue = add_spool(anna, sealed="1"), add_spool(anna, color="#0000FF", color_name="Blau")
+    for spool in (red, blue):
+        anna.post(f"/drucker/{one}/spulen", data={"spool_id": spool})
+    assert changer(anna, one) == [red, blue]
+    page = anna.get("/filament").text
+    assert "im Filamentwechsler" in page and "original verpackt</span>" not in page
+    anna.post(f"/drucker/{two}/spulen", data={"spool_id": blue})
+    assert (changer(anna, one), changer(anna, two)) == ([red], [blue])
+    assert ben.post(f"/drucker/{one}/spulen", data={"spool_id": blue}).status_code == 403
+    assert ben.post(f"/drucker/{one}/spulen/{red}/entfernen").status_code == 403
+    anna.post(f"/drucker/{one}/spulen/{red}/entfernen")
+    assert changer(anna, one) == []
+    # Eine leere Spule liegt nicht mehr im Drucker, beim Löschen des Druckers bleiben seine Spulen im Lager
+    anna.post(f"/filament/{blue}/bearbeiten", data={"material": "PLA", "color": "#0000FF", "empty": "1"})
+    assert changer(anna, two) == []
+    anna.post(f"/drucker/{two}/spulen", data={"spool_id": red})
+    anna.post(f"/drucker/{two}/loeschen")
+    assert remaining(anna, red) == "1000"
+
+
+def test_job_uses_spools_in_changer(clients):
+    _, anna, _ = clients
+    pid = add_printer(anna)
+    shelf = add_spool(anna, remaining_grams="500")  # wäre ohne Drucker dran: weniger Rest
+    mid = upload(anna, [plate(RED)])
+    job = add_job(anna, mid, pid)
+    assert "nicht im Filamentwechsler" not in anna.get("/drucker").text  # noch nichts zugeordnet
+    blue, similar = add_spool(anna, color="#0000FF"), add_spool(anna, color="#F01010")
+    anna.post(f"/drucker/{pid}/spulen", data={"spool_id": blue})
+    assert "nicht im Filamentwechsler: PLA Rot" in anna.get("/drucker").text
+    anna.post(f"/drucker/{pid}/spulen", data={"spool_id": similar})
+    assert "nicht im Filamentwechsler" not in anna.get("/drucker").text
+    anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job})
+    assert (remaining(anna, shelf), remaining(anna, similar)) == ("500", "960")
+
+
+def test_printer_in_print_log(clients):
+    _, anna, _ = clients
+    pid, mid = add_printer(anna, "Keller"), create(anna, "Halter")
+    anna.post(f"/models/{mid}/drucke", data={"printer_id": pid})
+    assert "auf Keller" in anna.get(f"/models/{mid}").text
+    anna.post("/drucke/1/bearbeiten", data={"printer_id": ""})
+    assert "auf Keller" not in anna.get(f"/models/{mid}").text
+    anna.post("/drucke/1/bearbeiten", data={"printer_id": pid})
+    anna.post(f"/drucker/{pid}/loeschen")
+    page = anna.get(f"/models/{mid}").text
+    assert "auf Keller" not in page and "gelungen" in page
+
+
+def test_old_database_gets_printer_column(clients, tmp_path):
+    _, anna, _ = clients
+    mid = create(anna, "Alt")
+    anna.post(f"/models/{mid}/gedruckt")
+    db.reset_engine()
+    with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
+        conn.execute("DROP INDEX ix_prints_printer_id")
+        conn.execute("DROP INDEX ix_spools_printer_id")
+        for table in ("prints", "spools"):  # Tabellen ohne die neue Spalte nachbauen
+            sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = ?", (table,)).fetchone()[0]
+            old = re.sub(r"\s*printer_id INTEGER,|,\s*FOREIGN KEY\(printer_id\)[^,]*SET NULL", "", sql)
+            assert "printer_id" not in old
+            columns = ", ".join(c[1] for c in conn.execute(f"PRAGMA table_info({table})") if c[1] != "printer_id")
+            conn.execute(old.replace(f"CREATE TABLE {table}", "CREATE TABLE neu"))
+            conn.execute(f"INSERT INTO neu ({columns}) SELECT {columns} FROM {table}")
+            conn.execute(f"DROP TABLE {table}")
+            conn.execute(f"ALTER TABLE neu RENAME TO {table}")
+        conn.executescript("DROP TABLE print_jobs; DROP TABLE printers;")
+    assert "gelungen" in anna.get(f"/models/{mid}").text
+    pid = add_printer(anna)
+    job = add_job(anna, mid, pid)
+    assert "auf P1S" in anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job}).text

@@ -12,6 +12,14 @@
 <label>Filament
   <input type="text" name="filament" maxlength="200" value="{{ entry.filament if entry else model.filament_list|join(', ') }}" placeholder="z. B. PLA">
 </label>
+{% if printers %}
+<label>Drucker
+  <select name="printer_id">
+    <option value="">keine Angabe</option>
+    {% for p in printers %}<option value="{{ p.id }}" {% if entry and entry.printer_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}
 {% include "_usage_fields.html" %}
 <label>Notiz
   <textarea name="note" rows="3" placeholder="z. B. mit Stützen, 0,2 mm">{{ entry.note if entry else '' }}</textarea>

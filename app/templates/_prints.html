@@ -10,6 +10,7 @@
           <strong>{{ entry.printed_on.strftime("%d.%m.%Y") }}</strong>
           <span class="print-result print-{{ entry.result }}">{{ entry.result_label }}</span>
           {% for f in entry.filament.split(",") if f %}<span class="filament">{{ f }}</span>{% endfor %}
+          {% if entry.printer %}<span class="muted small">auf {{ entry.printer.name }}</span>{% endif %}
           {% if entry.user %}<span class="muted small">von {{ entry.user.username }}</span>{% endif %}
           {% if can_edit_print(request, entry) %}<a class="small" href="/drucke/{{ entry.id }}/bearbeiten">Bearbeiten</a>{% endif %}
         </div>

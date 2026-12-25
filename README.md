@@ -143,6 +143,21 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 - „Als Vorlage“ legt eine neue, volle Spule mit den Werten einer vorhandenen an, auch von einer leeren.
 - „Noch drauf“ lässt sich jederzeit von Hand korrigieren, z. B. nach dem Wiegen.
 
+## Drucker und Druckaufträge
+
+- Unter „Drucker“ (oben) lassen sich Drucker mit Name, Typ und Notiz anlegen. Jeder hat eine eigene Warteschlange.
+- Auf der Seite einer Vorlage „Als Druckauftrag hinzufügen“ wählen, auf Wunsch mit Notiz. Mehrere auf einmal gehen in
+  der Übersicht über „Auswählen“ → „Als Druckauftrag auf …“.
+- Jedem Drucker lassen sich die Spulen aus dem Filamentlager zuordnen, die in seinem Filamentwechsler liegen. Eine Spule
+  liegt immer nur in einem Drucker. Beim Auftrag steht dann, welches Filament nicht im Wechsler liegt, und beim Erledigen
+  wird zuerst von diesen Spulen abgezogen.
+- Aufträge lassen sich mit den Pfeilen umsortieren und unter „Ändern“ auf einen anderen Drucker legen oder entfernen.
+- „Gedruckt“ am Auftrag trägt den Druck samt Drucker ins Druckprotokoll ein, zieht das Filament ab und erledigt den
+  Auftrag. Hat eine Vorlage genau einen offenen Auftrag, gilt das auch für „Gedruckt“ auf ihrer Seite.
+- Hinzufügen darf jeder. Ändern und erledigen darf einen Auftrag, wer ihn oder den Drucker angelegt hat, und Admins.
+- Aufträge zu privaten Vorlagen sieht nur deren Besitzer. Liegt eine Vorlage im Papierkorb, ist ihr Auftrag ausgeblendet.
+- Die Seite sendet nichts an den Drucker. Gestartet wird der Druck wie bisher, z. B. über „In Bambu Studio öffnen“.
+
 ## Favoriten und Sortierung
 
 Mit dem Stern auf der Kachel oder der Detailseite merkt sich jeder Benutzer seine eigenen Favoriten; links in der

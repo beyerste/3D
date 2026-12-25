@@ -162,6 +162,12 @@
       <option value="0">für alle sichtbar</option>
     </select>
     {% endif %}
+    {% if printers %}
+    <select id="bulk-printer" aria-label="Druckauftrag">
+      <option value="">Als Druckauftrag auf …</option>
+      {% for p in printers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
     <button type="button" class="button secondary" id="bulk-merge">Zusammenführen …</button>
   </div>
   <div class="bulk-row" id="merge-panel" hidden>
@@ -214,7 +220,7 @@
       });
       $("bulk-count").textContent = selected.size + " ausgewählt";
       const none = selected.size === 0;
-      ["bulk-add", "bulk-remove", "bulk-status", "bulk-private"].forEach((id) => { if ($(id)) $(id).disabled = none; });
+      ["bulk-add", "bulk-remove", "bulk-status", "bulk-private", "bulk-printer"].forEach((id) => { if ($(id)) $(id).disabled = none; });
       $("bulk-merge").disabled = selected.size < 2;
       if (selected.size < 2) $("merge-panel").hidden = true;
     }
@@ -270,6 +276,12 @@
       const v = e.target.value;
       if (!v) return;
       if (await send("/api/models/bulk", { ids: ids(), private: v === "1" })) location.reload();
+    });
+
+    $("bulk-printer")?.addEventListener("change", async (e) => {
+      const id = e.target.value;
+      if (!id) return;
+      if (await send("/api/drucker/" + id + "/auftraege", { ids: ids() })) location.href = "/drucker#drucker-" + id;
     });
 
     $("bulk-merge").addEventListener("click", () => {

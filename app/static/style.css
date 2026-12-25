@@ -304,3 +304,31 @@ body.selecting .favorite { display: none; }
 .print-usage .use:first-child { margin-left: 0; }
 .usage-need { flex: 1 0 100%; }
 .usage-problem { background: #fef3c7; color: #92400e; border-radius: 4px; padding: 0.05rem 0.5rem; margin-left: 0.3rem; }
+
+/* Drucker und Druckaufträge */
+.printer { margin-bottom: 1.25rem; scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+.printer h2 { margin-bottom: 0.3rem; }
+.printer:target, .job:target { border-color: var(--accent); }
+.job-list { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+.job { display: flex; gap: 0.9rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem; scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+.job .thumb { flex: none; width: 112px; margin: 0; text-align: center; }
+.job-body { flex: 1; min-width: 0; }
+.job-body .actions { flex-wrap: wrap; margin-top: 0.5rem; }
+.job .print-note { margin: 0.3rem 0; }
+.job-move { flex: none; display: grid; gap: 0.35rem; }
+.job-edit summary { cursor: pointer; color: var(--accent); }
+.job-edit[open] { flex: 1 0 100%; }
+.job-edit form { margin-top: 0.5rem; }
+.job-new { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.job-new select, .job-new input { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; max-width: 100%; }
+.job-new input { flex: 0 1 18rem; min-width: 0; }
+.job-box { margin: 0.6rem 0; scroll-margin-top: calc(var(--header-h, 64px) + 1rem); }
+.job-lines { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.3rem; }
+.job-lines li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .job .thumb { width: 72px; font-size: 0.7rem; } }
+.changer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0; }
+.changer-spool { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.changer-spool a { color: inherit; text-decoration: none; }
+.job .usage-problem { margin-left: 0; }
+.changer form { min-width: 0; max-width: 100%; }
+.changer select { min-width: 0; width: 22rem; }

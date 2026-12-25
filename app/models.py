@@ -114,6 +114,9 @@ class Model(Base):
     prints: Mapped[list["Print"]] = relationship(
         back_populates="model", cascade="all, delete-orphan", order_by="Print.printed_on.desc(), Print.id.desc()"
     )
+    jobs: Mapped[list["PrintJob"]] = relationship(
+        back_populates="model", cascade="all, delete-orphan", order_by="PrintJob.id"
+    )
 
     @property
     def source_name(self) -> str:
@@ -225,7 +228,11 @@ class Print(Base):
     photo_path: Mapped[str] = mapped_column(String(500), default="")  # relativ zu files_dir(), leer = kein Foto
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
+    # Leer, wenn nicht angegeben oder der Drucker gelöscht wurde
+    printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), index=True, default=None)
+
     model: Mapped[Model] = relationship(back_populates="prints")
+    printer: Mapped["Printer | None"] = relationship(lazy="joined")
     user: Mapped["User | None"] = relationship(lazy="joined")
     usages: Mapped[list["SpoolUsage"]] = relationship(
         back_populates="entry", cascade="all, delete-orphan", order_by="SpoolUsage.id"
@@ -234,6 +241,44 @@ class Print(Base):
     @property
     def result_label(self) -> str:
         return PRINT_RESULTS.get(self.result, self.result)
+
+
+class Printer(Base):
+    """Ein 3D-Drucker mit seiner Warteschlange aus Druckaufträgen."""
+
+    __tablename__ = "printers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    type: Mapped[str] = mapped_column(String(100), default="")  # Hersteller und Modell, z. B. "Bambu Lab P1S"
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    jobs: Mapped[list["PrintJob"]] = relationship(
+        back_populates="printer", cascade="all, delete-orphan", order_by="PrintJob.position, PrintJob.id"
+    )
+    # Spulen, die der Drucker über den Filamentwechsler erreicht
+    spools: Mapped[list["Spool"]] = relationship(back_populates="printer", order_by="Spool.id")
+
+
+class PrintJob(Base):
+    """Offener Druckauftrag. Ist er gedruckt, wird daraus ein Eintrag im Druckprotokoll (Print)."""
+
+    __tablename__ = "print_jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    printer_id: Mapped[int] = mapped_column(ForeignKey("printers.id", ondelete="CASCADE"), index=True)
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"), index=True)
+    # Wer den Auftrag angelegt hat; leer ohne Anmeldung oder wenn der Benutzer gelöscht wurde
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    position: Mapped[int] = mapped_column(Integer, default=0)  # Reihenfolge je Drucker, kleinste zuerst
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    printer: Mapped[Printer] = relationship(back_populates="jobs")
+    model: Mapped[Model] = relationship(back_populates="jobs")
+    user: Mapped["User | None"] = relationship(lazy="joined")
 
 
 class Spool(Base):
@@ -256,7 +301,10 @@ class Spool(Base):
     sealed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Gesetzt = liegt im Filamentwechsler (AMS) dieses Druckers
+    printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), index=True, default=None)
 
+    printer: Mapped["Printer | None"] = relationship(back_populates="spools")
     usages: Mapped[list["SpoolUsage"]] = relationship(back_populates="spool")
 
     @property
