@@ -302,3 +302,5 @@ body.selecting .favorite { display: none; }
 .usage-row input[type=number] { width: 6.5rem; }
 .print-usage { margin: 0.3rem 0 0; }
 .print-usage .use:first-child { margin-left: 0; }
+.usage-need { flex: 1 0 100%; }
+.usage-problem { background: #fef3c7; color: #92400e; border-radius: 4px; padding: 0.05rem 0.5rem; margin-left: 0.3rem; }

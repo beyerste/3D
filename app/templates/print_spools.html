@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Filament abziehen – {{ model.title }}{% endblock %}
+{% block content %}
+<p><a href="/models/{{ model.id }}">← Zurück zum Modell, ohne einen Druck einzutragen</a></p>
+<h1>Welche Spulen hast du benutzt?</h1>
+<p class="muted">{{ model.title }}</p>
+{% if several_parts %}<p class="notice">Das Modell hat mehrere Teile. Vorausgefüllt ist die Menge für alle zusammen. Bitte anpassen, wenn du nur einen Teil davon gedruckt hast.</p>{% endif %}
+<form method="post" action="/models/{{ model.id }}/drucke" enctype="multipart/form-data" class="form">
+  <label>Datum
+    <input type="date" name="printed_on" required value="{{ printed_on }}">
+  </label>
+  <input type="hidden" name="filament" value="{{ model.filaments }}">
+  {% include "_usage_fields.html" %}
+  <p class="muted small">Fehlt eine Spule? <a href="/filament#neue-spule">Im Filamentlager anlegen</a> und danach nochmal auf „Gedruckt“ klicken.</p>
+  <div class="actions">
+    <button type="submit">Druck eintragen und abziehen</button>
+    <button type="submit" class="button secondary" formaction="/models/{{ model.id }}/gedruckt" formnovalidate name="ohne_abzug" value="1">Ohne Abzug eintragen</button>
+  </div>
+</form>
+{% endblock %}

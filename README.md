@@ -131,6 +131,12 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
   aus dem Farbfeld der Spule einem Grundton zugeordnet (z. B. Rot, Blau, Beige), nicht aus dem Farbnamen.
 - Beim Eintragen eines Drucks eine oder mehrere Spulen mit Gramm angeben, der Verbrauch geht dann von der Restmenge ab.
   Steht der Verbrauch in einer gesliceten 3MF mit einer Platte, ist er schon vorausgefüllt.
+- „Gedruckt“ zieht die berechnete Menge von selbst ab: von der Spule mit gleichem Material und gleicher Farbe (sonst
+  gleichem Grundton), offene zuerst, dann die mit dem wenigsten Rest, der noch reicht. „PLA“ passt dabei auch zu
+  „PLA MATTE“ und „PLA+“, nicht zu „PLA-CF“. Fehlt die Farbe, passen mehrere ähnliche, reicht der Rest nicht, ist die
+  Menge unbekannt oder hat das Modell mehrere Teile, fragt eine eigene Seite nach. Ohne Spulen im Lager entfällt das.
+- Wird der Status unter „Bearbeiten“ auf „gedruckt“ gesetzt, kommt immer die Nachfrage. Die Mehrfachauswahl in der
+  Übersicht ändert nur den Status.
 - Wird ein Eintrag im Druckprotokoll gelöscht, kommt sein Verbrauch zurück auf die Spule. Beim endgültigen Löschen
   eines ganzen Modells bleibt das Filament verbraucht.
 - Neue Spulen lassen sich als „original verpackt“ markieren. Die Markierung endet mit dem ersten eingetragenen Druck.
@@ -154,7 +160,7 @@ Beim Ordner-Import zählen Modelle im Papierkorb nicht als vorhanden.
 
 ## Druckprotokoll
 
-- „Gedruckt“ auf der Detailseite trägt mit einem Klick einen Druck von heute ein und setzt den Status.
+- „Gedruckt“ auf der Detailseite trägt mit einem Klick einen Druck von heute ein, setzt den Status und zieht das Filament vom Lager ab.
   „Zu drucken“ setzt das Modell auf die Druckliste, ein zweiter Klick nimmt es wieder herunter.
 - Auf der Detailseite unter „Drucke“ lässt sich jeder Druck mit Datum, Ergebnis, Filament, Notiz und Foto eintragen.
 - Eintragen darf jeder, der das Modell sieht; ändern und löschen nur, wer den Druck eingetragen hat, und Admins.

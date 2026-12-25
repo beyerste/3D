@@ -1,11 +1,13 @@
 {# Verbrauchte Spulen eines Drucks: eine Zeile je Spule, weitere per Knopf #}
 {% macro usage_row(row) %}
 <div class="usage-row">
-  <select name="usage_spool" aria-label="Spule">
+  {% if row.ask %}<div class="usage-need">{% if row.color %}<span class="color-dot" style="background: {{ row.color }}"></span> {% endif %}<strong>{{ row.label }}</strong>{% if row.problem %} <span class="usage-problem small">{{ row.problem }}</span>{% endif %}</div>{% endif %}
+  <select name="usage_spool" aria-label="Spule"{% if row.ask %} required{% endif %}>
     <option value="">Spule wählen …</option>
+    {% if row.ask %}<option value="0">Nicht abziehen</option>{% endif %}
     {% for s in spools %}<option value="{{ s.id }}" {% if row.spool_id == s.id %}selected{% endif %}>{{ s.label }} (noch {{ s.remaining_grams|grams }}{% if s.sealed %}, original verpackt{% endif %})</option>{% endfor %}
   </select>
-  <input type="number" name="usage_grams" min="0" max="100000" step="any" value="{{ row.grams if row.grams is defined else '' }}" aria-label="Verbrauch in Gramm" placeholder="Gramm"> g
+  <input type="number" name="usage_grams" min="0" max="100000" step="any" value="{{ row.grams if row.grams is defined else '' }}" aria-label="Verbrauch in Gramm" placeholder="Gramm"{% if row.ask %} required{% endif %}> g
   {% if row.type %}<span class="muted small">{{ row.type }} laut Slicer</span>{% endif %}
 </div>
 {% endmacro %}
