@@ -1,0 +1,10 @@
+<label>Name
+  <input type="text" name="name" required maxlength="100" value="{{ printer.name if printer else '' }}" placeholder="z. B. Bambu im Keller">
+</label>
+<label>Typ
+  <input type="text" name="type" maxlength="100" list="printer-types" value="{{ printer.type if printer else '' }}" placeholder="z. B. Bambu Lab P1S">
+</label>
+<datalist id="printer-types">{% for t in ("Bambu Lab A1", "Bambu Lab A1 mini", "Bambu Lab P1P", "Bambu Lab P1S", "Bambu Lab P2S", "Bambu Lab X1 Carbon", "Bambu Lab H2D", "Bambu Lab H2S") %}<option value="{{ t }}">{% endfor %}</datalist>
+<label>Notiz
+  <textarea name="note" rows="2" placeholder="z. B. 0,4-mm-Düse, AMS mit 4 Farben">{{ printer.note if printer else '' }}</textarea>
+</label>

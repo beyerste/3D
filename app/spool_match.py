@@ -69,10 +69,27 @@ def _distance(a: str, b: str) -> int:
     return sum((int(a[i : i + 2], 16) - int(b[i : i + 2], 16)) ** 2 for i in (1, 3, 5))
 
 
-def assign_spools(needs: list[Need], spools: list[Spool]) -> None:
+def _matching(spools: list[Spool], color: str) -> list[Spool]:
+    """Spulen mit genau dieser Farbe, sonst die mit dem gleichen Grundton (Slicer-Farben sind oft nur ungefähr)."""
+    exact = [s for s in spools if s.color.upper() == color]
+    return exact or [s for s in spools if s.color_group == color_group(color)]
+
+
+def missing_in_changer(needs: list[Need], loaded: list[Spool]) -> list[str]:
+    """Filamente, für die keine passende Spule im Filamentwechsler liegt; unbekannte bleiben außen vor."""
+    missing = []
+    for need in needs:
+        same = [s for s in loaded if _same_material(s, need.type)]
+        if need.type and not (_matching(same, need.color) if need.color else same):
+            missing.append(need.label)
+    return list(dict.fromkeys(missing))
+
+
+def assign_spools(needs: list[Need], spools: list[Spool], printer_id: int | None = None) -> None:
     """Jedem Filament eine Spule zuordnen; wo das nicht eindeutig geht, steht der Grund in need.problem.
 
     spools: nicht leere Spulen in der Reihenfolge, in der sie aufgebraucht werden sollen (_spool_order).
+    printer_id: Drucker des Auftrags; passende Spulen in seinem Filamentwechsler gehen vor.
     """
     left = {s.id: s.remaining_grams for s in spools}
     for need in needs:
@@ -82,9 +99,8 @@ def assign_spools(needs: list[Need], spools: list[Spool]) -> None:
         elif not need.type or not need.color:
             need.problem = "Farbe unbekannt" if need.type else "Material und Farbe unbekannt"
         else:
-            exact = [s for s in same if s.color.upper() == need.color]
-            # Farben im Slicer sind oft nur ungefähr gewählt, deshalb genügt der gleiche Grundton
-            matching = exact or [s for s in same if s.color_group == color_group(need.color)]
+            loaded = [s for s in same if printer_id is not None and s.printer_id == printer_id]
+            matching = _matching(loaded, need.color) or _matching(same, need.color)
             matching.sort(key=lambda s: _distance(s.color, need.color))  # stabil: gleiche Farben bleiben sortiert
             enough = [s for s in matching if left[s.id] >= (need.grams or 0)]
             if not matching:

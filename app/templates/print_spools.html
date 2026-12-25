@@ -3,12 +3,13 @@
 {% block content %}
 <p><a href="/models/{{ model.id }}">← Zurück zum Modell, ohne einen Druck einzutragen</a></p>
 <h1>Welche Spulen hast du benutzt?</h1>
-<p class="muted">{{ model.title }}</p>
+<p class="muted">{{ model.title }}{% if job %} · Druckauftrag auf {{ job.printer.name }}{% endif %}</p>
 {% if several_parts %}<p class="notice">Das Modell hat mehrere Teile. Vorausgefüllt ist die Menge für alle zusammen. Bitte anpassen, wenn du nur einen Teil davon gedruckt hast.</p>{% endif %}
 <form method="post" action="/models/{{ model.id }}/drucke" enctype="multipart/form-data" class="form">
   <label>Datum
     <input type="date" name="printed_on" required value="{{ printed_on }}">
   </label>
+  {% if job %}<input type="hidden" name="auftrag" value="{{ job.id }}">{% endif %}
   <input type="hidden" name="filament" value="{{ model.filaments }}">
   {% include "_usage_fields.html" %}
   <p class="muted small">Fehlt eine Spule? <a href="/filament#neue-spule">Im Filamentlager anlegen</a> und danach nochmal auf „Gedruckt“ klicken.</p>

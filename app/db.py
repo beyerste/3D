@@ -33,6 +33,7 @@ def _migrate(engine) -> None:
     columns = {c["name"] for c in inspect(engine).get_columns("models")}
     file_columns = {c["name"] for c in inspect(engine).get_columns("files")}
     spool_columns = {c["name"] for c in inspect(engine).get_columns("spools")}
+    print_columns = {c["name"] for c in inspect(engine).get_columns("prints")}
     with engine.begin() as conn:
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
@@ -74,6 +75,12 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE spools ADD COLUMN price_per_kg FLOAT"))
         if "sealed" not in spool_columns:
             conn.execute(text("ALTER TABLE spools ADD COLUMN sealed BOOLEAN NOT NULL DEFAULT 0"))
+        for table, existing in (("prints", print_columns), ("spools", spool_columns)):
+            if "printer_id" not in existing:
+                conn.execute(text(
+                    f"ALTER TABLE {table} ADD COLUMN printer_id INTEGER REFERENCES printers(id) ON DELETE SET NULL"
+                ))
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_printer_id ON {table} (printer_id)"))
         if "license" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN license VARCHAR(200) NOT NULL DEFAULT ''"))
         if "source_url" not in columns:

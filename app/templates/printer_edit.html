@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Drucker bearbeiten – 3D-Druckvorlagen{% endblock %}
+{% block content %}
+<p><a href="/drucker">← Zu den Druckern</a></p>
+<h1>Drucker bearbeiten</h1>
+<form method="post" action="/drucker/{{ printer.id }}/bearbeiten" class="form">
+  {% include "_printer_fields.html" %}
+  <button type="submit">Speichern</button>
+</form>
+<details class="confirm print-delete">
+  <summary>Drucker löschen</summary>
+  <p class="small">Alle offenen Druckaufträge auf diesem Drucker werden mitgelöscht. Die Vorlagen und das Druckprotokoll bleiben erhalten.</p>
+  <form method="post" action="/drucker/{{ printer.id }}/loeschen"><button type="submit" class="danger">Ja, löschen</button></form>
+</details>
+{% endblock %}
