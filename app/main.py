@@ -62,6 +62,7 @@ from .models import (
 )
 from .colors import COLOR_GROUPS
 from .config import files_dir
+from .spool_match import Need, assign_spools, model_needs
 from .storage import (
     absolute_path,
     file_kind,
@@ -828,6 +829,7 @@ def update_model(
         )
     model.title = unicodedata.normalize("NFC", title.strip())[:300]
     model.description = description.strip()
+    newly_printed = status == "gedruckt" and model.status != "gedruckt"
     model.status = status
     if "filaments" in sent:
         model.filaments = join_filaments(filaments.split(","))
@@ -855,6 +857,9 @@ def update_model(
     estimates.wake()
     if not _has_preview(model):
         _try_3mf_thumbnail(model)
+    if newly_printed and _usable(_spools(session)):
+        # Vielleicht liegt der Druck lange zurück: hier immer nachfragen statt sofort abzuziehen
+        return RedirectResponse(f"/models/{model.id}/gedruckt", status_code=303)
     return RedirectResponse(f"/models/{model.id}", status_code=303)
 
 
@@ -1311,8 +1316,8 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "slicing_available": slicing.available(),
             "needs": needs,
             "costs": _material_costs(model, needs["filaments"], spools),
-            "spools": [s for s in spools if not s.empty],
-            "usage_rows": _suggested_usages(slices),
+            "spools": _usable(spools),
+            "usage_rows": _suggested_usages(slices, _usable(spools)),
             "favorite": model.id in _favorite_ids(session, request),
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
@@ -1365,12 +1370,17 @@ def _material_costs(model: Model, filaments: list[dict], spools: list[Spool]) ->
     return {"amount": amount, "prices": prices, "missing": missing} if prices else None
 
 
-def _suggested_usages(slices: list[dict]) -> list[dict]:
+def _suggested_usages(slices: list[dict], spools: list[Spool]) -> list[dict]:
     """Verbrauch laut Slicer als Vorschlag fürs Formular; nur wenn klar ist, welche Platte gedruckt wurde."""
     plates = [p for s in slices for p in s["plates"]]
     if len(plates) != 1:
         return []
-    return [{"spool_id": None, "grams": round(f["grams"], 1), "type": f["type"]} for f in plates[0].filaments if f["grams"]]
+    needs = [Need(f["type"], f["color"].upper(), round(f["grams"], 1)) for f in plates[0].filaments if f["grams"]]
+    assign_spools(needs, spools)
+    return [
+        {"spool_id": n.spool.id if n.spool and not n.problem else None, "grams": n.grams, "type": n.type}
+        for n in needs
+    ]
 
 
 # --- Druckprotokoll --------------------------------------------------------------
@@ -1436,13 +1446,17 @@ def _parse_grams(raw: str) -> float:
     return value
 
 
+# Auswahl „nicht abziehen“ bei der Nachfrage nach der Spule
+NO_SPOOL = "0"
+
+
 def _parse_usages(session: Session, spool_ids: list[str], grams: list[str]) -> list[tuple[Spool, float]]:
     """Zeilen „Spule + Gramm“ aus dem Formular; Zeilen ohne Spule zählen nicht."""
     if len(spool_ids) != len(grams):
         raise HTTPException(400, "Unvollständige Angaben zu den Spulen")
     result = []
     for spool_id, amount in zip(spool_ids, grams):
-        if not spool_id:
+        if spool_id in ("", NO_SPOOL):
             continue
         spool = session.get(Spool, int(spool_id)) if spool_id.isdecimal() else None
         if spool is None:
@@ -1464,6 +1478,10 @@ def _set_usages(entry: Print, usages: list[tuple[Spool, float]]) -> None:
 def _spools(session: Session) -> list[Spool]:
     spools = session.scalars(select(Spool).options(selectinload(Spool.usages))).all()
     return sorted(spools, key=_spool_order)
+
+
+def _usable(spools: list[Spool]) -> list[Spool]:
+    return [s for s in spools if not s.empty]
 
 
 def _spool_order(s: Spool) -> tuple:
@@ -1509,17 +1527,66 @@ def add_print(
 
 
 @app.post("/models/{model_id}/gedruckt")
-def quick_print(model_id: int, request: Request, session: DbSession, printed_on: Annotated[str, Form()] = ""):
-    """„Gedruckt“ mit einem Klick: gelungenen Druck von heute eintragen (Details lassen sich nachtragen)."""
+def quick_print(
+    model_id: int,
+    request: Request,
+    session: DbSession,
+    printed_on: Annotated[str, Form()] = "",
+    ohne_abzug: Annotated[str, Form()] = "",
+):
+    """„Gedruckt“ mit einem Klick: gelungenen Druck eintragen und das Filament von den passenden Spulen abziehen.
+
+    Ist nicht eindeutig, welche Spulen das sind oder wie viel verbraucht wurde, wird erst nachgefragt.
+    """
     model = _get_model(session, model_id, request)
-    entry = Print(
-        model=model, user_id=_viewer_id(request), printed_on=_parse_date(printed_on), filament=model.filaments
-    )
+    day = _parse_date(printed_on)
+    usages: dict[Spool, float] = {}
+    spools = _usable(_spools(session))
+    if spools and not ohne_abzug:
+        needs = model_needs(model)
+        assign_spools(needs, spools)
+        if _several_parts(model) or any(n.problem for n in needs):
+            return RedirectResponse(f"/models/{model.id}/gedruckt?printed_on={day}", status_code=303)
+        for need in needs:
+            usages[need.spool] = usages.get(need.spool, 0) + need.grams
+    entry = Print(model=model, user_id=_viewer_id(request), printed_on=day, filament=model.filaments)
+    _set_usages(entry, list(usages.items()))
     session.add(entry)
     if _can_edit(request, model):
         model.status = "gedruckt"
     session.commit()
     return RedirectResponse(_print_url(entry), status_code=303)
+
+
+def _several_parts(model: Model) -> bool:
+    """Bei Sammlungen ist offen, welche Teile gedruckt wurden, außer die Menge ist von Hand festgelegt."""
+    return len(model.gram_files) > 1 and not model.grams_manual
+
+
+@app.get("/models/{model_id}/gedruckt", response_class=HTMLResponse)
+def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: str = ""):
+    """Nachfrage, von welchen Spulen der Druck abgezogen werden soll."""
+    model = _get_model(session, model_id, request)
+    spools = _usable(_spools(session))
+    needs = model_needs(model)
+    assign_spools(needs, spools)
+    return templates.TemplateResponse(
+        request,
+        "print_spools.html",
+        {
+            "model": model,
+            "printed_on": _parse_date(printed_on).isoformat(),
+            "several_parts": _several_parts(model),
+            "spools": spools,
+            "usage_rows": [
+                {
+                    "ask": True, "spool_id": n.spool.id if n.spool else None, "color": n.color, "label": n.label,
+                    "problem": n.problem, **({} if n.grams is None else {"grams": n.grams}),
+                }
+                for n in needs
+            ],
+        },
+    )
 
 
 @app.post("/models/{model_id}/status")

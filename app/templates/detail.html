@@ -59,7 +59,7 @@
   {% endif %}
   <form method="post" action="/models/{{ model.id }}/gedruckt">
     <input type="hidden" name="printed_on" value="{{ today }}" data-today>
-    <button type="submit" class="button small" title="Trägt einen Druck von heute ein, Details kannst du danach ergänzen">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
+    <button type="submit" class="button small" title="Trägt einen Druck von heute ein und zieht das Filament von den passenden Spulen ab">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
   </form>
   {% if model.status == "gedruckt" and can_edit(request, model) %}
   <form method="post" action="/models/{{ model.id }}/status"><button type="submit" name="status" value="" class="linklike small">Status entfernen</button></form>
