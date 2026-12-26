@@ -216,3 +216,23 @@ def test_old_database_gets_printer_column(clients, tmp_path):
     pid = add_printer(anna)
     job = add_job(anna, mid, pid)
     assert "auf P1S" in anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job}).text
+
+
+def test_open_jobs_in_menu(clients):
+    _, anna, ben = clients
+
+    def badge(client):
+        found = re.search(r'href="/drucker"[^>]*>Drucker(?: <span class="badge">(\d+)</span>)?</a>', client.get("/tags").text)
+        return found.group(1)
+
+    one, two = add_printer(anna, "Eins"), add_printer(anna, "Zwei")
+    assert badge(anna) is None
+    public, secret = create(anna, "Offen"), create(anna, "Geheim")
+    anna.post("/api/models/bulk", json={"ids": [secret], "private": True})
+    job = add_job(anna, public, one)
+    add_job(anna, secret, two)
+    assert (badge(anna), badge(ben)) == ("2", "1")
+    anna.post(f"/models/{public}/gedruckt", data={"auftrag": job})
+    assert (badge(anna), badge(ben)) == ("1", None)
+    anna.post(f"/models/{secret}/delete")
+    assert badge(anna) is None
