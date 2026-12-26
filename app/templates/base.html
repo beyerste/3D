@@ -24,7 +24,10 @@
       <a class="navlink" href="/drucker"{% if open_jobs %} title="{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}"{% endif %}>Drucker{% if open_jobs %} <span class="badge">{{ open_jobs }}</span>{% endif %}</a>
       <a class="navlink" href="/papierkorb">Papierkorb</a>
       {% if not current_user or current_user.is_admin %}<a class="navlink" href="/benutzer">Benutzer</a>{% endif %}
-      {% if not current_user or current_user.is_admin %}<a class="navlink" href="/slicen">Slicing</a>{% endif %}
+      {% if not current_user or current_user.is_admin %}
+      {% set slices = slice_badge(request) %}
+      <a class="navlink" href="/slicen">Slicing <span id="slice-badge" class="badge badge-{{ slices.kind }}" title="{{ slices.title }}"{% if not slices.count %} hidden{% endif %}>{{ slices.count }}</span></a>
+      {% endif %}
       {% if not current_user or current_user.is_admin %}<a class="button secondary" href="/import">Ordner importieren</a>{% endif %}
       <a class="button" href="/models/new">+ Hochladen</a>
       {% if current_user %}

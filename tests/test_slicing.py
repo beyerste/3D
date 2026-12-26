@@ -1,6 +1,7 @@
 """Filamentmenge: Profile, Hintergrundarbeit und Anzeige, mit einem nachgebauten OrcaSlicer."""
 
 import io
+import re
 import json
 import stat
 import zipfile
@@ -393,3 +394,25 @@ def test_error_text_from_orca_is_shown(client, monkeypatch, tmp_path):
     upload(client, ("teil.stl", b"solid x"))
     run_all()
     assert "Fehler 205: Objekt zu &lt;gross&gt;" in client.get("/slicen").text
+
+
+def test_badge_in_menu(client, monkeypatch):
+    def badge():
+        kind, title, hidden, count = re.search(
+            r'id="slice-badge" class="badge badge-(\w+)" title="([^"]*)"( hidden)?>(\d+)<', client.get("/tags").text
+        ).groups()
+        return None if hidden else (kind, int(count), title)
+
+    assert badge() is None
+    upload(client, ("gut.stl", b"solid x"))
+    assert badge() == ("waiting", 1, "1 in der Warteschlange")
+    run_all()
+    assert badge() is None
+    upload(client, ("schlecht.stl", b"KAPUTT"))
+    run_all()
+    assert badge() == ("error", 1, "1 nicht berechenbar")
+    # Fehler gehen vor, die Warteschlange steht dann im Hinweistext
+    upload(client, ("a.stl", b"solid a"), ("b.stl", b"solid b"))
+    assert badge() == ("error", 1, "1 nicht berechenbar, 2 in der Warteschlange")
+    monkeypatch.setenv("ORCA_SLICER", "/gibt/es/nicht")
+    assert badge() == ("error", 1, "1 nicht berechenbar")
