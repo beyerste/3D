@@ -17,10 +17,12 @@
   {% if s.printer %}<p class="small">im Filamentwechsler: <a href="/drucker#drucker-{{ s.printer_id }}">{{ s.printer.name }}</a></p>{% endif %}
   {% if s.price_per_kg %}<p class="muted small">{{ s.price_per_kg|euro }} pro kg</p>{% endif %}
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
+  {% if can_produce(request) %}
   <div class="actions small">
-    {% if can_edit_spool(request, s) %}<a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
+    <a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>
     <a href="/filament?vorlage={{ s.id }}#neue-spule" title="Neue Spule mit denselben Werten anlegen">Als Vorlage</a>
   </div>
+  {% endif %}
 </li>
 {% endmacro %}
 {% macro filter_url(material, color, almost_empty) -%}
@@ -65,6 +67,7 @@
 {% else %}
 <p class="empty">Noch keine Spulen im Lager.</p>
 {% endif %}
+{% if can_produce(request) %}
 <details class="print-new" id="neue-spule"{% if source or not total %} open{% endif %}>
   <summary>+ Spule hinzufügen</summary>
   {% if source %}<p class="muted">Werte übernommen von „{{ source.label }}“. <a href="/filament">Leeres Formular</a></p>{% endif %}
@@ -73,6 +76,7 @@
     <button type="submit">Speichern</button>
   </form>
 </details>
+{% endif %}
 {% if used_up %}
 <details class="print-new">
   <summary>Leere Spulen ({{ used_up|length }})</summary>

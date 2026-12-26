@@ -162,12 +162,11 @@
       <option value="0">für alle sichtbar</option>
     </select>
     {% endif %}
-    {% if printers %}
-    <select id="bulk-printer" aria-label="Druckauftrag">
-      <option value="">Als Druckauftrag auf …</option>
-      {% for p in printers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    <select id="bulk-jobs" aria-label="Druckauftrag">
+      <option value="">Druckauftrag an …</option>
+      {% for u in producers %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}
+      {% if not request.state.auth_active %}<option value="0">Liste der neuen Aufträge</option>{% endif %}
     </select>
-    {% endif %}
     <button type="button" class="button secondary" id="bulk-merge">Zusammenführen …</button>
   </div>
   <div class="bulk-row" id="merge-panel" hidden>
@@ -278,10 +277,10 @@
       if (await send("/api/models/bulk", { ids: ids(), private: v === "1" })) location.reload();
     });
 
-    $("bulk-printer")?.addEventListener("change", async (e) => {
-      const id = e.target.value;
-      if (!id) return;
-      if (await send("/api/drucker/" + id + "/auftraege", { ids: ids() })) location.href = "/drucker#drucker-" + id;
+    $("bulk-jobs").addEventListener("change", async (e) => {
+      const v = e.target.value;
+      if (!v) return;
+      if (await send("/api/auftraege", { ids: ids(), producer_id: Number(v) || null })) location.href = "/drucker#neue-auftraege";
     });
 
     $("bulk-merge").addEventListener("click", () => {

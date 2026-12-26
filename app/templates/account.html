@@ -2,7 +2,7 @@
 {% block title %}Mein Konto – 3D-Druckvorlagen{% endblock %}
 {% block content %}
 <h1>Mein Konto</h1>
-<p>Angemeldet als <strong>{{ account.username }}</strong>{% if account.is_admin %} <span class="badge">Admin</span>{% endif %}.</p>
+<p>Angemeldet als <strong>{{ account.username }}</strong>{% if account.role != "benutzer" %} <span class="badge">{{ account.role_label }}</span>{% endif %}.</p>
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 <form method="post" action="/konto/passwort" class="form narrow">

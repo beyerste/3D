@@ -36,10 +36,18 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 
 Die Seite verlangt eine Anmeldung, sobald es mindestens einen Benutzer gibt (Anmeldung bleibt 30 Tage
 gespeichert). Admins sehen oben den Punkt **Benutzer**: dort neue Benutzer anlegen, Passwörter neu
-setzen, Admin-Rechte vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
+setzen, Rollen vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
 ändern. Alle Benutzer dürfen Modelle hochladen und herunterladen. Bearbeiten und löschen darf ein Modell
 nur, wer es hinzugefügt hat, und Admins. Modelle aus der Zeit vor dieser Regel (ohne bekannten Ersteller)
 können nur Admins ändern. Tags umbenennen und löschen dürfen nur Admins.
+
+| Rolle | darf |
+| --- | --- |
+| Benutzer | Vorlagen hochladen, Drucke eintragen, Druckaufträge erteilen |
+| Producer | zusätzlich eigene Drucker und Filamentspulen verwalten; bekommt Druckaufträge zugewiesen, plant und erledigt sie |
+| Admin | wie Producer, dazu Benutzer, fremde Drucker und fremde Modelle verwalten |
+
+Wird ein Producer gelöscht oder wieder zum Benutzer, gehen seine Drucker und Aufträge an den Admin, der das macht.
 
 **Admin-Passwort vergessen?** Im Container:
 
@@ -146,18 +154,25 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 
 ## Drucker und Druckaufträge
 
-- Unter „Drucker“ (oben) lassen sich Drucker mit Name, Typ und Notiz anlegen. Jeder hat eine eigene Warteschlange.
+- Unter „Drucker“ (oben) legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
   Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind.
-- Auf der Seite einer Vorlage „Als Druckauftrag hinzufügen“ wählen, auf Wunsch mit Notiz. Mehrere auf einmal gehen in
-  der Übersicht über „Auswählen“ → „Als Druckauftrag auf …“.
+- Auf der Seite einer Vorlage „Druckauftrag erstellen“ wählen. Je Filament der Vorlage lässt sich dabei ein anderes
+  Material oder eine andere Farbe wünschen, aus dem Lager oder frei gewählt. Mehrere Vorlagen auf einmal gehen in der
+  Übersicht über „Auswählen“ → „Druckauftrag an …“, dann ohne geänderte Filamente.
+- Der Auftrag geht nicht an einen Drucker, sondern an den gewählten Producer. Nur er und der Auftraggeber sehen ihn, auch
+  Admins sonst nicht. Er steht unter „Drucker“ bei „Neue Aufträge“, bis der Producer ihn auf einem seiner Drucker
+  einplant. Zur Auswahl stehen alle Producer und Admins mit eigenem Drucker.
+- Ein Drucker gehört dem, der ihn angelegt hat. Admins können ihn unter „Bearbeiten“ einem anderen Producer übergeben.
 - Jedem Drucker lassen sich die Spulen aus dem Filamentlager zuordnen, die in seinem Filamentwechsler liegen. Eine Spule
   liegt immer nur in einem Drucker. Beim Auftrag steht dann, welches Filament nicht im Wechsler liegt, und beim Erledigen
   wird zuerst von diesen Spulen abgezogen.
-- Aufträge lassen sich mit den Pfeilen umsortieren und unter „Ändern“ auf einen anderen Drucker legen oder entfernen.
-- „Gedruckt“ am Auftrag trägt den Druck samt Drucker ins Druckprotokoll ein, zieht das Filament ab und erledigt den
-  Auftrag. Hat eine Vorlage genau einen offenen Auftrag, gilt das auch für „Gedruckt“ auf ihrer Seite.
-- Hinzufügen darf jeder. Ändern und erledigen darf einen Auftrag, wer ihn oder den Drucker angelegt hat, und Admins.
-- Aufträge zu privaten Vorlagen sieht nur deren Besitzer. Liegt eine Vorlage im Papierkorb, ist ihr Auftrag ausgeblendet.
+- Aufträge lassen sich mit den Pfeilen umsortieren und unter „Ändern“ auf einen anderen Drucker legen oder entfernen. Wird ein
+  Drucker gelöscht, sind seine offenen Aufträge wieder neu.
+- „Gedruckt“ am Auftrag trägt den Druck samt Drucker ins Druckprotokoll ein, zieht das gewünschte Filament ab und erledigt
+  den Auftrag. Hat eine Vorlage genau einen offenen Auftrag, gilt das auch für „Gedruckt“ auf ihrer Seite.
+- Beauftragen darf jeder, einplanen und erledigen nur der zugewiesene Producer. Bis zum Einplanen kann der Auftraggeber
+  den Auftrag ändern, einem anderen Producer geben oder zurückziehen.
+- Private Vorlagen sieht der Producer nicht. Beauftragen kann man sie deshalb nur bei sich selbst, als Producer oder Admin. Liegt eine Vorlage im Papierkorb, ist ihr Auftrag ausgeblendet.
 - Die Seite sendet nichts an den Drucker. Gestartet wird der Druck wie bisher, z. B. über „In Bambu Studio öffnen“.
 
 ## Favoriten und Sortierung

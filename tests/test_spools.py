@@ -111,6 +111,7 @@ def test_rights_and_user_delete(clients):
     assert "/bearbeiten" not in ben.get("/filament").text
     assert ben.get(f"/filament/{spool}/bearbeiten").status_code == 403
     assert ben.post(f"/filament/{spool}/loeschen").status_code == 403
+    assert ben.post("/filament", data={"material": "PLA"}).status_code == 403
     # Verwenden darf Ben sie
     assert log(ben, create(ben, "B"), (spool, "10")).status_code == 303
     assert remaining(anna, spool) == "990"
@@ -157,13 +158,14 @@ def test_sealed_until_first_print(clients):
 def test_new_spool_from_existing(clients):
     _, anna, ben = clients
     spool = add_spool(anna, manufacturer="Prusament", total_grams="750", remaining_grams="12", note="215 Grad")
-    page = ben.get(f"/filament?vorlage={spool}").text  # auch von fremden Spulen
+    page = anna.get(f"/filament?vorlage={spool}").text
     form = page.split('id="neue-spule"')[1]
+    assert 'id="neue-spule"' not in ben.get("/filament").text
     for part in ('value="PLA"', 'value="Prusament"', 'value="Rot"', 'value="#ff0000"', 'value="750"', "215 Grad"):
         assert part in form, part
     assert "12.0" not in form  # der Rest wird nicht übernommen, die neue Spule ist voll
     assert re.search(r'name="sealed" value="1" checked', form)
-    assert "Werte übernommen" not in ben.get("/filament?vorlage=99").text
+    assert "Werte übernommen" not in anna.get("/filament?vorlage=99").text
 
 
 def test_migration_adds_sealed(tmp_path, monkeypatch):

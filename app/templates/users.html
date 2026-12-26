@@ -16,10 +16,12 @@
     <tr>
       <td><strong>{{ u.username }}</strong>{% if me and me.id == u.id %} <span class="muted small">(du)</span>{% endif %}</td>
       <td>
-        {% if u.is_admin %}<span class="badge">Admin</span>{% else %}Benutzer{% endif %}
-        {% if not (me and me.id == u.id) %}
-        <form method="post" action="/benutzer/{{ u.id }}/admin" class="inline-form">
-          <button type="submit" class="linklike small">{{ "Admin-Rechte entziehen" if u.is_admin else "zum Admin machen" }}</button>
+        {% if me and me.id == u.id %}
+        <span class="badge">{{ u.role_label }}</span>
+        {% else %}
+        <form method="post" action="/benutzer/{{ u.id }}/rolle" class="job-new">
+          <select name="rolle" aria-label="Rolle von {{ u.username }}">{% for key, label in roles.items() %}<option value="{{ key }}" {% if key == u.role %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <button type="submit" class="button small secondary">Ändern</button>
         </form>
         {% endif %}
       </td>
@@ -40,6 +42,7 @@
   {% endfor %}
   </tbody>
 </table>
+<p class="muted small"><strong>Benutzer</strong> laden Vorlagen hoch und erteilen Druckaufträge. <strong>Producer</strong> verwalten zusätzlich ihre Drucker und das Filamentlager und bekommen Druckaufträge zugewiesen. <strong>Admins</strong> dürfen alles, auch Benutzer verwalten.</p>
 {% endif %}
 
 <form method="post" action="/benutzer" class="form narrow add-user">
@@ -51,7 +54,9 @@
     <input type="password" name="password" minlength="6" autocomplete="new-password" required>
   </label>
   {% if not first_user %}
-  <label class="check"><input type="checkbox" name="is_admin" value="1" {% if form.is_admin %}checked{% endif %}> Admin (darf Benutzer verwalten)</label>
+  <label>Rolle
+    <select name="rolle">{% for key, label in roles.items() %}<option value="{{ key }}" {% if key == form.role %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
   {% endif %}
   <div class="actions"><button type="submit">Anlegen</button></div>
 </form>

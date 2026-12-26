@@ -1,10 +1,11 @@
 """Sucht zu den Filamenten eines Modells die passenden Spulen im Lager."""
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 
 from .colors import color_group
 from .meta3mf import read_3mf_slices
-from .models import File, Model, Spool
+from .models import File, Model, PrintJob, Spool
 from .slicing import from_plates
 from .storage import absolute_path
 
@@ -22,6 +23,62 @@ class Need:
     @property
     def label(self) -> str:
         return " ".join(p for p in (self.type, color_group(self.color) if self.color else "") if p) or "Filament"
+
+
+@dataclass
+class Change:
+    """Im Druckauftrag gewünschte Abweichung: statt des Filaments der Vorlage ein anderes Material oder eine andere Farbe."""
+
+    from_type: str  # Filament der Vorlage, wie in Need
+    from_color: str
+    type: str
+    color: str
+    name: str = ""  # Farbname der im Lager ausgesuchten Spule
+
+    @property
+    def label(self) -> str:
+        color = self.name or (color_group(self.color) if self.color else "")
+        return " ".join(p for p in (self.type, color) if p) or "Filament"
+
+    @property
+    def from_label(self) -> str:
+        return Need(self.from_type, self.from_color, None).label
+
+
+def job_changes(job: PrintJob) -> list[Change]:
+    return [Change(**c) for c in json.loads(job.filament_changes or "[]")]
+
+
+def dump_changes(changes: list[Change]) -> str:
+    return json.dumps([asdict(c) for c in changes], ensure_ascii=False) if changes else ""
+
+
+def pair_changes(needs: list[Need], changes: list[Change]) -> list[tuple[Need | None, Change | None]]:
+    """Filamente der Vorlage mit den gewünschten Abweichungen, je Material und Farbe ein Paar.
+
+    Die Filamente der Vorlage können sich nach dem Auftrag noch ändern, z. B. weil erst danach gesliced wurde.
+    Ist dann eindeutig, was gemeint war, gilt die Abweichung weiter; sonst steht sie ohne Filament da.
+    """
+    by_key = {(c.from_type, c.from_color): c for c in changes}
+    result: list[tuple[Need | None, Change | None]] = []
+    for key, need in {(n.type, n.color): n for n in needs}.items():
+        result.append((need, by_key.pop(key, None)))
+    if len(by_key) == len(result) == 1 and result[0][1] is None:
+        return [(result[0][0], by_key.popitem()[1])]
+    return result + [(None, change) for change in by_key.values()]
+
+
+def job_needs(job: PrintJob) -> list[Need]:
+    """Wie model_needs, aber mit den im Auftrag gewünschten Materialien und Farben."""
+    needs = model_needs(job.model)
+    pairs = pair_changes(needs, job_changes(job))
+    wanted = {(need.type, need.color): change for need, change in pairs if need and change}
+    result = []
+    for need in needs:
+        change = wanted.get((need.type, need.color))
+        result.append(Need(change.type, change.color, need.grams) if change else need)
+    # Nicht mehr zuzuordnen: ohne Menge aufführen, damit vor dem Abziehen nachgefragt wird
+    return result + [Need(change.type, change.color, None) for need, change in pairs if need is None]
 
 
 def _file_filaments(file: File) -> list[dict]:
