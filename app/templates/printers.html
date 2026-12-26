@@ -35,7 +35,6 @@
       <details class="job-edit">
         <summary class="small">Ändern</summary>
         <form method="post" action="/auftraege/{{ job.id }}/bearbeiten" class="form">
-          {{ filament_rows(job_rows[job.id], spools) }}
           {% if job.printer %}
           <label>Drucker
             <select name="printer_id">
@@ -45,6 +44,7 @@
           </label>
           {% else %}{{ producer_select(producers[model.id], job.producer_id) }}
           {% endif %}
+          {{ filament_rows(job_rows[job.id], stock[job.id]) }}
           <label>Notiz
             <input type="text" name="note" maxlength="500" value="{{ job.note }}">
           </label>
@@ -99,7 +99,7 @@
     <form method="post" action="/drucker/{{ p.id }}/spulen" class="job-new">
       <select name="spool_id" aria-label="Spule" required>
         <option value="">Spule einlegen …</option>
-        {% for s in spools if s.printer_id != p.id %}<option value="{{ s.id }}">{{ s.label }} (noch {{ s.remaining_grams|grams }}{% if s.sealed %}, original verpackt{% endif %}{% if s.printer %}, jetzt in {{ s.printer.name }}{% endif %})</option>{% endfor %}
+        {% for s in spools if s.printer_id != p.id and belongs_to(s, p.created_by) %}<option value="{{ s.id }}">{{ s.label }} (noch {{ s.remaining_grams|grams }}{% if s.sealed %}, original verpackt{% endif %}{% if s.printer %}, jetzt in {{ s.printer.name }}{% endif %})</option>{% endfor %}
       </select>
       <button type="submit" class="button small secondary">Einlegen</button>
     </form>
@@ -130,5 +130,6 @@
     document.querySelectorAll("input[data-today]").forEach((el) => (el.value = today));
   })();
 </script>
+<script type="module" src="/static/job-form.js?v={{ asset_version }}"></script>
 <script type="module" src="/static/bambu.js?v={{ asset_version }}"></script>
 {% endblock %}

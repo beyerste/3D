@@ -114,6 +114,16 @@ def _migrate(engine) -> None:
                     f"ALTER TABLE {table} ADD COLUMN printer_id INTEGER REFERENCES printers(id) ON DELETE SET NULL"
                 ))
                 conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_printer_id ON {table} (printer_id)"))
+        # Spulen gehören einem Producer: im Filamentwechsler dem Besitzer des Druckers, sonst wer sie angelegt hat.
+        # Darf der nicht (mehr) drucken, kümmern sich die Admins.
+        conn.execute(text(
+            "UPDATE spools SET created_by_id = (SELECT created_by_id FROM printers WHERE printers.id = printer_id)"
+            " WHERE printer_id IN (SELECT id FROM printers WHERE created_by_id IS NOT NULL)"
+        ))
+        conn.execute(text(
+            "UPDATE spools SET created_by_id = NULL"
+            " WHERE created_by_id IN (SELECT id FROM users WHERE NOT is_admin AND NOT is_producer)"
+        ))
         if "license" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN license VARCHAR(200) NOT NULL DEFAULT ''"))
         if "source_url" not in columns:

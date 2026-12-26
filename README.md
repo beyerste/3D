@@ -44,10 +44,10 @@ können nur Admins ändern. Tags umbenennen und löschen dürfen nur Admins.
 | Rolle | darf |
 | --- | --- |
 | Benutzer | Vorlagen hochladen, Drucke eintragen, Druckaufträge erteilen |
-| Producer | zusätzlich eigene Drucker und Filamentspulen verwalten; bekommt Druckaufträge zugewiesen, plant und erledigt sie |
-| Admin | wie Producer, dazu Benutzer, fremde Drucker und fremde Modelle verwalten |
+| Producer | zusätzlich eigene Drucker und Spulen verwalten; bekommt Druckaufträge zugewiesen, plant und erledigt sie |
+| Admin | wie Producer, dazu Benutzer, fremde Drucker, Spulen und Modelle verwalten |
 
-Wird ein Producer gelöscht oder wieder zum Benutzer, gehen seine Drucker und Aufträge an den Admin, der das macht.
+Wird ein Producer gelöscht oder wieder zum Benutzer, gehen seine Drucker, Spulen und Aufträge an den Admin, der das macht.
 
 **Admin-Passwort vergessen?** Im Container:
 
@@ -135,8 +135,12 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 ## Filamentlager
 
 - Unter „Filament“ (oben) stehen die Spulen mit Material, Hersteller, Farbe und Restmenge.
+- Jede Spule gehört dem Producer, der sie angelegt hat. Sehen können alle das ganze Lager, ändern nur der Besitzer und
+  Admins. Admins können Spulen unter „Bearbeiten“ übergeben und beim Anlegen gleich zuordnen.
+- Producer tragen Drucke mit ihren eigenen Spulen ein. Benutzer haben keine eigenen und wählen aus allen; gehören die
+  verschiedenen Producern, fragt „Gedruckt“ immer nach.
 - Sortiert ist nach Material, Farbe und Füllmenge: offene Spulen vor original verpackten, die mit dem wenigsten Rest zuerst.
-- Links lässt sich das Lager nach Material, Farbe und „Fast leer“ (unter 100 g) filtern, auch kombiniert. Die Farbe wird
+- Links lässt sich das Lager nach Producer (ab zwei), Material, Farbe und „Fast leer“ (unter 100 g) filtern, auch kombiniert. Die Farbe wird
   aus dem Farbfeld der Spule einem Grundton zugeordnet (z. B. Rot, Blau, Beige), nicht aus dem Farbnamen.
 - Beim Eintragen eines Drucks eine oder mehrere Spulen mit Gramm angeben, der Verbrauch geht dann von der Restmenge ab.
   Steht der Verbrauch in einer gesliceten 3MF mit einer Platte, ist er schon vorausgefüllt.
@@ -157,14 +161,15 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 - Unter „Drucker“ (oben) legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
   Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind.
 - Auf der Seite einer Vorlage „Druckauftrag erstellen“ wählen. Je Filament der Vorlage lässt sich dabei ein anderes
-  Material oder eine andere Farbe wünschen, aus dem Lager oder frei gewählt. Mehrere Vorlagen auf einmal gehen in der
+  Material oder eine andere Farbe wünschen, aus dem Lager des Producers oder frei gewählt. Mehrere Vorlagen auf einmal gehen in der
   Übersicht über „Auswählen“ → „Druckauftrag an …“, dann ohne geänderte Filamente.
 - Der Auftrag geht nicht an einen Drucker, sondern an den gewählten Producer. Nur er und der Auftraggeber sehen ihn, auch
   Admins sonst nicht. Er steht unter „Drucker“ bei „Neue Aufträge“, bis der Producer ihn auf einem seiner Drucker
   einplant. Zur Auswahl stehen alle Producer und Admins mit eigenem Drucker.
-- Ein Drucker gehört dem, der ihn angelegt hat. Admins können ihn unter „Bearbeiten“ einem anderen Producer übergeben.
+- Ein Drucker gehört dem, der ihn angelegt hat. Admins können ihn unter „Bearbeiten“ einem anderen Producer übergeben,
+  die eingelegten Spulen gehen mit.
 - Jedem Drucker lassen sich die Spulen aus dem Filamentlager zuordnen, die in seinem Filamentwechsler liegen. Eine Spule
-  liegt immer nur in einem Drucker. Beim Auftrag steht dann, welches Filament nicht im Wechsler liegt, und beim Erledigen
+  liegt immer nur in einem Drucker und gehört demselben Producer wie er. Beim Auftrag steht dann, welches Filament nicht im Wechsler liegt, und beim Erledigen
   wird zuerst von diesen Spulen abgezogen.
 - Aufträge lassen sich mit den Pfeilen umsortieren und unter „Ändern“ auf einen anderen Drucker legen oder entfernen. Wird ein
   Drucker gelöscht, sind seine offenen Aufträge wieder neu.

@@ -282,6 +282,18 @@ def _can_edit_printer(request: Request, printer: Printer) -> bool:
     return _owns(request, printer.created_by_id) or (request.state.user is not None and request.state.user.is_admin)
 
 
+def _can_edit_spool(request: Request, spool: Spool) -> bool:
+    """Spulen verwaltet der Producer, dem sie gehören; Admins verwalten alle."""
+    return _owns(request, spool.created_by_id) or (request.state.user is not None and request.state.user.is_admin)
+
+
+def _belongs_to(spool: Spool, producer: User | None) -> bool:
+    """Darf dieser Producer die Spule verwenden? Spulen ohne Besitzer gehören den Admins (producer None)."""
+    if spool.created_by is None:
+        return producer is None or producer.is_admin
+    return spool.created_by.is_admin if producer is None else spool.created_by_id == producer.id
+
+
 def _can_manage_job(request: Request, job: PrintJob) -> bool:
     """Einplanen und erledigen darf einen Auftrag nur der Producer, dem er zugewiesen ist."""
     return _owns(request, job.producer_id)
@@ -312,6 +324,8 @@ def _open_job_count(request: Request) -> tuple[int, int]:
 templates.env.globals["open_job_count"] = _open_job_count
 templates.env.globals["can_produce"] = _can_produce
 templates.env.globals["can_edit_printer"] = _can_edit_printer
+templates.env.globals["can_edit_spool"] = _can_edit_spool
+templates.env.globals["belongs_to"] = _belongs_to
 templates.env.globals["can_manage_job"] = _can_manage_job
 templates.env.globals["owns"] = _owns
 templates.env.globals["can_edit_job"] = _can_edit_job
@@ -925,7 +939,7 @@ def update_model(
     estimates.wake()
     if not _has_preview(model):
         _try_3mf_thumbnail(model)
-    if newly_printed and _usable(_spools(session)):
+    if newly_printed and _print_spools(session, request):
         # Vielleicht liegt der Druck lange zurück: hier immer nachfragen statt sofort abzuziehen
         job = _only_job(request, model)
         return RedirectResponse(f"/models/{model.id}/gedruckt" + (f"?auftrag={job.id}" if job else ""), status_code=303)
@@ -1406,8 +1420,9 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "slicing_available": slicing.available(),
             "needs": needs,
             "costs": _material_costs(model, needs["filaments"], spools),
-            "spools": _usable(spools),
-            "usage_rows": _suggested_usages(slices, _usable(spools)),
+            "spools": _print_spools(session, request),
+            "usage_rows": _suggested_usages(slices, _print_spools(session, request)),
+            "stock": _stock(_usable(spools), _producers(session, request, model)),
             "favorite": model.id in _favorite_ids(session, request),
             "printers": _printers(session),
             "only_job": _only_job(request, model),
@@ -1546,7 +1561,9 @@ def _parse_grams(raw: str) -> float:
 NO_SPOOL = "0"
 
 
-def _parse_usages(session: Session, spool_ids: list[str], grams: list[str]) -> list[tuple[Spool, float]]:
+def _parse_usages(
+    session: Session, request: Request, spool_ids: list[str], grams: list[str], used: set[int] = frozenset()
+) -> list[tuple[Spool, float]]:
     """Zeilen „Spule + Gramm“ aus dem Formular; Zeilen ohne Spule zählen nicht."""
     if len(spool_ids) != len(grams):
         raise HTTPException(400, "Unvollständige Angaben zu den Spulen")
@@ -1557,6 +1574,8 @@ def _parse_usages(session: Session, spool_ids: list[str], grams: list[str]) -> l
         spool = session.get(Spool, int(spool_id)) if spool_id.isdecimal() else None
         if spool is None:
             raise HTTPException(400, "Diese Spule gibt es nicht mehr")
+        if _can_produce(request) and not _owns(request, spool.created_by_id) and spool.id not in used:
+            raise HTTPException(400, "Diese Spule gehört einem anderen Producer")
         result.append((spool, _parse_grams(amount)))
     return result
 
@@ -1578,6 +1597,23 @@ def _spools(session: Session) -> list[Spool]:
 
 def _usable(spools: list[Spool]) -> list[Spool]:
     return [s for s in spools if not s.empty]
+
+
+def _print_spools(session: Session, request: Request, used: set[int] = frozenset()) -> list[Spool]:
+    """Spulen, von denen ein Druck abgehen kann: Producer drucken mit ihren eigenen.
+
+    Benutzer haben keine und wählen aus allen. used: Spulen, die beim Druck schon eingetragen sind.
+    """
+    every = not _can_produce(request)
+    return [
+        s for s in _spools(session) if s.id in used or (not s.empty and (every or _owns(request, s.created_by_id)))
+    ]
+
+
+def _stock(spools: list[Spool], producers: list[User]) -> list[tuple[User | None, list[Spool]]]:
+    """Lager fürs Auftragsformular, je Producer eine Gruppe (ohne Anmeldung eine für alles)."""
+    groups = [(p, [s for s in spools if _belongs_to(s, p)]) for p in producers] or [(None, spools)]
+    return [(producer, own) for producer, own in groups if own]
 
 
 def _spool_order(s: Spool) -> tuple:
@@ -1614,7 +1650,7 @@ def add_print(
     """Druck eintragen: darf jeder, der das Modell sieht. Den Status ändert das nur, wenn er es bearbeiten darf."""
     model = _get_model(session, model_id, request)
     job = _parse_job(session, auftrag, request, model)
-    usages = _parse_usages(session, usage_spool, usage_grams)
+    usages = _parse_usages(session, request, usage_spool, usage_grams)
     entry = Print(model=model, user_id=_viewer_id(request), printer_id=_parse_printer(session, printer_id))
     _fill_print(entry, printed_on, result, filament, note, photo)
     _set_usages(entry, usages)
@@ -1643,11 +1679,12 @@ def quick_print(
     job = _parse_job(session, auftrag, request, model)
     day = _parse_date(printed_on)
     usages: dict[Spool, float] = {}
-    spools = _usable(_spools(session))
+    spools = _print_spools(session, request)
     if spools and not ohne_abzug:
         needs = job_needs(job) if job else model_needs(model)
         assign_spools(needs, spools, job.printer_id if job else None)
-        if _several_parts(model) or any(n.problem for n in needs):
+        several_owners = len({s.created_by_id for s in spools}) > 1 and not _can_produce(request)
+        if several_owners or _several_parts(model) or any(n.problem for n in needs):
             job_param = f"&auftrag={job.id}" if job else ""
             return RedirectResponse(f"/models/{model.id}/gedruckt?printed_on={day}{job_param}", status_code=303)
         for need in needs:
@@ -1679,7 +1716,7 @@ def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: 
     """Nachfrage, von welchen Spulen der Druck abgezogen werden soll."""
     model = _get_model(session, model_id, request)
     job = _parse_job(session, auftrag, request, model)
-    spools = _usable(_spools(session))
+    spools = _print_spools(session, request)
     needs = job_needs(job) if job else model_needs(model)
     assign_spools(needs, spools, job.printer_id if job else None)
     return templates.TemplateResponse(
@@ -1724,7 +1761,7 @@ def edit_print(print_id: int, request: Request, session: DbSession):
             "entry": entry,
             "model": entry.model,
             "printers": _printers(session),
-            "spools": [s for s in _spools(session) if not s.empty or s.id in used],
+            "spools": _print_spools(session, request, used),
             "usage_rows": [{"spool_id": u.spool_id, "grams": u.grams} for u in entry.usages if u.spool_id],
         },
     )
@@ -1747,7 +1784,7 @@ def update_print(
     photo: UploadFile | None = None,
 ):
     entry = _get_editable_print(session, print_id, request)
-    usages = _parse_usages(session, usage_spool, usage_grams)
+    usages = _parse_usages(session, request, usage_spool, usage_grams, {u.spool_id for u in entry.usages})
     _fill_print(entry, printed_on, result, filament, note, photo)
     _set_usages(entry, usages)
     if "printer_id" in sent:
@@ -1973,10 +2010,11 @@ def download_via_link(file_id: int, expires: int, signature: str, name: str, ses
 
 
 def _get_editable_spool(session: Session, spool_id: int, request: Request) -> Spool:
-    _require_producer(request)
     spool = session.get(Spool, spool_id)
     if spool is None:
         raise HTTPException(404, "Spule nicht gefunden")
+    if not _can_edit_spool(request, spool):
+        raise HTTPException(403, "Nur der Producer, dem die Spule gehört, und Admins dürfen sie ändern")
     return spool
 
 
@@ -2023,6 +2061,7 @@ def spools_page(
     material: str = "",
     farbe: str = "",
     fast_leer: bool = False,
+    producer: str = "",
 ):
     """Lager; mit ?vorlage=<ID> ist das Formular für eine neue Spule mit deren Werten vorausgefüllt."""
     spools = _spools(session)
@@ -2033,11 +2072,14 @@ def spools_page(
             (skip == "material" or not material or s.material == material)
             and (skip == "farbe" or not farbe or s.color_group == farbe)
             and (skip == "fast_leer" or not fast_leer or s.almost_empty)
+            and (skip == "producer" or not producer or str(s.created_by_id or 0) == producer)
         )
 
     # Jede Gruppe zählt mit den Filtern der anderen Gruppen, so lässt sich direkt umschalten
     materials = Counter(s.material for s in active if matches(s, skip="material"))
     colors = Counter(s.color_group for s in active if matches(s, skip="farbe"))
+    owners = {str(s.created_by_id or 0): s.created_by.username if s.created_by else "Admins" for s in active}
+    owner_counts = Counter(str(s.created_by_id or 0) for s in active if matches(s, skip="producer"))
     if material:
         materials.setdefault(material, 0)
     if farbe in COLOR_GROUPS:
@@ -2052,7 +2094,12 @@ def spools_page(
             "material": material,
             "color": farbe,
             "almost_empty": fast_leer,
-            "filtered": bool(material or farbe or fast_leer),
+            "producer": producer,
+            "producer_facets": [
+                (key, name, owner_counts[key]) for key, name in sorted(owners.items(), key=lambda o: o[1].lower())
+            ],
+            "owners": _possible_owners(session, request),
+            "filtered": bool(material or farbe or fast_leer or producer),
             "material_facets": sorted(materials.items(), key=lambda f: f[0].lower()),
             "color_facets": [(name, dot, colors[name]) for name, dot in COLOR_GROUPS.items() if name in colors],
             "almost_empty_count": sum(s.almost_empty for s in active if matches(s, skip="fast_leer")),
@@ -2076,11 +2123,14 @@ def add_spool(
     price_per_kg: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
     sealed: Annotated[str, Form()] = "",
+    besitzer: Annotated[str, Form()] = "",
 ):
     _require_producer(request)
     spool = Spool(created_by_id=_viewer_id(request))
     _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note, price_per_kg)
     spool.sealed = bool(sealed)
+    if besitzer and besitzer != str(spool.created_by_id):
+        spool.created_by_id = _parse_owner(session, request, besitzer).id
     session.add(spool)
     session.commit()
     return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
@@ -2089,7 +2139,10 @@ def add_spool(
 @app.get("/filament/{spool_id}/bearbeiten", response_class=HTMLResponse)
 def edit_spool(spool_id: int, request: Request, session: DbSession):
     spool = _get_editable_spool(session, spool_id, request)
-    return templates.TemplateResponse(request, "spool_edit.html", {"spool": spool, "manufacturers": []})
+    return templates.TemplateResponse(
+        request, "spool_edit.html",
+        {"spool": spool, "manufacturers": [], "owners": _possible_owners(session, request)},
+    )
 
 
 @app.post("/filament/{spool_id}/bearbeiten")
@@ -2107,6 +2160,7 @@ def update_spool(
     note: Annotated[str, Form()] = "",
     empty: Annotated[str, Form()] = "",
     sealed: Annotated[str, Form()] = "",
+    besitzer: Annotated[str, Form()] = "",
 ):
     spool = _get_editable_spool(session, spool_id, request)
     _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note, price_per_kg)
@@ -2114,6 +2168,9 @@ def update_spool(
     spool.sealed = bool(sealed) and not spool.empty
     if spool.empty or spool.sealed:
         spool.printer_id = None  # liegt dann nicht mehr im Filamentwechsler
+    if besitzer and besitzer != str(spool.created_by_id):
+        spool.created_by_id = _parse_owner(session, request, besitzer).id
+        spool.printer_id = None  # der Drucker gehört noch dem bisherigen Besitzer
     session.commit()
     return RedirectResponse(f"/filament#spule-{spool.id}", status_code=303)
 
@@ -2257,8 +2314,11 @@ def _filament_choices(
 FilamentChoices = Annotated[list[tuple[str, str, str, str]], Depends(_filament_choices)]
 
 
-def _parse_changes(session: Session, choices: list[tuple[str, str, str, str]], rows: list[dict]) -> list[Change]:
+def _parse_changes(
+    session: Session, choices: list[tuple[str, str, str, str]], producer_id: int | None, rows: list[dict]
+) -> list[Change]:
     """Gewünschte Abweichungen aus dem Formular; rows: bisherige Zeilen, um unveränderte zu übernehmen."""
+    producer = session.get(User, producer_id) if producer_id else None
     current = {row["from"]: row["change"] for row in rows}
     changes = []
     for source, choice, material, color in choices:
@@ -2279,6 +2339,8 @@ def _parse_changes(session: Session, choices: list[tuple[str, str, str, str]], r
             spool = session.get(Spool, int(choice)) if choice.isdecimal() else None
             if spool is None:
                 raise HTTPException(400, "Diese Spule gibt es nicht mehr")
+            if not _belongs_to(spool, producer):
+                raise HTTPException(400, "Diese Spule gehört einem anderen Producer")
             change = Change(from_type, from_color, spool.material, spool.color, spool.color_name)
         if (change.type, change.color) != (from_type, from_color):
             changes.append(change)
@@ -2333,6 +2395,8 @@ def printers_page(request: Request, session: DbSession):
     queues = {p.id: _visible_jobs(request, p) for p in printers}
     jobs = [*new_jobs, *(j for queue in queues.values() for j in queue)]
     models = {j.model for j in jobs}
+    producers = {m.id: _producers(session, request, m) for m in {j.model for j in new_jobs}}
+    spools = _usable(_spools(session))
     return templates.TemplateResponse(
         request,
         "printers.html",
@@ -2340,12 +2404,16 @@ def printers_page(request: Request, session: DbSession):
             "printers": printers,
             "new_jobs": new_jobs,
             "own_printers": [p for p in printers if _owns(request, p.created_by_id)],
-            "producers": {m.id: _producers(session, request, m) for m in {j.model for j in new_jobs}},
+            "producers": producers,
+            "stock": {
+                j.id: _stock(spools, producers[j.model_id] if j.printer_id is None else [j.producer] if j.producer else [])
+                for j in jobs
+            },
             "queues": queues,
             "job_rows": {j.id: _job_rows(model_needs(j.model), job_changes(j)) for j in jobs},
             "previews": {m.id for m in models if _has_preview(m)},
             "primary_3mf": {m.id: _primary_3mf(m) for m in models},
-            "spools": _usable(_spools(session)),
+            "spools": spools,
             # Ohne zugeordnete Spulen gibt es nichts zu vergleichen
             "missing": {
                 j.id: missing_in_changer(job_needs(j), p.spools) for p in printers if p.spools for j in queues[p.id]
@@ -2372,17 +2440,24 @@ def add_printer(
     return RedirectResponse(f"/drucker#drucker-{printer.id}", status_code=303)
 
 
-def _printer_owners(session: Session, request: Request) -> list[User]:
-    """An wen ein Drucker übergeben werden kann; das machen nur Admins."""
+def _possible_owners(session: Session, request: Request) -> list[User]:
+    """An wen Drucker und Spulen übergeben werden können; das machen nur Admins."""
     if request.state.user is None or not request.state.user.is_admin:
         return []
     return list(session.scalars(select(User).where(or_(User.is_producer, User.is_admin)).order_by(User.key)))
 
 
+def _parse_owner(session: Session, request: Request, raw: str) -> User:
+    owner = next((u for u in _possible_owners(session, request) if str(u.id) == raw), None)
+    if owner is None:
+        raise HTTPException(400, "Übergeben können nur Admins, und nur an Producer und Admins")
+    return owner
+
+
 @app.get("/drucker/{printer_id}/bearbeiten", response_class=HTMLResponse)
 def edit_printer(printer_id: int, request: Request, session: DbSession):
     printer = _get_editable_printer(session, printer_id, request)
-    return templates.TemplateResponse(request, "printer_edit.html", {"printer": printer, "owners": _printer_owners(session, request)})
+    return templates.TemplateResponse(request, "printer_edit.html", {"printer": printer, "owners": _possible_owners(session, request)})
 
 
 @app.post("/drucker/{printer_id}/bearbeiten")
@@ -2398,12 +2473,12 @@ def update_printer(
     printer = _get_editable_printer(session, printer_id, request)
     _fill_printer(printer, name, type, note)
     if besitzer and besitzer != str(printer.created_by_id):
-        owner = next((u for u in _printer_owners(session, request) if str(u.id) == besitzer), None)
-        if owner is None:
-            raise HTTPException(400, "An diesen Benutzer lässt sich der Drucker nicht übergeben")
+        owner = _parse_owner(session, request, besitzer)
         printer.created_by_id = owner.id
         for job in printer.jobs:
             job.producer_id = owner.id  # was darauf eingeplant ist, geht mit
+        for spool in printer.spools:
+            spool.created_by_id = owner.id
     session.commit()
     return RedirectResponse(f"/drucker#drucker-{printer.id}", status_code=303)
 
@@ -2430,6 +2505,10 @@ def load_spool(printer_id: int, request: Request, session: DbSession, spool_id: 
     spool = session.get(Spool, spool_id)
     if spool is None or spool.empty:
         raise HTTPException(400, "Diese Spule gibt es nicht mehr oder sie ist leer")
+    if not _belongs_to(spool, printer.created_by):
+        raise HTTPException(400, "Die Spule gehört einem anderen Producer als der Drucker")
+    if spool.created_by_id is None:
+        spool.created_by_id = printer.created_by_id
     spool.printer = printer
     spool.sealed = False
     session.commit()
@@ -2458,7 +2537,7 @@ def add_job(
     """Druck bei einem Producer beauftragen: darf jeder, der das Modell sieht."""
     model = _get_model(session, model_id, request)
     producer = _parse_producer(session, request, producer_id, [model])
-    _add_job(session, request, model, producer, note, _parse_changes(session, filament, []))
+    _add_job(session, request, model, producer, note, _parse_changes(session, filament, producer, []))
     session.commit()
     return RedirectResponse(f"/models/{model.id}#auftraege", status_code=303)
 
@@ -2509,7 +2588,7 @@ def update_job(
         job.note = note.strip()
     if "filament_wahl" in sent:
         rows = _job_rows(model_needs(job.model), job_changes(job))
-        job.filament_changes = dump_changes(_parse_changes(session, filament, rows))
+        job.filament_changes = dump_changes(_parse_changes(session, filament, job.producer_id, rows))
     session.commit()
     return RedirectResponse(f"/drucker#auftrag-{job.id}", status_code=303)
 
@@ -2714,8 +2793,10 @@ def set_user_password(request: Request, user_id: int, session: DbSession, passwo
     return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.username}“ geändert."), status_code=303)
 
 
-def _hand_over_printers(session: Session, user: User, admin_id: int | None) -> None:
-    """Drucker und zugewiesene Aufträge gehen an den Admin, wenn ein Producer wegfällt."""
+def _hand_over(session: Session, user: User, admin_id: int | None) -> None:
+    """Drucker, Spulen und zugewiesene Aufträge gehen an den Admin, wenn ein Producer wegfällt."""
+    for spool in session.scalars(select(Spool).where(Spool.created_by_id == user.id)).all():
+        spool.created_by_id = admin_id
     for printer in session.scalars(select(Printer).where(Printer.created_by_id == user.id)).all():
         printer.created_by_id = admin_id
     for job in session.scalars(select(PrintJob).where(PrintJob.producer_id == user.id)).all():
@@ -2735,7 +2816,7 @@ def change_role(request: Request, user_id: int, session: DbSession, rolle: Annot
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
     set_role(user, rolle)
     if rolle == "benutzer":
-        _hand_over_printers(session, user, _viewer_id(request))
+        _hand_over(session, user, _viewer_id(request))
     session.commit()
     return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ ist jetzt {user.role_label}."), status_code=303)
 
@@ -2758,9 +2839,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         model.created_by_id = None
     for entry in session.scalars(select(Print).where(Print.user_id == user.id)).all():
         entry.user_id = None
-    for spool in session.scalars(select(Spool).where(Spool.created_by_id == user.id)).all():
-        spool.created_by_id = None
-    _hand_over_printers(session, user, _viewer_id(request))
+    _hand_over(session, user, _viewer_id(request))
     for job in session.scalars(select(PrintJob).where(PrintJob.user_id == user.id)).all():
         job.user_id = None
     session.execute(delete(Favorite).where(Favorite.user_id == user.id))

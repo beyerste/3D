@@ -299,7 +299,7 @@ class PrintJob(Base):
 
 
 class Spool(Base):
-    """Eine Filamentspule im Lager."""
+    """Eine Filamentspule im Lager. Sie gehört dem Producer created_by."""
 
     __tablename__ = "spools"
 
@@ -321,6 +321,7 @@ class Spool(Base):
     # Gesetzt = liegt im Filamentwechsler (AMS) dieses Druckers
     printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), index=True, default=None)
 
+    created_by: Mapped["User | None"] = relationship(lazy="joined")
     printer: Mapped["Printer | None"] = relationship(back_populates="spools")
     usages: Mapped[list["SpoolUsage"]] = relationship(back_populates="spool")
 

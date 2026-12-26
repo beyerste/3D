@@ -423,3 +423,28 @@ def test_old_jobs_stay_on_their_printer(clients, tmp_path):
     with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
         assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'print_jobs_alt'").fetchone()
         assert len(conn.execute("PRAGMA index_list(print_jobs)").fetchall()) == 4
+
+
+def test_only_spools_of_the_producer(clients):
+    admin, anna, ben = clients
+    annas, admins = add_spool(anna), add_spool(admin, remaining_grams="500")
+    keller, werkstatt, mid = add_printer(anna, "Keller"), add_printer(admin, "Werkstatt"), upload(ben, [plate(RED)])
+    page = ben.get(f"/models/{mid}").text
+    assert "Aus dem Lager von anna" in page and "Aus dem Lager von admin" in page
+    blue = add_spool(admin, color="#0000FF", color_name="Blau")
+    bad = {"producer_id": ANNA, **wish(blue)}
+    assert ben.post(f"/models/{mid}/auftraege", data=bad).status_code == 400
+    # In den Filamentwechsler nur Spulen des Besitzers, auch wenn der Admin einlegt
+    assert admin.post(f"/drucker/{keller}/spulen", data={"spool_id": admins}).status_code == 400
+    assert admin.post(f"/drucker/{keller}/spulen", data={"spool_id": annas}).status_code == 200
+    # Abgezogen wird bei dem, der druckt, obwohl die Spule des Admins weniger Rest hat
+    job = order(ben, mid, producer=ANNA)
+    plan(anna, job, keller)
+    anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job})
+    assert (remaining(anna, annas), remaining(anna, admins)) == ("960", "500")
+    # Bei Benutzern ist offen, wessen Spule es war
+    r = ben.post(f"/models/{mid}/gedruckt", follow_redirects=False)
+    assert "/gedruckt?" in r.headers["location"]
+    # Wechselt der Drucker den Besitzer, gehen die eingelegten Spulen mit
+    admin.post(f"/drucker/{keller}/bearbeiten", data={"name": "Keller", "besitzer": ADMIN})
+    assert changer(admin, keller) == [annas] and anna.get(f"/filament/{annas}/bearbeiten").status_code == 403

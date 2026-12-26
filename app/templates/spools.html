@@ -14,19 +14,20 @@
   <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
     {% if s.almost_empty %}<span class="status">fast leer</span>{% endif %}
     {% if s.sealed %}<span class="sealed-badge">neu, original verpackt</span>{% endif %}</p>
+  {% if s.created_by and producer_facets|length > 1 %}<p class="small">gehört {{ s.created_by.username }}</p>{% endif %}
   {% if s.printer %}<p class="small">im Filamentwechsler: <a href="/drucker#drucker-{{ s.printer_id }}">{{ s.printer.name }}</a></p>{% endif %}
   {% if s.price_per_kg %}<p class="muted small">{{ s.price_per_kg|euro }} pro kg</p>{% endif %}
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
   {% if can_produce(request) %}
   <div class="actions small">
-    <a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>
+    {% if can_edit_spool(request, s) %}<a href="/filament/{{ s.id }}/bearbeiten">Bearbeiten</a>{% endif %}
     <a href="/filament?vorlage={{ s.id }}#neue-spule" title="Neue Spule mit denselben Werten anlegen">Als Vorlage</a>
   </div>
   {% endif %}
 </li>
 {% endmacro %}
-{% macro filter_url(material, color, almost_empty) -%}
-/filament{% set params = {} %}{% if material %}{% set _ = params.update(material=material) %}{% endif %}{% if color %}{% set _ = params.update(farbe=color) %}{% endif %}{% if almost_empty %}{% set _ = params.update(fast_leer=1) %}{% endif %}{% if params %}?{{ params|urlencode }}{% endif %}
+{% macro filter_url(material, color, almost_empty, producer=producer) -%}
+/filament{% set params = {} %}{% if material %}{% set _ = params.update(material=material) %}{% endif %}{% if color %}{% set _ = params.update(farbe=color) %}{% endif %}{% if almost_empty %}{% set _ = params.update(fast_leer=1) %}{% endif %}{% if producer %}{% set _ = params.update(producer=producer) %}{% endif %}{% if params %}?{{ params|urlencode }}{% endif %}
 {%- endmacro %}
 {% block content %}
 <h1>Filamentlager <span class="muted">({% if filtered %}{{ active|length }} von {% endif %}{{ total }})</span></h1>
@@ -34,6 +35,16 @@
 {% if total %}
 <div class="overview spool-overview">
 <aside class="sidebar" aria-label="Filter">
+  {% if producer_facets|length > 1 or producer %}
+  <section class="side-section">
+    <h2 class="side-title">Producer</h2>
+    <ul class="side-list">
+      {% for key, name, count in producer_facets %}
+      <li><a class="side-item{% if key == producer %} selected{% endif %}" href="{{ filter_url(material, color, almost_empty, "" if key == producer else key) }}"{% if key == producer %} title="Filter entfernen"{% endif %}><span class="side-name">{{ name }}</span>{% if key == producer %}<span class="side-x">×</span>{% else %}<span class="count">{{ count }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="side-section">
     <h2 class="side-title">Restmenge</h2>
     <ul class="side-list">

@@ -1,5 +1,5 @@
-{# Material und Farbe im Druckauftrag, je Filament der Vorlage eine Zeile. rows: aus _job_rows, spools: Lager #}
-{% macro filament_rows(rows, spools) %}
+{# Material und Farbe im Druckauftrag, je Filament der Vorlage eine Zeile. rows: aus _job_rows, stock: aus _stock #}
+{% macro filament_rows(rows, stock) %}
 <fieldset class="file-list usage-list">
   <legend>Material und Farben</legend>
   {% for row in rows %}
@@ -10,11 +10,11 @@
       {% if row.change %}<option value="bisher" selected>{{ row.change.label }} (bisher gewünscht)</option>{% endif %}
       <option value="vorlage">{{ "wie Vorlage" if row.type or row.color else "egal" }}</option>
       <option value="anders">Anderes Material oder andere Farbe …</option>
-      {% if spools %}
-      <optgroup label="Aus dem Lager">
+      {% for producer, spools in stock %}
+      <optgroup label="Aus dem Lager{% if producer and stock|length > 1 %} von {{ producer.username }}{% endif %}" data-producer="{{ producer.id if producer }}">
         {% for s in spools %}<option value="{{ s.id }}">{{ s.label }}{% if not s.color_name %} {{ s.color_group }}{% endif %} (noch {{ s.remaining_grams|grams }})</option>{% endfor %}
       </optgroup>
-      {% endif %}
+      {% endfor %}
     </select>
     <span class="job-other">
       <input type="text" name="filament_material" maxlength="30" list="job-materials" value="{{ row.type }}" aria-label="Material" placeholder="Material, z. B. PETG">
