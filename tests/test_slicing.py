@@ -446,8 +446,8 @@ def test_locked_plates_are_unlocked_in_copy(tmp_path):
 
 
 @pytest.mark.parametrize("name,content,expected", [
-    ("teil.3mf", None, [(False, "0"), (True, "0"), (True, "1")]),
-    ("teil.stl", b"solid x", [(True, "0"), (True, "1")]),
+    ("teil.3mf", None, [(False, "0", "0"), (True, "0", "0"), (True, "1", "0"), (True, "1", "2")]),
+    ("teil.stl", b"solid x", [(True, "0", "0"), (True, "1", "0"), (True, "1", "2")]),
 ])
 def test_empty_first_layer_is_retried_on_bed_and_with_supports(client, monkeypatch, tmp_path, name, content, expected):
     path = tmp_path / name
@@ -456,7 +456,8 @@ def test_empty_first_layer_is_retried_on_bed_and_with_supports(client, monkeypat
     run = slicing._run
 
     def fake_run(args, work, stop):
-        tried.append(("--ensure-on-bed" in args, json.loads((work / "prozess.json").read_text())["enable_support"]))
+        process = json.loads((work / "prozess.json").read_text())
+        tried.append(("--ensure-on-bed" in args, process["enable_support"], process.get("raft_layers", "0")))
         if len(tried) < len(expected):
             (work / "result.json").write_text(json.dumps({"error_string": "Ball: One object has an empty first layer"}))
             return 156
@@ -475,3 +476,25 @@ def test_other_errors_are_not_retried(client, monkeypatch, tmp_path):
     with pytest.raises(slicing.SlicingError):
         slicing.estimate(path)
     assert len(tried) == 1
+
+
+def test_forced_supports_override_settings_of_parts(client, monkeypatch, tmp_path):
+    path = tmp_path / "teil.3mf"
+    path.write_bytes(make_3mf({"support_type": "tree(manual)"}))
+    part = '<metadata key="enable_support" value="0"/><metadata key="wall_loops" value="4"/>'
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("Metadata/model_settings.config", part)
+    seen = []
+
+    def fake_run(args, work, stop):
+        process = json.loads((work / "prozess.json").read_text())
+        config = zipfile.ZipFile(args[-1]).read("Metadata/model_settings.config").decode()
+        seen.append((process["support_type"], config))
+        (work / "result.json").write_text(json.dumps({"error_string": "One object has an empty first layer"}))
+        return 156
+
+    monkeypatch.setattr(slicing, "_run", fake_run)
+    with pytest.raises(slicing.SlicingError):
+        slicing.estimate(path)
+    assert seen[1] == ("tree(manual)", part)
+    assert seen[2] == ("tree(auto)", '<metadata key="wall_loops" value="4"/>')

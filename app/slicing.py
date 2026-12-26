@@ -76,6 +76,16 @@ DENSITIES = {
 _SAFE_VALUE = re.compile(r"[\w.%+\-() ]{1,60}")
 _LOCKED_PLATE = re.compile(rb'(<metadata\s+key="locked"\s+value=)"true"')
 _EMPTY_FIRST_LAYER = "empty first layer"
+# Eigene Stützeinstellungen einzelner Teile haben Vorrang vor denen im Prozess
+_PART_SUPPORTS = re.compile(
+    rb'<metadata\s+key="(?:enable_support|support_type|support_style|support_threshold_angle|support_on_build_plate_only'
+    rb'|support_critical_regions_only|raft_layers)"\s+value="[^"]*"\s*/>'
+)
+# Wenn ein Teil das Bett sonst kaum berührt; "manual" stützt nur bemalte Stellen
+FORCED_SUPPORTS = {
+    "enable_support": "1", "support_type": "tree(auto)", "support_style": "tree_hybrid",
+    "support_threshold_angle": "30", "support_on_build_plate_only": "0",
+}
 _VARIABLE_LAYERS = "metadata/layer_heights_profile.txt"
 
 
@@ -198,7 +208,7 @@ def _has_variable_layers(path: Path) -> bool:
         return False
 
 
-def _copy_without_settings(source: Path, target: Path) -> None:
+def _copy_without_settings(source: Path, target: Path, part_supports: bool = True) -> None:
     """3MF ohne Projekteinstellungen kopieren; Bilder und Beilagen braucht OrcaSlicer nicht."""
     try:
         with zipfile.ZipFile(source) as src, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as dst:
@@ -210,7 +220,8 @@ def _copy_without_settings(source: Path, target: Path) -> None:
                     continue
                 if name == "metadata/model_settings.config" and info.file_size < 50_000_000:
                     # Gesperrte Platten ordnet OrcaSlicer nicht neu an; ihre Teile lägen dann neben dem Druckbett
-                    dst.writestr(info.filename, _LOCKED_PLATE.sub(rb'\1"false"', src.read(info)))
+                    content = _LOCKED_PLATE.sub(rb'\1"false"', src.read(info))
+                    dst.writestr(info.filename, content if part_supports else _PART_SUPPORTS.sub(b"", content))
                     continue
                 with src.open(info) as reader, dst.open(info.filename, "w", force_zip64=True) as writer:
                     shutil.copyfileobj(reader, writer, 1024 * 1024)
@@ -341,11 +352,14 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
             "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
         ]
         # In 3MF-Dateien darf ein Teil absichtlich ins Bett ragen; der untere Teil wird dann nicht gedruckt.
-        # Erst wenn die erste Schicht so leer bleibt, wird es aufs Bett gesetzt und zuletzt gestützt.
-        attempts = [(["--ensure-on-bed"], {}), (["--ensure-on-bed"], {"enable_support": "1"})]
+        # Erst wenn die erste Schicht so leer bleibt, wird es aufs Bett gesetzt, dann gestützt und zuletzt mit Raft gerechnet.
+        attempts = [(["--ensure-on-bed"], {}), (["--ensure-on-bed"], FORCED_SUPPORTS),
+                    (["--ensure-on-bed"], {**FORCED_SUPPORTS, "raft_layers": "2"})]
         if suffix == ".3mf":
             attempts.insert(0, ([], {}))
         for options, extra in attempts:
+            if extra and suffix == ".3mf":
+                _copy_without_settings(path, model, part_supports=False)
             (work / "prozess.json").write_text(json.dumps({**process, **extra}))
             (work / "result.json").unlink(missing_ok=True)
             code = _run([args[0], *options, *args[1:]], work, stop)
