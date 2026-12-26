@@ -1,0 +1,1801 @@
+cli mode, Current OrcaSlicer Version 2.5.4
+Will start to read model file now, file count :1
+allow_multicolor_oneplate 1, allow_rotations 0 skip_modified_gcodes 0 avoid_extrusion_cali_region 0 loaded_filament_ids size 0, clone_objects size 0, skip_useless_pick 0, allow_newer_file 1, allow_mix_temp 1
+plate_to_slice=0, normative_check=1, use_first_fila_as_default=0
+read model file:/tmp/f/o_pipe/m.3mf
+model 0x7ffcca537ae8, id 3, backup_path empty, set to /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3
+create /3D/Objects in "/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3"
+create /Metadata in "/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3"
+create /lock.txt in "/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3"
+_load_model_from_file:1819import 3mf IMPORT_STAGE_OPEN, m_load_restore=0
+_load_model_from_file:1855import 3mf IMPORT_STAGE_READ_FILES
+load_3mf found metadata key = Application, value = BambuStudio-02.08.00.50
+load_3mf found metadata key = BambuStudio:3mfVersion, value = 1
+load_3mf found metadata key = CopyRight, value = []
+load_3mf found metadata key = Copyright, value = []
+load_3mf found metadata key = CreationDate, value = 2026-06-28
+load_3mf found metadata key = Description, value = <boostme><boosttitle>Boost Me</boosttitle><boostcontent>If you like my work, boost me for more!</boostcontent></boostme><p><br>A collection of modular adapters designed to transition from flexible conduit glands to standard cable glands.<br>Each adapter can be used as a panel-mounted or standalone unit, providing a sealed and reliable cable pass-through for electrical or mechanical installations.</p><p>The system is designed with compatibility in mind, allowing you to mix different conduit sizes with different cable gland sizes. This makes it possible to match non-standard combinations, retrofit existing installations, or adapt enclosures where the conduit and cable gland sizes would otherwise not align.</p><p>These adapters convert conduit entries into cable-gland-compatible openings, making them suitable for enclosures, junction boxes, automotive applications, industrial equipment, and any setup requiring protected cable routing.</p><p>The set includes a wide range of size combinations to cover the most common flexible conduit diameters (16mm, 20mm, 25mm, 32mm, 40mm, 50mm, and 63mm) with matching cable gland thread sizes from M16x1.5 up to M63x1.5 — ensuring excellent compatibility and versatility.</p><p>Printing recommendation:<br>PETG is recommended for durability, heat and UV resistance, especially for outdoor or automotive uses.<br>PLA prints well and is suitable for indoor use, but may soften under heat or prolonged mechanical stress.</p><p><br>Available Size Combinations</p><p><br>16 mm conduit:<br>• 16 → M16x1.5</p><p>&nbsp;</p><p>20 mm conduit:<br>• 20 → M16x1.5<br>• 20 → M20x1.5</p><p>&nbsp;</p><p>25 mm conduit:<br>• 25 → M16x1.5<br>• 25 → M20x1.5<br>• 25 → M25x1.5</p><p>&nbsp;</p><p>32 mm conduit:<br>• 32 → M16x1.5<br>• 32 → M20x1.5<br>• 32 → M25x1.5<br>• 32 → M32x1.5</p><p>&nbsp;</p><p>40 mm conduit:<br>• 40 → M16x1.5<br>• 40 → M20x1.5<br>• 40 → M25x1.5<br>• 40 → M32x1.5<br>• 40 → M40x1.5</p><p>&nbsp;</p><p>50 mm conduit:<br>• 50 → M16x1.5<br>• 50 → M20x1.5<br>• 50 → M25x1.5<br>• 50 → M32x1.5<br>• 50 → M40x1.5<br>• 50 → M50x1.5<br> </p><p>63 mm conduit:<br>• 63 → M16x1.5<br>• 63 → M20x1.5<br>• 63 → M25x1.5<br>• 63 → M32x1.5<br>• 63 → M40x1.5<br>• 63 → M50x1.5<br>• 63 → M63x1.5<br><br><span style=&#34;background-color: rgb(36,36,36); color: rgb(214,214,214); font-size: 16px&#34;>🆕 </span><strong>New Version Released - v2.0</strong><br><span style=&#34;background-color: rgb(36,36,36); color: rgb(214,214,214); font-size: 16px&#34;>What&#39;s new?</span><br><span style=&#34;background-color: rgb(36,36,36); color: rgb(214,214,214); font-size: 16px&#34;>Fins have been structurally redesigned to improve durability on all of my models. The previous version was prone to breaking under stress while the new design significantly increases strength, now they’ll only break if you really want them to.</span><br> <br><span style=&#34;background-color: rgb(36,36,36); color: rgb(214,214,214); font-size: 16px&#34;>Here is the “abuse test” gif…</span></p><figure class=&#34;image&#34;><img src=&#34;https://makerworld.bblmw.com/makerworld/model/DSM00000001928464/design/2025-10-30_1ff0251df5672.gif&#34;></figure>
+load_3mf found metadata key = DesignModelId, value = USf340221c86d999
+load_3mf found metadata key = DesignProfileId, value = 458293804
+load_3mf found metadata key = DesignRegion, value = US
+load_3mf found metadata key = Designer, value = jikulec
+load_3mf found metadata key = DesignerCover, value = 2025-10-26_a577b1f566c9.jpeg
+load_3mf found metadata key = DesignerUserId, value = 1318359640
+load_3mf found metadata key = License, value = Standard Digital File License
+load_3mf found metadata key = ModificationDate, value = 2026-06-28
+load_3mf found metadata key = Origin, value = original
+load_3mf found metadata key = ProfileCover, value = 2025-10-30_68f60821e045a8.jpeg
+load_3mf found metadata key = ProfileDescription, value = 
+load_3mf found metadata key = ProfileTitle, value = V2.0 - 0.2mm layer, 2 walls, 15% infill
+load_3mf found metadata key = ProfileUserId, value = 1318359640
+load_3mf found metadata key = ProfileUserName, value = jikulec
+load_3mf found metadata key = Thumbnail_Middle, value = /Metadata/plate_1.png
+load_3mf found metadata key = Thumbnail_Small, value = /Metadata/plate_1_small.png
+load_3mf found metadata key = Title, value = Flexible Pipe to Cable Gland Connector
+_load_model_from_file:2006extract 1th file [Content_Types].xml, total=36
+_load_model_from_file:2134, [Content_Types].xml skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 2th file 3D/3dmodel.model, total=36
+_load_model_from_file:2134, 3D/3dmodel.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 3th file 3D/_rels/3dmodel.model.rels, total=36
+_load_model_from_file:2134, 3D/_rels/3dmodel.model.rels skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 4th file 3D/Objects/object_1.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_1.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 5th file 3D/Objects/object_15.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_15.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 6th file 3D/Objects/object_2.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_2.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 7th file 3D/Objects/object_13.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_13.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 8th file 3D/Objects/object_5.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_5.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 9th file 3D/Objects/object_10.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_10.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 10th file 3D/Objects/object_6.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_6.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 11th file 3D/Objects/object_8.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_8.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 12th file 3D/Objects/object_4.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_4.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 13th file 3D/Objects/object_9.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_9.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 14th file 3D/Objects/object_11.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_11.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 15th file 3D/Objects/object_14.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_14.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 16th file 3D/Objects/object_16.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_16.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 17th file 3D/Objects/object_22.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_22.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 18th file 3D/Objects/object_25.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_25.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 19th file 3D/Objects/object_7.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_7.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 20th file 3D/Objects/object_23.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_23.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 21th file 3D/Objects/object_18.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_18.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 22th file 3D/Objects/object_27.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_27.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 23th file 3D/Objects/object_3.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_3.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 24th file 3D/Objects/object_17.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_17.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 25th file 3D/Objects/object_12.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_12.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 26th file 3D/Objects/object_28.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_28.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 27th file 3D/Objects/object_26.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_26.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 28th file 3D/Objects/object_21.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_21.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 29th file 3D/Objects/object_24.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_24.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 30th file 3D/Objects/object_20.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_20.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 31th file 3D/Objects/object_19.model, total=36
+_load_model_from_file:2134, 3D/Objects/object_19.model skipped, already parsed or a directory or not supported
+_load_model_from_file:2006extract 32th file Metadata/model_settings.config, total=36
+_load_model_from_file:2006extract 33th file Metadata/cut_information.xml, total=36
+_load_model_from_file:2006extract 34th file Metadata/slice_info.config, total=36
+_load_model_from_file:2006extract 35th file Metadata/filament_sequence.json, total=36
+_load_model_from_file:2006extract 36th file _rels/.rels, total=36
+_load_model_from_file:2134, _rels/.rels skipped, already parsed or a directory or not supported
+_load_model_from_file:2187, process group colors, size 0
+_load_model_from_file:2202, begin to assemble objects, size 28
+_generate_volumes_new: line 5284, subobject_id 1, shared_mesh_id 1
+_generate_volumes_new: line 5284, subobject_id 3, shared_mesh_id 3
+_generate_volumes_new: line 5284, subobject_id 5, shared_mesh_id 5
+_generate_volumes_new: line 5284, subobject_id 7, shared_mesh_id 7
+_generate_volumes_new: line 5284, subobject_id 9, shared_mesh_id 9
+_generate_volumes_new: line 5284, subobject_id 11, shared_mesh_id 11
+_generate_volumes_new: line 5284, subobject_id 13, shared_mesh_id 13
+_generate_volumes_new: line 5284, subobject_id 15, shared_mesh_id 15
+_generate_volumes_new: line 5284, subobject_id 17, shared_mesh_id 17
+_generate_volumes_new: line 5284, subobject_id 19, shared_mesh_id 19
+_generate_volumes_new: line 5284, subobject_id 21, shared_mesh_id 21
+_generate_volumes_new: line 5284, subobject_id 23, shared_mesh_id 23
+_generate_volumes_new: line 5284, subobject_id 25, shared_mesh_id 25
+_generate_volumes_new: line 5284, subobject_id 27, shared_mesh_id 27
+_generate_volumes_new: line 5284, subobject_id 29, shared_mesh_id 29
+_generate_volumes_new: line 5284, subobject_id 31, shared_mesh_id 31
+_generate_volumes_new: line 5284, subobject_id 33, shared_mesh_id 33
+_generate_volumes_new: line 5284, subobject_id 35, shared_mesh_id 35
+_generate_volumes_new: line 5284, subobject_id 37, shared_mesh_id 37
+_generate_volumes_new: line 5284, subobject_id 39, shared_mesh_id 39
+_generate_volumes_new: line 5284, subobject_id 41, shared_mesh_id 41
+_generate_volumes_new: line 5284, subobject_id 43, shared_mesh_id 43
+_generate_volumes_new: line 5284, subobject_id 45, shared_mesh_id 45
+_generate_volumes_new: line 5284, subobject_id 47, shared_mesh_id 47
+_generate_volumes_new: line 5284, subobject_id 49, shared_mesh_id 49
+_generate_volumes_new: line 5284, subobject_id 51, shared_mesh_id 51
+_generate_volumes_new: line 5284, subobject_id 53, shared_mesh_id 53
+_generate_volumes_new: line 5284, subobject_id 55, shared_mesh_id 55
+_load_model_from_file:2409import 3mf IMPORT_STAGE_LOADING_PLATES, m_plater_data size 28, m_backup_path /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3
+_load_model_from_file:2462, plate 1, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_1.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_1.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_1.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_1.png
+_load_model_from_file:2462, plate 2, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_2.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_2.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_2.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_2.png
+_load_model_from_file:2462, plate 3, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_3.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_3.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_3.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_3.png
+_load_model_from_file:2462, plate 4, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_4.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_4.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_4.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_4.png
+_load_model_from_file:2462, plate 5, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_5.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_5.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_5.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_5.png
+_load_model_from_file:2462, plate 6, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_6.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_6.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_6.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_6.png
+_load_model_from_file:2462, plate 7, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_7.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_7.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_7.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_7.png
+_load_model_from_file:2462, plate 8, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_8.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_8.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_8.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_8.png
+_load_model_from_file:2462, plate 9, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_9.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_9.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_9.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_9.png
+_load_model_from_file:2462, plate 10, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_10.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_10.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_10.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_10.png
+_load_model_from_file:2462, plate 11, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_11.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_11.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_11.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_11.png
+_load_model_from_file:2462, plate 12, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_12.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_12.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_12.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_12.png
+_load_model_from_file:2462, plate 13, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_13.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_13.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_13.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_13.png
+_load_model_from_file:2462, plate 14, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_14.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_14.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_14.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_14.png
+_load_model_from_file:2462, plate 15, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_15.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_15.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_15.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_15.png
+_load_model_from_file:2462, plate 16, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_16.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_16.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_16.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_16.png
+_load_model_from_file:2462, plate 17, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_17.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_17.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_17.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_17.png
+_load_model_from_file:2462, plate 18, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_18.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_18.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_18.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_18.png
+_load_model_from_file:2462, plate 19, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_19.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_19.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_19.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_19.png
+_load_model_from_file:2462, plate 20, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_20.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_20.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_20.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_20.png
+_load_model_from_file:2462, plate 21, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_21.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_21.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_21.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_21.png
+_load_model_from_file:2462, plate 22, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_22.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_22.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_22.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_22.png
+_load_model_from_file:2462, plate 23, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_23.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_23.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_23.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_23.png
+_load_model_from_file:2462, plate 24, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_24.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_24.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_24.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_24.png
+_load_model_from_file:2462, plate 25, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_25.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_25.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_25.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_25.png
+_load_model_from_file:2462, plate 26, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_26.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_26.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_26.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_26.png
+_load_model_from_file:2462, plate 27, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_27.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_27.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_27.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_27.png
+_load_model_from_file:2462, plate 28, thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_28.png, no_light_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_28.png
+_load_model_from_file:2463, top_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_28.png, pick_thumbnail_file=/tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_28.png
+_load_model_from_file:2520import 3mf IMPORT_STAGE_FINISH
+the first file is a 3mf, version 2.8.0.50, got plate count 28
+current_printer_name , current_process_name 
+no inherits_group: use system name the same as current name
+old printable size from 3mf: {200, 200, 0}
+old extruder_clearance_height_to_rod 0, extruder_clearance_height_to_lid 0, extruder_clearance_radius 0}
+run:before load settings, file count=2
+operator():load setting file /tmp/f/o_pipe/m.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/m.json
+loaded machine config /tmp/f/o_pipe/m.json, type Schaetzung, name User, inherits , printer_model_id 
+operator():load setting file /tmp/f/o_pipe/p.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/p.json
+loaded process config /tmp/f/o_pipe/p.json, type Schaetzung Prozess, name User, inherits 
+operator():load setting file /tmp/f/o_pipe/f0.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/f0.json
+loaded filament 1 from file /tmp/f/o_pipe/f0.json, type User, name Filament 1, inherits 
+operator():load setting file /tmp/f/o_pipe/f1.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/f1.json
+loaded filament 2 from file /tmp/f/o_pipe/f1.json, type User, name Filament 2, inherits 
+operator():load setting file /tmp/f/o_pipe/f2.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/f2.json
+loaded filament 3 from file /tmp/f/o_pipe/f2.json, type User, name Filament 3, inherits 
+operator():load setting file /tmp/f/o_pipe/f3.json, with rule 1
+no substitutions performed from file /tmp/f/o_pipe/f3.json
+loaded filament 4 from file /tmp/f/o_pipe/f3.json, type User, name Filament 4, inherits 
+current printer , new printer Schaetzung, current process , new process Schaetzung Prozess
+current printer inherits , new printer inherits , current process inherits , new process inherits 
+index 0, new print compatible printer Schaetzung
+new printer Schaetzung, inherited from , new process Schaetzung Prozess, inherited from  ,compatible 1
+update printer config to newest, different size 0, different_settings: 
+update_full_config: config keys count 20
+load a new printer, update all the keys, different_settings: 
+check printer cli safe params, current_printer_name , new_printer_name Schaetzung, printer_model 
+line 3291 , will parse file /app/share/OrcaSlicer/profiles/BBL/cli_config.json
+file /app/share/OrcaSlicer/profiles/BBL/cli_config.json not exist.
+update process config to newest, different size 0, different_settings: 
+update_full_config: config keys count 44
+load a new process, update all the keys, different_settings: 
+update filament 1's config to newest, different size 0, name Filament 1, different_settings 
+skip scalar option inherits from filament 1: Filament 1
+update filament 2's config to newest, different size 0, name Filament 2, different_settings 
+skip scalar option inherits from filament 2: Filament 2
+update filament 3's config to newest, different size 0, name Filament 3, different_settings 
+skip scalar option inherits from filament 3: Filament 3
+update filament 4's config to newest, different size 0, name Filament 4, different_settings 
+skip scalar option inherits from filament 4: Filament 4
+project filament_colour is shorter than the 4 filaments, padding it
+select filament color from cli, size 0
+project filament colors size 4
+project filament 0 original color #F2754E
+project filament 1 original color #FFFFFF
+project filament 2 original color #FFFFFF
+project filament 3 original color #FFFFFF
+extra_flush_volume: 0,0,0,0,
+filament_is_support: 0,0,0,0
+flush_volumes_matrix before computing: 0,280,280,280,280,0,280,280,280,280,0,280,280,280,280,0
+flush_volumes_matrix after computed: 0,395,395,395,166,0,60,60,166,60,0,60,166,60,60,0
+total 1 models, 0 objects
+4306, remove_wrapping_detect 0, old value 0
+set_index: plate_id update from 160 to 0
+set_index: plate_id update from -900485880 to 1
+old printable size {200, 200, 1000} is smaller than new printable size {1000, 1000, 1000}, need to center the model
+translate_old 0, shrink_to_new_bed 1, old bed size {200, 200, 1000}
+reset_size:before size: plate_width 0, plate_depth 0, plate_height 0
+reset_size:after size: plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 0, plate_depth 0, plate_height 0
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+set_pos_and_size: plate_id 1, before, origin {0,0,0}, plate_width 0, plate_depth 0, plate_height 0
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+set_filament_count: filament_count=1
+set_index: plate_id update from 0 to 0
+update_plate_cols:m_plate_count 1, m_plate_cols change to 1
+create_plate:old_cols 0 -> new_cols 1
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+PartPlate same shape, skip directly
+set_index: plate_id update from 1 to 1
+create_plate:created a new plate 0
+load_from_3mf_structure: plate 0, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 37 to 1
+update_plate_cols:m_plate_count 2, m_plate_cols change to 2
+create_plate:old_cols 1 -> new_cols 2
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+set_index: plate_id update from 1 to 2
+create_plate:created a new plate 1
+load_from_3mf_structure: plate 1, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 48358560 to 2
+update_plate_cols:m_plate_count 3, m_plate_cols change to 2
+create_plate: the same cols 2
+set_pos_and_size: plate_id 2, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+set_index: plate_id update from 2 to 3
+create_plate:created a new plate 2
+load_from_3mf_structure: plate 2, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 0 to 3
+update_plate_cols:m_plate_count 4, m_plate_cols change to 2
+create_plate: the same cols 2
+set_pos_and_size: plate_id 3, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+set_index: plate_id update from 3 to 4
+create_plate:created a new plate 3
+load_from_3mf_structure: plate 3, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1073741824 to 4
+update_plate_cols:m_plate_count 5, m_plate_cols change to 3
+create_plate:old_cols 2 -> new_cols 3
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 2, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+set_pos_and_size: plate_id 3, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+set_pos_and_size: plate_id 4, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 4, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+set_index: plate_id update from 4 to 5
+create_plate:created a new plate 4
+load_from_3mf_structure: plate 4, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 5 to 5
+update_plate_cols:m_plate_count 6, m_plate_cols change to 3
+create_plate: the same cols 3
+set_pos_and_size: plate_id 5, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+set_index: plate_id update from 5 to 6
+create_plate:created a new plate 5
+load_from_3mf_structure: plate 5, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 50598744 to 6
+update_plate_cols:m_plate_count 7, m_plate_cols change to 3
+create_plate: the same cols 3
+set_pos_and_size: plate_id 6, before, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+set_index: plate_id update from 6 to 7
+create_plate:created a new plate 6
+load_from_3mf_structure: plate 6, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 0 to 7
+update_plate_cols:m_plate_count 8, m_plate_cols change to 3
+create_plate: the same cols 3
+set_pos_and_size: plate_id 7, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+set_index: plate_id update from 7 to 8
+create_plate:created a new plate 7
+load_from_3mf_structure: plate 7, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 68 to 8
+update_plate_cols:m_plate_count 9, m_plate_cols change to 3
+create_plate: the same cols 3
+set_pos_and_size: plate_id 8, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+set_index: plate_id update from 8 to 9
+create_plate:created a new plate 8
+load_from_3mf_structure: plate 8, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1572 to 9
+update_plate_cols:m_plate_count 10, m_plate_cols change to 4
+create_plate:old_cols 3 -> new_cols 4
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 2, before, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 3, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+set_pos_and_size: plate_id 4, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+set_pos_and_size: plate_id 5, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+set_pos_and_size: plate_id 6, before, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+set_pos_and_size: plate_id 7, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+set_pos_and_size: plate_id 8, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+set_pos_and_size: plate_id 9, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 9, before, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+set_index: plate_id update from 9 to 10
+create_plate:created a new plate 9
+load_from_3mf_structure: plate 9, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 3603 to 10
+update_plate_cols:m_plate_count 11, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 10, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+set_index: plate_id update from 10 to 11
+create_plate:created a new plate 10
+load_from_3mf_structure: plate 10, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1103634528 to 11
+update_plate_cols:m_plate_count 12, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 11, before, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+set_index: plate_id update from 11 to 12
+create_plate:created a new plate 11
+load_from_3mf_structure: plate 11, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 41 to 12
+update_plate_cols:m_plate_count 13, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 12, before, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+set_index: plate_id update from 12 to 13
+create_plate:created a new plate 12
+load_from_3mf_structure: plate 12, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 2987 to 13
+update_plate_cols:m_plate_count 14, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 13, before, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+set_index: plate_id update from 13 to 14
+create_plate:created a new plate 13
+load_from_3mf_structure: plate 13, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 4012 to 14
+update_plate_cols:m_plate_count 15, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 14, before, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+set_index: plate_id update from 14 to 15
+create_plate:created a new plate 14
+load_from_3mf_structure: plate 14, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 45 to 15
+update_plate_cols:m_plate_count 16, m_plate_cols change to 4
+create_plate: the same cols 4
+set_pos_and_size: plate_id 15, before, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+set_index: plate_id update from 15 to 16
+create_plate:created a new plate 15
+load_from_3mf_structure: plate 15, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1986 to 16
+update_plate_cols:m_plate_count 17, m_plate_cols change to 5
+create_plate:old_cols 4 -> new_cols 5
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 2, before, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 3, before, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 4, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+set_pos_and_size: plate_id 5, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+set_pos_and_size: plate_id 6, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+set_pos_and_size: plate_id 7, before, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+set_pos_and_size: plate_id 8, before, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+set_pos_and_size: plate_id 9, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+set_pos_and_size: plate_id 10, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+set_pos_and_size: plate_id 11, before, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+set_pos_and_size: plate_id 12, before, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+set_pos_and_size: plate_id 13, before, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+set_pos_and_size: plate_id 14, before, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+set_pos_and_size: plate_id 15, before, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+set_pos_and_size: plate_id 16, before, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 16, before, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+set_index: plate_id update from 16 to 17
+create_plate:created a new plate 16
+load_from_3mf_structure: plate 16, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 3121 to 17
+update_plate_cols:m_plate_count 18, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 17, before, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+set_index: plate_id update from 17 to 18
+create_plate:created a new plate 17
+load_from_3mf_structure: plate 17, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1107560328 to 18
+update_plate_cols:m_plate_count 19, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 18, before, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+set_index: plate_id update from 18 to 19
+create_plate:created a new plate 18
+load_from_3mf_structure: plate 18, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from -1061642112 to 19
+update_plate_cols:m_plate_count 20, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 19, before, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+set_index: plate_id update from 19 to 20
+create_plate:created a new plate 19
+load_from_3mf_structure: plate 19, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from -1061229312 to 20
+update_plate_cols:m_plate_count 21, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 20, before, origin {0,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+set_index: plate_id update from 20 to 21
+create_plate:created a new plate 20
+load_from_3mf_structure: plate 20, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1106646560 to 21
+update_plate_cols:m_plate_count 22, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 21, before, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+set_index: plate_id update from 21 to 22
+create_plate:created a new plate 21
+load_from_3mf_structure: plate 21, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 1071 to 22
+update_plate_cols:m_plate_count 23, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 22, before, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+set_index: plate_id update from 22 to 23
+create_plate:created a new plate 22
+load_from_3mf_structure: plate 22, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 2772 to 23
+update_plate_cols:m_plate_count 24, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 23, before, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+set_index: plate_id update from 23 to 24
+create_plate:created a new plate 23
+load_from_3mf_structure: plate 23, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 6632704 to 24
+update_plate_cols:m_plate_count 25, m_plate_cols change to 5
+create_plate: the same cols 5
+set_pos_and_size: plate_id 24, before, origin {960,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+set_index: plate_id update from 24 to 25
+create_plate:created a new plate 24
+load_from_3mf_structure: plate 24, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 6675360 to 25
+update_plate_cols:m_plate_count 26, m_plate_cols change to 6
+create_plate:old_cols 5 -> new_cols 6
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 2, before, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 3, before, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 4, before, origin {960,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 5, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+set_pos_and_size: plate_id 6, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+set_pos_and_size: plate_id 7, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+set_pos_and_size: plate_id 8, before, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+set_pos_and_size: plate_id 9, before, origin {960,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+set_pos_and_size: plate_id 10, before, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+set_pos_and_size: plate_id 11, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+set_pos_and_size: plate_id 12, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+set_pos_and_size: plate_id 13, before, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+set_pos_and_size: plate_id 14, before, origin {960,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+set_pos_and_size: plate_id 15, before, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+set_pos_and_size: plate_id 16, before, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+set_pos_and_size: plate_id 17, before, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+set_pos_and_size: plate_id 18, before, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+set_pos_and_size: plate_id 19, before, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+set_pos_and_size: plate_id 20, before, origin {0,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+set_pos_and_size: plate_id 21, before, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+set_pos_and_size: plate_id 22, before, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+set_pos_and_size: plate_id 23, before, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+set_pos_and_size: plate_id 24, before, origin {960,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+set_pos_and_size: plate_id 25, before, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: plate_id 25, before, origin {1200,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+PartPlate same shape, skip directly
+set_index: plate_id update from 25 to 26
+create_plate:created a new plate 25
+load_from_3mf_structure: plate 25, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 6717696 to 26
+update_plate_cols:m_plate_count 27, m_plate_cols change to 6
+create_plate: the same cols 6
+set_pos_and_size: plate_id 26, before, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+set_index: plate_id update from 26 to 27
+create_plate:created a new plate 26
+load_from_3mf_structure: plate 26, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+set_index: plate_id update from 6760192 to 27
+update_plate_cols:m_plate_count 28, m_plate_cols change to 6
+create_plate: the same cols 6
+set_pos_and_size: plate_id 27, before, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {960,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+set_index: plate_id update from 27 to 28
+create_plate:created a new plate 27
+load_from_3mf_structure: plate 27, gcode_file , is_sliced_valid 0, toolpath_outside 0, is_support_used 0 is_label_object_enabled 0
+load_nozzle_infos_with_compatibility: building nozzle list from filament map and volume types
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+reload_all_objects: m_model->objects.size() is 28
+add_instance: plate_id 0, add instance obj_id 0, instance_id 0, move_position 0
+add_instance: plate 0 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 0, for obj_id 0, instance_id 0
+add_instance: plate_id 28, add instance obj_id 1, instance_id 0, move_position 0
+add_instance: plate 28 , m_ready_for_slice changes to 0
+reload_all_objects: found in unprintable plate, obj_id 1, instance_id 0
+add_instance: plate_id 27, add instance obj_id 8, instance_id 0, move_position 0
+add_instance: plate 27 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 27, for obj_id 8, instance_id 0
+add_instance: plate_id 25, add instance obj_id 9, instance_id 0, move_position 0
+add_instance: plate 25 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 25, for obj_id 9, instance_id 0
+add_instance: plate_id 24, add instance obj_id 10, instance_id 0, move_position 0
+add_instance: plate 24 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 24, for obj_id 10, instance_id 0
+add_instance: plate_id 17, add instance obj_id 12, instance_id 0, move_position 0
+add_instance: plate 17 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 17, for obj_id 12, instance_id 0
+add_instance: plate_id 16, add instance obj_id 13, instance_id 0, move_position 0
+add_instance: plate 16 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 16, for obj_id 13, instance_id 0
+add_instance: plate_id 15, add instance obj_id 14, instance_id 0, move_position 0
+add_instance: plate 15 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 15, for obj_id 14, instance_id 0
+add_instance: plate_id 13, add instance obj_id 15, instance_id 0, move_position 0
+add_instance: plate 13 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 13, for obj_id 15, instance_id 0
+add_instance: plate_id 12, add instance obj_id 16, instance_id 0, move_position 0
+add_instance: plate 12 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 12, for obj_id 16, instance_id 0
+add_instance: plate_id 11, add instance obj_id 18, instance_id 0, move_position 0
+add_instance: plate 11 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 11, for obj_id 18, instance_id 0
+add_instance: plate_id 10, add instance obj_id 19, instance_id 0, move_position 0
+add_instance: plate 10 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 10, for obj_id 19, instance_id 0
+add_instance: plate_id 9, add instance obj_id 20, instance_id 0, move_position 0
+add_instance: plate 9 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 9, for obj_id 20, instance_id 0
+add_instance: plate_id 7, add instance obj_id 21, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 7, for obj_id 21, instance_id 0
+add_instance: plate_id 6, add instance obj_id 22, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 22, instance_id 0
+add_instance: plate_id 5, add instance obj_id 24, instance_id 0, move_position 0
+add_instance: plate 5 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 5, for obj_id 24, instance_id 0
+add_instance: plate_id 4, add instance obj_id 25, instance_id 0, move_position 0
+add_instance: plate 4 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 4, for obj_id 25, instance_id 0
+add_instance: plate_id 3, add instance obj_id 26, instance_id 0, move_position 0
+add_instance: plate 3 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 3, for obj_id 26, instance_id 0
+add_instance: plate_id 1, add instance obj_id 27, instance_id 0, move_position 0
+add_instance: plate 1 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 1, for obj_id 27, instance_id 0
+plate 1, object bbox: min {115.608, 117, 0} - max {140.392, 139, 26.5}
+filaments_cnt=1, set to no wipe tower
+plate 1,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 2, object bbox: min {420.498, 115, 0} - max {449.902, 141, 31}
+no printable object found, set to no wipe tower
+plate 2,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 3, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 3,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 4, object bbox: min {727.698, 115, 0} - max {757.102, 141, 31}
+filaments_cnt=1, set to no wipe tower
+plate 4,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 5, object bbox: min {1031.43, 112, 0} - max {1067.77, 144, 36.5}
+filaments_cnt=1, set to no wipe tower
+plate 5,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 6, object bbox: min {1338.63, 112, 0} - max {1374.97, 144, 36.5}
+filaments_cnt=1, set to no wipe tower
+plate 6,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 7, object bbox: min {106.371, -198.2, -8.49609e-09} - max {149.629, -160.2, 44.0081}
+filaments_cnt=1, set to no wipe tower
+plate 7,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 8, object bbox: min {413.571, -198.2, -8.49609e-09} - max {456.829, -160.2, 44.0081}
+no printable object found, set to no wipe tower
+plate 8,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 9, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 9,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 10, object bbox: min {720.771, -198.2, -8.49609e-09} - max {764.029, -160.2, 44.0081}
+filaments_cnt=1, set to no wipe tower
+plate 10,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 11, object bbox: min {1027.97, -198.2, -8.49609e-09} - max {1071.23, -160.2, 44.0081}
+filaments_cnt=1, set to no wipe tower
+plate 11,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 12, object bbox: min {1330.71, -202.2, 0} - max {1382.89, -156.2, 52.5}
+filaments_cnt=1, set to no wipe tower
+plate 12,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 13, object bbox: min {101.906, -509.4, 0} - max {154.094, -463.4, 52.5}
+no printable object found, set to no wipe tower
+plate 13,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 14, object bbox: min {409.106, -509.4, 0} - max {461.294, -463.4, 52.5}
+no printable object found, set to no wipe tower
+plate 14,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 15, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 15,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 16, object bbox: min {716.306, -509.4, 0} - max {768.494, -463.4, 52.5}
+no printable object found, set to no wipe tower
+plate 16,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 17, object bbox: min {1017.73, -514.4, 0} - max {1081.47, -458.4, 62.5}
+no printable object found, set to no wipe tower
+plate 17,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 18, object bbox: min {1324.93, -514.4, 0} - max {1388.67, -458.4, 62.5}
+no printable object found, set to no wipe tower
+plate 18,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 19, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 19,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 20, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 20,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 21, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 21,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 22, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 22,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 23, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 23,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 24, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 24,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 25, object bbox: min {96.1325, -821.6, 0} - max {159.868, -765.6, 62.5}
+filaments_cnt=1, set to no wipe tower
+plate 25,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 26, object bbox: min {403.332, -821.6, 0} - max {467.068, -765.6, 62.5}
+no printable object found, set to no wipe tower
+plate 26,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 27, object bbox: min {0, 0, 0} - max {0, 0, 0}
+no printable object found, set to no wipe tower
+plate 27,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+plate 28, object bbox: min {710.532, -821.6, 0} - max {774.268, -765.6, 62.5}
+no printable object found, set to no wipe tower
+plate 28,  has_wipe_tower 0, wipe_x 0, wipe_y 0, width 0, depth 0
+shrink_to_new_bed 1, plate 1, cur_origin: {0, 0}, new_origin: {0, 0}, cur_center {100, 100} new_center {500, 500}
+shrink_to_new_bed 1, plate 1 translate offset: {400, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 1: wipe tower src: {15, 220}
+shrink_to_new_bed 1, plate 1 wipe tower changes to: {415, 620}
+shrink_to_new_bed 1, plate 2, cur_origin: {240, 0}, new_origin: {1200, 0}, cur_center {340, 100} new_center {1700, 500}
+shrink_to_new_bed 1, plate 2 translate offset: {1360, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 2: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 2 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 3, cur_origin: {480, 0}, new_origin: {2400, 0}, cur_center {580, 100} new_center {2900, 500}
+shrink_to_new_bed 1, plate 3 translate offset: {2320, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 3: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 3 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 4, cur_origin: {720, 0}, new_origin: {3600, 0}, cur_center {820, 100} new_center {4100, 500}
+shrink_to_new_bed 1, plate 4 translate offset: {3280, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 4: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 4 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 5, cur_origin: {960, 0}, new_origin: {4800, 0}, cur_center {1060, 100} new_center {5300, 500}
+shrink_to_new_bed 1, plate 5 translate offset: {4240, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 5: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 5 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 6, cur_origin: {1200, 0}, new_origin: {6000, 0}, cur_center {1300, 100} new_center {6500, 500}
+shrink_to_new_bed 1, plate 6 translate offset: {5200, 400} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 6: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 6 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 7, cur_origin: {0, -240}, new_origin: {0, -1200}, cur_center {100, -140} new_center {500, -700}
+shrink_to_new_bed 1, plate 7 translate offset: {400, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 7: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 7 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 8, cur_origin: {240, -240}, new_origin: {1200, -1200}, cur_center {340, -140} new_center {1700, -700}
+shrink_to_new_bed 1, plate 8 translate offset: {1360, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 8: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 8 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 9, cur_origin: {480, -240}, new_origin: {2400, -1200}, cur_center {580, -140} new_center {2900, -700}
+shrink_to_new_bed 1, plate 9 translate offset: {2320, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 9: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 9 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 10, cur_origin: {720, -240}, new_origin: {3600, -1200}, cur_center {820, -140} new_center {4100, -700}
+shrink_to_new_bed 1, plate 10 translate offset: {3280, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 10: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 10 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 11, cur_origin: {960, -240}, new_origin: {4800, -1200}, cur_center {1060, -140} new_center {5300, -700}
+shrink_to_new_bed 1, plate 11 translate offset: {4240, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 11: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 11 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 12, cur_origin: {1200, -240}, new_origin: {6000, -1200}, cur_center {1300, -140} new_center {6500, -700}
+shrink_to_new_bed 1, plate 12 translate offset: {5200, -560} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 12: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 12 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 13, cur_origin: {0, -480}, new_origin: {0, -2400}, cur_center {100, -380} new_center {500, -1900}
+shrink_to_new_bed 1, plate 13 translate offset: {400, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 13: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 13 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 14, cur_origin: {240, -480}, new_origin: {1200, -2400}, cur_center {340, -380} new_center {1700, -1900}
+shrink_to_new_bed 1, plate 14 translate offset: {1360, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 14: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 14 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 15, cur_origin: {480, -480}, new_origin: {2400, -2400}, cur_center {580, -380} new_center {2900, -1900}
+shrink_to_new_bed 1, plate 15 translate offset: {2320, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 15: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 15 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 16, cur_origin: {720, -480}, new_origin: {3600, -2400}, cur_center {820, -380} new_center {4100, -1900}
+shrink_to_new_bed 1, plate 16 translate offset: {3280, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 16: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 16 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 17, cur_origin: {960, -480}, new_origin: {4800, -2400}, cur_center {1060, -380} new_center {5300, -1900}
+shrink_to_new_bed 1, plate 17 translate offset: {4240, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 17: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 17 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 18, cur_origin: {1200, -480}, new_origin: {6000, -2400}, cur_center {1300, -380} new_center {6500, -1900}
+shrink_to_new_bed 1, plate 18 translate offset: {5200, -1520} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 18: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 18 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 19, cur_origin: {0, -720}, new_origin: {0, -3600}, cur_center {100, -620} new_center {500, -3100}
+shrink_to_new_bed 1, plate 19 translate offset: {400, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 19: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 19 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 20, cur_origin: {240, -720}, new_origin: {1200, -3600}, cur_center {340, -620} new_center {1700, -3100}
+shrink_to_new_bed 1, plate 20 translate offset: {1360, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 20: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 20 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 21, cur_origin: {480, -720}, new_origin: {2400, -3600}, cur_center {580, -620} new_center {2900, -3100}
+shrink_to_new_bed 1, plate 21 translate offset: {2320, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 21: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 21 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 22, cur_origin: {720, -720}, new_origin: {3600, -3600}, cur_center {820, -620} new_center {4100, -3100}
+shrink_to_new_bed 1, plate 22 translate offset: {3280, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 22: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 22 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 23, cur_origin: {960, -720}, new_origin: {4800, -3600}, cur_center {1060, -620} new_center {5300, -3100}
+shrink_to_new_bed 1, plate 23 translate offset: {4240, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 23: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 23 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 24, cur_origin: {1200, -720}, new_origin: {6000, -3600}, cur_center {1300, -620} new_center {6500, -3100}
+shrink_to_new_bed 1, plate 24 translate offset: {5200, -2480} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 24: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 24 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 25, cur_origin: {0, -960}, new_origin: {0, -4800}, cur_center {100, -860} new_center {500, -4300}
+shrink_to_new_bed 1, plate 25 translate offset: {400, -3440} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 25: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 25 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 26, cur_origin: {240, -960}, new_origin: {1200, -4800}, cur_center {340, -860} new_center {1700, -4300}
+shrink_to_new_bed 1, plate 26 translate offset: {1360, -3440} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 26: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 26 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 27, cur_origin: {480, -960}, new_origin: {2400, -4800}, cur_center {580, -860} new_center {2900, -4300}
+shrink_to_new_bed 1, plate 27 translate offset: {2320, -3440} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 27: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 27 wipe tower changes to: {815, 1020}
+shrink_to_new_bed 1, plate 28, cur_origin: {720, -960}, new_origin: {3600, -4800}, cur_center {820, -860} new_center {4100, -4300}
+shrink_to_new_bed 1, plate 28 translate offset: {3280, -3440} wipe_offset {400, 400}
+shrink_to_new_bed 1, plate 28: wipe tower src: {415, 620}
+shrink_to_new_bed 1, plate 28 wipe tower changes to: {815, 1020}
+shrink_to_new_bed, shrink all the models to current bed size,{1000, 1000, 1000}
+reset_size:before size: plate_width 200, plate_depth 200, plate_height 1000
+reset_size:after size: plate_width 1000, plate_depth 1000, plate_height 1000
+set_pos_and_size: plate_id 0, before, origin {0,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+set_pos_and_size: plate_id 1, before, origin {240,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+set_pos_and_size: plate_id 2, before, origin {480,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {2400,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+set_pos_and_size: plate_id 3, before, origin {720,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {3600,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+set_pos_and_size: plate_id 4, before, origin {960,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {4800,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+set_pos_and_size: plate_id 5, before, origin {1200,0,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {6000,0,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+set_pos_and_size: plate_id 6, before, origin {0,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+set_pos_and_size: plate_id 7, before, origin {240,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+set_pos_and_size: plate_id 8, before, origin {480,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {2400,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+set_pos_and_size: plate_id 9, before, origin {720,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {3600,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+set_pos_and_size: plate_id 10, before, origin {960,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {4800,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+set_pos_and_size: plate_id 11, before, origin {1200,-240,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {6000,-1200,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+set_pos_and_size: plate_id 12, before, origin {0,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+set_pos_and_size: plate_id 13, before, origin {240,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+set_pos_and_size: plate_id 14, before, origin {480,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {2400,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+set_pos_and_size: plate_id 15, before, origin {720,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {3600,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+set_pos_and_size: plate_id 16, before, origin {960,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {4800,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+set_pos_and_size: plate_id 17, before, origin {1200,-480,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {6000,-2400,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+set_pos_and_size: plate_id 18, before, origin {0,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+set_pos_and_size: plate_id 19, before, origin {240,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+set_pos_and_size: plate_id 20, before, origin {480,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {2400,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+set_pos_and_size: plate_id 21, before, origin {720,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {3600,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+set_pos_and_size: plate_id 22, before, origin {960,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {4800,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+set_pos_and_size: plate_id 23, before, origin {1200,-720,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {6000,-3600,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+set_pos_and_size: plate_id 24, before, origin {0,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {0,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+set_pos_and_size: plate_id 25, before, origin {240,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {1200,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+set_pos_and_size: plate_id 26, before, origin {480,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {2400,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+set_pos_and_size: plate_id 27, before, origin {720,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {3600,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+set_pos_and_size: plate_id 28, before, origin {960,-960,0}, plate_width 200, plate_depth 200, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {4800,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+PartPlate same shape, skip directly
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+reload_all_objects: m_model->objects.size() is 28
+add_instance: plate_id 6, add instance obj_id 4, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 4, instance_id 0
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+reload_all_objects: m_model->objects.size() is 28
+add_instance: plate_id 0, add instance obj_id 0, instance_id 0, move_position 0
+add_instance: plate 0 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 0, for obj_id 0, instance_id 0
+add_instance: plate_id 6, add instance obj_id 2, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 2, instance_id 0
+add_instance: plate_id 6, add instance obj_id 3, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 3, instance_id 0
+add_instance: plate_id 6, add instance obj_id 4, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 4, instance_id 0
+add_instance: plate_id 7, add instance obj_id 5, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 5, instance_id 0
+add_instance: plate_id 7, add instance obj_id 6, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 6, instance_id 0
+add_instance: plate_id 27, add instance obj_id 8, instance_id 0, move_position 0
+add_instance: plate 27 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 27, for obj_id 8, instance_id 0
+add_instance: plate_id 25, add instance obj_id 9, instance_id 0, move_position 0
+add_instance: plate 25 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 25, for obj_id 9, instance_id 0
+add_instance: plate_id 24, add instance obj_id 10, instance_id 0, move_position 0
+add_instance: plate 24 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 24, for obj_id 10, instance_id 0
+add_instance: plate_id 7, add instance obj_id 11, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 11, instance_id 0
+add_instance: plate_id 17, add instance obj_id 12, instance_id 0, move_position 0
+add_instance: plate 17 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 17, for obj_id 12, instance_id 0
+add_instance: plate_id 16, add instance obj_id 13, instance_id 0, move_position 0
+add_instance: plate 16 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 16, for obj_id 13, instance_id 0
+add_instance: plate_id 15, add instance obj_id 14, instance_id 0, move_position 0
+add_instance: plate 15 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 15, for obj_id 14, instance_id 0
+add_instance: plate_id 13, add instance obj_id 15, instance_id 0, move_position 0
+add_instance: plate 13 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 13, for obj_id 15, instance_id 0
+add_instance: plate_id 12, add instance obj_id 16, instance_id 0, move_position 0
+add_instance: plate 12 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 12, for obj_id 16, instance_id 0
+add_instance: plate_id 7, add instance obj_id 17, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 7, for obj_id 17, instance_id 0
+add_instance: plate_id 11, add instance obj_id 18, instance_id 0, move_position 0
+add_instance: plate 11 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 11, for obj_id 18, instance_id 0
+add_instance: plate_id 10, add instance obj_id 19, instance_id 0, move_position 0
+add_instance: plate 10 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 10, for obj_id 19, instance_id 0
+add_instance: plate_id 9, add instance obj_id 20, instance_id 0, move_position 0
+add_instance: plate 9 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 9, for obj_id 20, instance_id 0
+add_instance: plate_id 7, add instance obj_id 21, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 7, for obj_id 21, instance_id 0
+add_instance: plate_id 6, add instance obj_id 22, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 22, instance_id 0
+add_instance: plate_id 1, add instance obj_id 23, instance_id 0, move_position 0
+add_instance: plate 1 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 1, for obj_id 23, instance_id 0
+add_instance: plate_id 5, add instance obj_id 24, instance_id 0, move_position 0
+add_instance: plate 5 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 5, for obj_id 24, instance_id 0
+add_instance: plate_id 4, add instance obj_id 25, instance_id 0, move_position 0
+add_instance: plate 4 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 4, for obj_id 25, instance_id 0
+add_instance: plate_id 3, add instance obj_id 26, instance_id 0, move_position 0
+add_instance: plate 3 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 3, for obj_id 26, instance_id 0
+add_instance: plate_id 1, add instance obj_id 27, instance_id 0, move_position 0
+add_instance: plate 1 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 1, for obj_id 27, instance_id 0
+will start transforms, commands count 2
+process transform arrange
+process transform ensure_on_bed
+finished model pre-process commands
+Before process command, no need to orient, object id :5
+Before process command, no need to orient, object id :9
+Before process command, no need to orient, object id :13
+Before process command, no need to orient, object id :17
+Before process command, no need to orient, object id :21
+Before process command, no need to orient, object id :25
+Before process command, no need to orient, object id :29
+Before process command, no need to orient, object id :33
+Before process command, no need to orient, object id :37
+Before process command, no need to orient, object id :41
+Before process command, no need to orient, object id :45
+Before process command, no need to orient, object id :49
+Before process command, no need to orient, object id :53
+Before process command, no need to orient, object id :57
+Before process command, no need to orient, object id :61
+Before process command, no need to orient, object id :65
+Before process command, no need to orient, object id :69
+Before process command, no need to orient, object id :73
+Before process command, no need to orient, object id :77
+Before process command, no need to orient, object id :81
+Before process command, no need to orient, object id :85
+Before process command, no need to orient, object id :89
+Before process command, no need to orient, object id :93
+Before process command, no need to orient, object id :97
+Before process command, no need to orient, object id :101
+Before process command, no need to orient, object id :105
+Before process command, no need to orient, object id :109
+Before process command, no need to orient, object id :113
+before arrange, need_arrange=1, duplicate_count 0, filament_color_changed 0
+Plate 1: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_1.png.
+Plate 1: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_1.png.
+Plate 1: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_1.png.
+Plate 1: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_1.png.
+Plate 2: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_2.png.
+Plate 2: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_2.png.
+Plate 2: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_2.png.
+Plate 2: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_2.png.
+Plate 3: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_3.png.
+Plate 3: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_3.png.
+Plate 3: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_3.png.
+Plate 3: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_3.png.
+Plate 4: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_4.png.
+Plate 4: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_4.png.
+Plate 4: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_4.png.
+Plate 4: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_4.png.
+Plate 5: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_5.png.
+Plate 5: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_5.png.
+Plate 5: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_5.png.
+Plate 5: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_5.png.
+Plate 6: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_6.png.
+Plate 6: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_6.png.
+Plate 6: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_6.png.
+Plate 6: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_6.png.
+Plate 7: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_7.png.
+Plate 7: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_7.png.
+Plate 7: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_7.png.
+Plate 7: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_7.png.
+Plate 8: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_8.png.
+Plate 8: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_8.png.
+Plate 8: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_8.png.
+Plate 8: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_8.png.
+Plate 9: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_9.png.
+Plate 9: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_9.png.
+Plate 9: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_9.png.
+Plate 9: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_9.png.
+Plate 10: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_10.png.
+Plate 10: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_10.png.
+Plate 10: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_10.png.
+Plate 10: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_10.png.
+Plate 11: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_11.png.
+Plate 11: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_11.png.
+Plate 11: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_11.png.
+Plate 11: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_11.png.
+Plate 12: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_12.png.
+Plate 12: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_12.png.
+Plate 12: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_12.png.
+Plate 12: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_12.png.
+Plate 13: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_13.png.
+Plate 13: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_13.png.
+Plate 13: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_13.png.
+Plate 13: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_13.png.
+Plate 14: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_14.png.
+Plate 14: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_14.png.
+Plate 14: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_14.png.
+Plate 14: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_14.png.
+Plate 15: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_15.png.
+Plate 15: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_15.png.
+Plate 15: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_15.png.
+Plate 15: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_15.png.
+Plate 16: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_16.png.
+Plate 16: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_16.png.
+Plate 16: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_16.png.
+Plate 16: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_16.png.
+Plate 17: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_17.png.
+Plate 17: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_17.png.
+Plate 17: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_17.png.
+Plate 17: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_17.png.
+Plate 18: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_18.png.
+Plate 18: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_18.png.
+Plate 18: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_18.png.
+Plate 18: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_18.png.
+Plate 19: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_19.png.
+Plate 19: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_19.png.
+Plate 19: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_19.png.
+Plate 19: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_19.png.
+Plate 20: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_20.png.
+Plate 20: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_20.png.
+Plate 20: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_20.png.
+Plate 20: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_20.png.
+Plate 21: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_21.png.
+Plate 21: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_21.png.
+Plate 21: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_21.png.
+Plate 21: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_21.png.
+Plate 22: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_22.png.
+Plate 22: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_22.png.
+Plate 22: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_22.png.
+Plate 22: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_22.png.
+Plate 23: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_23.png.
+Plate 23: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_23.png.
+Plate 23: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_23.png.
+Plate 23: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_23.png.
+Plate 24: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_24.png.
+Plate 24: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_24.png.
+Plate 24: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_24.png.
+Plate 24: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_24.png.
+Plate 25: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_25.png.
+Plate 25: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_25.png.
+Plate 25: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_25.png.
+Plate 25: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_25.png.
+Plate 26: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_26.png.
+Plate 26: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_26.png.
+Plate 26: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_26.png.
+Plate 26: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_26.png.
+Plate 27: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_27.png.
+Plate 27: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_27.png.
+Plate 27: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_27.png.
+Plate 27: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_27.png.
+Plate 28: clear loaded thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_28.png.
+Plate 28: clear loaded no_light_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/plate_no_light_28.png.
+Plate 28: clear loaded top_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/top_28.png.
+Plate 28: clear loaded pick_thumbnail /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3/Metadata/pick_28.png.
+preprocess_arrange_polygon: obj_id 0 instance_id 0 already in plate 0, locked 1, row 0, col 0
+run: skip locked instance, obj_id 0, instance_id 0
+preprocess_arrange_polygon: not in any plates, bed_idx 0, translation(x) 1049.6, (y) -1100.8
+preprocess_arrange_polygon: obj_id 2 instance_id 0 already in plate 6, locked 1, row 1, col 0
+run: skip locked instance, obj_id 2, instance_id 0
+preprocess_arrange_polygon: obj_id 3 instance_id 0 already in plate 6, locked 1, row 1, col 0
+run: skip locked instance, obj_id 3, instance_id 0
+preprocess_arrange_polygon: obj_id 4 instance_id 0 already in plate 6, locked 1, row 1, col 0
+run: skip locked instance, obj_id 4, instance_id 0
+preprocess_arrange_polygon: obj_id 5 instance_id 0 already in plate 7, locked 1, row 1, col 1
+run: skip locked instance, obj_id 5, instance_id 0
+preprocess_arrange_polygon: obj_id 6 instance_id 0 already in plate 7, locked 1, row 1, col 1
+run: skip locked instance, obj_id 6, instance_id 0
+preprocess_arrange_polygon: not in any plates, bed_idx 0, translation(x) 1049.6, (y) -793.6
+preprocess_arrange_polygon: obj_id 8 instance_id 0 already in plate 27, locked 1, row 4, col 3
+run: skip locked instance, obj_id 8, instance_id 0
+preprocess_arrange_polygon: obj_id 9 instance_id 0 already in plate 25, locked 1, row 4, col 1
+run: skip locked instance, obj_id 9, instance_id 0
+preprocess_arrange_polygon: obj_id 10 instance_id 0 already in plate 24, locked 1, row 4, col 0
+run: skip locked instance, obj_id 10, instance_id 0
+preprocess_arrange_polygon: obj_id 11 instance_id 0 already in plate 7, locked 1, row 1, col 1
+run: skip locked instance, obj_id 11, instance_id 0
+preprocess_arrange_polygon: obj_id 12 instance_id 0 already in plate 17, locked 1, row 2, col 5
+run: skip locked instance, obj_id 12, instance_id 0
+preprocess_arrange_polygon: obj_id 13 instance_id 0 already in plate 16, locked 1, row 2, col 4
+run: skip locked instance, obj_id 13, instance_id 0
+preprocess_arrange_polygon: obj_id 14 instance_id 0 already in plate 15, locked 1, row 2, col 3
+run: skip locked instance, obj_id 14, instance_id 0
+preprocess_arrange_polygon: obj_id 15 instance_id 0 already in plate 13, locked 1, row 2, col 1
+run: skip locked instance, obj_id 15, instance_id 0
+preprocess_arrange_polygon: obj_id 16 instance_id 0 already in plate 12, locked 1, row 2, col 0
+run: skip locked instance, obj_id 16, instance_id 0
+preprocess_arrange_polygon: obj_id 17 instance_id 0 already in plate 7, locked 1, row 1, col 1
+run: skip locked instance, obj_id 17, instance_id 0
+preprocess_arrange_polygon: obj_id 18 instance_id 0 already in plate 11, locked 1, row 1, col 5
+run: skip locked instance, obj_id 18, instance_id 0
+preprocess_arrange_polygon: obj_id 19 instance_id 0 already in plate 10, locked 1, row 1, col 4
+run: skip locked instance, obj_id 19, instance_id 0
+preprocess_arrange_polygon: obj_id 20 instance_id 0 already in plate 9, locked 1, row 1, col 3
+run: skip locked instance, obj_id 20, instance_id 0
+preprocess_arrange_polygon: obj_id 21 instance_id 0 already in plate 7, locked 1, row 1, col 1
+run: skip locked instance, obj_id 21, instance_id 0
+preprocess_arrange_polygon: obj_id 22 instance_id 0 already in plate 6, locked 1, row 1, col 0
+run: skip locked instance, obj_id 22, instance_id 0
+preprocess_arrange_polygon: obj_id 23 instance_id 0 already in plate 1, locked 1, row 0, col 1
+run: skip locked instance, obj_id 23, instance_id 0
+preprocess_arrange_polygon: obj_id 24 instance_id 0 already in plate 5, locked 1, row 0, col 5
+run: skip locked instance, obj_id 24, instance_id 0
+preprocess_arrange_polygon: obj_id 25 instance_id 0 already in plate 4, locked 1, row 0, col 4
+run: skip locked instance, obj_id 25, instance_id 0
+preprocess_arrange_polygon: obj_id 26 instance_id 0 already in plate 3, locked 1, row 0, col 3
+run: skip locked instance, obj_id 26, instance_id 0
+preprocess_arrange_polygon: obj_id 27 instance_id 0 already in plate 1, locked 1, row 0, col 1
+run: skip locked instance, obj_id 27, instance_id 0
+arrange bedpts:1000000 1000000, 999000000   1000000, 999000000 999000000,   1000000 999000000
+Arrange full params: {"min_obj_distance":0,"accuracy":1.000000,"parallel":1,"allow_rotations":0,"do_final_align":1,"allow_multi_materials_on_same_plate":1,"avoid_extrusion_cali_region":0,"is_seq_print":0,"bed_shrink_x":1.000000,"bed_shrink_y":1.000000,"brim_skirt_distance":0.000000,"clearance_height_to_rod":40.000000,"clearance_height_to_lid":120.000000,"clearance_radius":40.000000,"compacted_tower_growth":-1,"printable_height":1000.000000,
+arrange: items selected before arranging: 2
+arrange: items unselected before arranging: 0
+start 1 th arranging...
+arrange progress: initial order: 63 - M63x1.5, p=0, bed_temp=35, height=75.5, area=7.57956e+15
+arrange progress: initial order: 63 - M16x1.5, p=0, bed_temp=35, height=75.5, area=7.57956e+15
+arrange progress: 63 - M63x1.5 bed_id=0,score=0.200000, score_all_plates=0.200000
+arrange 63 - M63x1.5 succeed!, plate id=0, pos=947.049,952, temp_type=1
+arrange progress: 63 - M16x1.5 bed_id=0,score=0.141283, score_all_plates=0.341283
+arrange 63 - M16x1.5 succeed!, plate id=0, pos=947.049,858, temp_type=1
+finished 1 th arranging...
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+postprocess_bed_index_for_selected: bed_idx 0, locked_plate -1, translation(x) 500, (y) 547
+postprocess_bed_index_for_selected: found locked_plate 0, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 1, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 2, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 3, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 4, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 5, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 6, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 7, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 8, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 9, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 10, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 11, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 12, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 13, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 14, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 15, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 16, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 17, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 18, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 19, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 20, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 21, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 22, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 23, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 24, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 25, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 26, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 27, increate index by 1
+set_index: plate_id update from 971287295 to 28
+update_plate_cols:m_plate_count 29, m_plate_cols change to 6
+create_plate: the same cols 6
+set_pos_and_size: plate_id 28, before, origin {4800,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+set_pos_and_size: with_instance_move 0, after, origin {6000,-4800,0}, plate_width 1000, plate_depth 1000, plate_height 1000
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+set_index: plate_id update from 28 to 29
+create_plate:created a new plate 28
+postprocess_bed_index_for_selected:new plate_index 28, matches bed_idx 28
+postprocess_bed_index_for_selected: bed_idx 0, locked_plate -1, translation(x) 500, (y) 453
+postprocess_bed_index_for_selected: found locked_plate 0, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 1, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 2, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 3, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 4, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 5, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 6, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 7, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 8, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 9, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 10, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 11, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 12, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 13, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 14, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 15, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 16, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 17, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 18, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 19, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 20, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 21, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 22, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 23, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 24, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 25, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 26, increate index by 1
+postprocess_bed_index_for_selected: found locked_plate 27, increate index by 1
+postprocess_bed_index_for_selected:found in plate_index 28, bed_idx 28
+postprocess_arrange_polygon: bed_idx 0, selected 0, translation(x) 528, (y) 528
+postprocess_arrange_polygon: bed_idx 6, selected 0, translation(x) 742.4, (y) 99.2
+postprocess_arrange_polygon: bed_idx 6, selected 0, translation(x) 435.2, (y) 99.2
+postprocess_arrange_polygon: bed_idx 6, selected 0, translation(x) 128, (y) 99.2
+postprocess_arrange_polygon: bed_idx 7, selected 0, translation(x) 464, (y) 406.4
+postprocess_arrange_polygon: bed_idx 7, selected 0, translation(x) 156.8, (y) 406.4
+postprocess_arrange_polygon: bed_idx 27, selected 0, translation(x) 422.4, (y) 566.4
+postprocess_arrange_polygon: bed_idx 25, selected 0, translation(x) 595.2, (y) 566.4
+postprocess_arrange_polygon: bed_idx 24, selected 0, translation(x) 528, (y) 566.4
+postprocess_arrange_polygon: bed_idx 7, selected 0, translation(x) 464, (y) 713.6
+postprocess_arrange_polygon: bed_idx 17, selected 0, translation(x) 556.8, (y) 393.6
+postprocess_arrange_polygon: bed_idx 16, selected 0, translation(x) 489.6, (y) 393.6
+postprocess_arrange_polygon: bed_idx 15, selected 0, translation(x) 422.4, (y) 393.6
+postprocess_arrange_polygon: bed_idx 13, selected 0, translation(x) 595.2, (y) 393.6
+postprocess_arrange_polygon: bed_idx 12, selected 0, translation(x) 528, (y) 393.6
+postprocess_arrange_polygon: bed_idx 7, selected 0, translation(x) 464, (y) 1020.8
+postprocess_arrange_polygon: bed_idx 11, selected 0, translation(x) 556.8, (y) 460.8
+postprocess_arrange_polygon: bed_idx 10, selected 0, translation(x) 489.6, (y) 460.8
+postprocess_arrange_polygon: bed_idx 9, selected 0, translation(x) 422.4, (y) 460.8
+postprocess_arrange_polygon: bed_idx 7, selected 0, translation(x) 595.2, (y) 460.8
+postprocess_arrange_polygon: bed_idx 6, selected 0, translation(x) 528, (y) 460.8
+postprocess_arrange_polygon: bed_idx 1, selected 0, translation(x) 464, (y) 128
+postprocess_arrange_polygon: bed_idx 5, selected 0, translation(x) 556.8, (y) 528
+postprocess_arrange_polygon: bed_idx 4, selected 0, translation(x) 489.6, (y) 528
+postprocess_arrange_polygon: bed_idx 3, selected 0, translation(x) 422.4, (y) 528
+postprocess_arrange_polygon: bed_idx 1, selected 0, translation(x) 595.2, (y) 528
+postprocess_arrange_polygon: bed_idx 28, selected 1, translation(x) 500, (y) 547
+postprocess_arrange_polygon: bed_idx 28, selected 1, translation(x) 500, (y) 453
+rebuild_plates_after_arrangement:before rebuild, plates count 29, recycle_plates 1
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 29 , update slice result from 0 to 0
+reload_all_objects: m_model->objects.size() is 28
+add_instance: plate_id 28, add instance obj_id 0, instance_id 0, move_position 0
+add_instance: plate 28 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 28, for obj_id 0, instance_id 0
+add_instance: plate_id 0, add instance obj_id 1, instance_id 0, move_position 0
+add_instance: plate 0 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 0, for obj_id 1, instance_id 0
+add_instance: plate_id 6, add instance obj_id 2, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 2, instance_id 0
+add_instance: plate_id 28, add instance obj_id 3, instance_id 0, move_position 0
+add_instance: plate 28 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 28, for obj_id 3, instance_id 0
+add_instance: plate_id 6, add instance obj_id 4, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 4, instance_id 0
+add_instance: plate_id 6, add instance obj_id 5, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 5, instance_id 0
+add_instance: plate_id 7, add instance obj_id 6, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 6, instance_id 0
+add_instance: plate_id 7, add instance obj_id 7, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 7, instance_id 0
+add_instance: plate_id 27, add instance obj_id 8, instance_id 0, move_position 0
+add_instance: plate 27 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 27, for obj_id 8, instance_id 0
+add_instance: plate_id 25, add instance obj_id 9, instance_id 0, move_position 0
+add_instance: plate 25 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 25, for obj_id 9, instance_id 0
+add_instance: plate_id 24, add instance obj_id 10, instance_id 0, move_position 0
+add_instance: plate 24 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 24, for obj_id 10, instance_id 0
+add_instance: plate_id 7, add instance obj_id 11, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 7, for obj_id 11, instance_id 0
+add_instance: plate_id 17, add instance obj_id 12, instance_id 0, move_position 0
+add_instance: plate 17 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 17, for obj_id 12, instance_id 0
+add_instance: plate_id 16, add instance obj_id 13, instance_id 0, move_position 0
+add_instance: plate 16 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 16, for obj_id 13, instance_id 0
+add_instance: plate_id 15, add instance obj_id 14, instance_id 0, move_position 0
+add_instance: plate 15 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 15, for obj_id 14, instance_id 0
+add_instance: plate_id 13, add instance obj_id 15, instance_id 0, move_position 0
+add_instance: plate 13 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 13, for obj_id 15, instance_id 0
+add_instance: plate_id 12, add instance obj_id 16, instance_id 0, move_position 0
+add_instance: plate 12 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 12, for obj_id 16, instance_id 0
+add_instance: plate_id 7, add instance obj_id 17, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 7, for obj_id 17, instance_id 0
+add_instance: plate_id 11, add instance obj_id 18, instance_id 0, move_position 0
+add_instance: plate 11 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 11, for obj_id 18, instance_id 0
+add_instance: plate_id 10, add instance obj_id 19, instance_id 0, move_position 0
+add_instance: plate 10 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 10, for obj_id 19, instance_id 0
+add_instance: plate_id 9, add instance obj_id 20, instance_id 0, move_position 0
+add_instance: plate 9 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 9, for obj_id 20, instance_id 0
+add_instance: plate_id 7, add instance obj_id 21, instance_id 0, move_position 0
+add_instance: plate 7 , m_ready_for_slice changes to 0
+reload_all_objects: found plate_id 7, for obj_id 21, instance_id 0
+add_instance: plate_id 6, add instance obj_id 22, instance_id 0, move_position 0
+add_instance: plate 6 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 6, for obj_id 22, instance_id 0
+add_instance: plate_id 1, add instance obj_id 23, instance_id 0, move_position 0
+add_instance: plate 1 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 1, for obj_id 23, instance_id 0
+add_instance: plate_id 5, add instance obj_id 24, instance_id 0, move_position 0
+add_instance: plate 5 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 5, for obj_id 24, instance_id 0
+add_instance: plate_id 4, add instance obj_id 25, instance_id 0, move_position 0
+add_instance: plate 4 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 4, for obj_id 25, instance_id 0
+add_instance: plate_id 3, add instance obj_id 26, instance_id 0, move_position 0
+add_instance: plate 3 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 3, for obj_id 26, instance_id 0
+add_instance: plate_id 1, add instance obj_id 27, instance_id 0, move_position 0
+add_instance: plate 1 , m_ready_for_slice changes to 1
+reload_all_objects: found plate_id 1, for obj_id 27, instance_id 0
+rebuild_plates_after_arrangement:after rebuild, plates count 29
+ensure_on_bed: need to ensure each object on beds
+Need to slice for plate 0, total plate count 29 partplates!
+Plate 1: pre_check 1, start
+BuildVolume printable_area clasified as: Rectangle
+update_print_volume_state, print_volume {0, 0, 0} to {1000, 1000, 1000}, got 1 printable istances
+volume triangle count 5640, total 5640
+plate 1: load cached data success, go on.
+apply, Line 1358: enter
+apply, has_scarf_joint_seam:false
+apply, got print_diff 30, object_diff 12, region_diff 9, set status to APPLY_STATUS_CHANGED
+apply 1704: found full_config_diff changed.
+apply 2066: found print object changed.
+apply 2335: finished,  this 0x562600106710, m_modified_count 1, apply_status 1, m_support_used 1
+set no_check to 1:
+new_printer_name: Schaetzung, current_printer_system_name , is_bbl_vendor_preset 0
+got warnings: The acceleration setting exceeds the printer's maximum acceleration (machine_max_acceleration_extruding).
+Orca will automatically cap the acceleration speed to ensure it doesn't surpass the printer's capabilities.
+You can adjust the machine_max_acceleration_extruding value in your printer's configuration to get higher speeds.
+Plate 2: pre_check 1, start
+BuildVolume printable_area clasified as: Convex
+update_print_volume_state, print_volume {1200, 0, 0} to {2200, 1000, 1000}, got 2 printable istances
+volume triangle count 6678, total 6678
+volume triangle count 6436, total 13114
+plate 2: load cached data success, go on.
+apply, Line 1358: enter
+apply, has_scarf_joint_seam:false
+apply, got print_diff 30, object_diff 12, region_diff 9, set status to APPLY_STATUS_CHANGED
+apply 1704: found full_config_diff changed.
+apply 2066: found print object changed.
+apply 2335: finished,  this 0x562602e8f180, m_modified_count 1, apply_status 1, m_support_used 1
+set no_check to 1:
+new_printer_name: Schaetzung, current_printer_system_name , is_bbl_vendor_preset 0
+got warnings: The acceleration setting exceeds the printer's maximum acceleration (machine_max_acceleration_extruding).
+Orca will automatically cap the acceleration speed to ensure it doesn't surpass the printer's capabilities.
+You can adjust the machine_max_acceleration_extruding value in your printer's configuration to get higher speeds.
+Plate 3: pre_check 1, start
+BuildVolume printable_area clasified as: Rectangle
+update_print_volume_state, print_volume {2400, 0, 0} to {3400, 1000, 1000}, got 0 printable istances
+plate 3: Nothing to be sliced, Either the print is empty or no object is fully inside the print volume before apply.
+record_exit_reson:597, saved config to /tmp/f/o_pipe/result.json
+cli_callback_mgr_t::stop enter.
+cli_callback_mgr_t::stop not started before, return directly.
+remove_backup_path_if_existmodel 0x5626001002e0, id 3 remove backup_path /tmp/orcaslicer_0/orcaslicer_model/Sat_Dec_26/10_00_07#27276#3
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 0 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 1 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 2 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 3 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 4 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 5 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 6 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 7 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 8 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 9 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 10 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 11 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 12 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 13 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 14 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 15 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 16 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 17 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 18 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 19 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 20 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 21 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 22 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 23 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 24 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 25 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 26 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 27 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 28 , update slice result from 0 to 0
+~PrintObject: this=0x56260023ee70, m_shared_object 0
+~PrintObject: this=0x5626002a5340, m_shared_object 0
+~PrintObject: this=0x5626002a6e10, m_shared_object 0
+update_slice_result_valid_state: plate 29 , update slice result from 0 to 0
+update_slice_result_valid_state: plate 29 , update slice result from 0 to 0

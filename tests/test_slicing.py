@@ -19,6 +19,7 @@ import json, os, signal, sys, zipfile
 args = sys.argv[1:]
 model = args[-1]
 content = open(model, "rb").read()
+assert args.index("--no-check") < args.index("--slice")  # sonst ohne Wirkung
 if b"KAPUTT" in content:
     sys.exit(205)
 if b"SPEICHER" in content:
@@ -416,3 +417,29 @@ def test_badge_in_menu(client, monkeypatch):
     assert badge() == ("error", 1, "1 nicht berechenbar, 2 in der Warteschlange")
     monkeypatch.setenv("ORCA_SLICER", "/gibt/es/nicht")
     assert badge() == ("error", 1, "1 nicht berechenbar")
+
+
+@pytest.mark.parametrize("layers,style,expected", [
+    (True, "default", "tree_hybrid"), (True, "tree_slim", "tree_slim"), (False, "default", "default"),
+])
+def test_variable_layer_height_avoids_organic_supports(client, monkeypatch, tmp_path, layers, style, expected):
+    path = tmp_path / "teil.3mf"
+    path.write_bytes(make_3mf({"support_type": "tree(auto)", "support_style": style}))
+    if layers:
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("Metadata/layer_heights_profile.txt", "object_id=1|0;0.2")
+    used = []
+    run = slicing._run
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: (
+        used.append(json.loads((work / "prozess.json").read_text())["support_style"]), run(args, work, stop))[1])
+    slicing.estimate(path)
+    assert used == [expected]
+
+
+def test_locked_plates_are_unlocked_in_copy(tmp_path):
+    source, target = tmp_path / "a.3mf", tmp_path / "b.3mf"
+    with zipfile.ZipFile(source, "w") as zf:
+        zf.writestr("Metadata/model_settings.config", '<plate><metadata key="locked" value="true"/></plate>')
+    slicing._copy_without_settings(source, target)
+    copied = zipfile.ZipFile(target).read("Metadata/model_settings.config").decode()
+    assert copied == '<plate><metadata key="locked" value="false"/></plate>'

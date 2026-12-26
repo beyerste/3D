@@ -21,7 +21,7 @@ from .config import data_dir
 from .meta3mf import ZIP_ERRORS, SlicedPlate, read_3mf_slices
 
 SLICEABLE = {".3mf", ".stl"}
-TIMEOUT_SECONDS = 15 * 60
+TIMEOUT_SECONDS = 45 * 60
 MAX_FILAMENTS = 32
 MAX_PARTS = 500  # so viele Einzelteile werden höchstens gespeichert
 
@@ -74,6 +74,8 @@ DENSITIES = {
 }
 
 _SAFE_VALUE = re.compile(r"[\w.%+\-() ]{1,60}")
+_LOCKED_PLATE = re.compile(rb'(<metadata\s+key="locked"\s+value=)"true"')
+_VARIABLE_LAYERS = "metadata/layer_heights_profile.txt"
 
 
 class SlicingError(Exception):
@@ -187,6 +189,14 @@ def _read_settings(path: Path) -> dict:
     return {}
 
 
+def _has_variable_layers(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as zf:
+            return any(name.lower() == _VARIABLE_LAYERS for name in zf.namelist())
+    except ZIP_ERRORS:
+        return False
+
+
 def _copy_without_settings(source: Path, target: Path) -> None:
     """3MF ohne Projekteinstellungen kopieren; Bilder und Beilagen braucht OrcaSlicer nicht."""
     try:
@@ -196,6 +206,10 @@ def _copy_without_settings(source: Path, target: Path) -> None:
                 if info.is_dir() or name == "metadata/project_settings.config" or name.startswith("auxiliaries/"):
                     continue
                 if name.endswith((".png", ".gcode")):
+                    continue
+                if name == "metadata/model_settings.config" and info.file_size < 50_000_000:
+                    # Gesperrte Platten ordnet OrcaSlicer nicht neu an; ihre Teile lägen dann neben dem Druckbett
+                    dst.writestr(info.filename, _LOCKED_PLATE.sub(rb'\1"false"', src.read(info)))
                     continue
                 with src.open(info) as reader, dst.open(info.filename, "w", force_zip64=True) as writer:
                     shutil.copyfileobj(reader, writer, 1024 * 1024)
@@ -310,12 +324,17 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
         else:
             shutil.copyfile(path, model)
         machine, process, filaments = build_profiles(settings, material)
+        if process.get("support_type", "").startswith("tree") and suffix == ".3mf" and _has_variable_layers(path):
+            # Organische Baumstützen (Standard) lehnt OrcaSlicer bei variabler Schichthöhe ab
+            if process.get("support_style", "default") in ("default", "organic", "tree_organic"):
+                process["support_style"] = "tree_hybrid"
         (work / "maschine.json").write_text(json.dumps(machine))
         (work / "prozess.json").write_text(json.dumps(process))
         for i, filament in enumerate(filaments):
             (work / f"filament{i}.json").write_text(json.dumps(filament))
         args = [
-            command(), "--slice", "0", "--arrange", "1", "--ensure-on-bed", "--no-check", "--allow-newer-file",
+            # --no-check wirkt nur, wenn es vor --slice steht
+            command(), "--no-check", "--slice", "0", "--arrange", "1", "--ensure-on-bed", "--allow-newer-file",
             "--allow-mix-temp", "--export-statistics",
             "--load-settings", f"{work}/maschine.json;{work}/prozess.json",
             "--load-filaments", ";".join(f"{work}/filament{i}.json" for i in range(len(filaments))),
