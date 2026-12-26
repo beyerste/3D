@@ -20,8 +20,8 @@
     <nav>
       <a class="navlink" href="/tags">Tags</a>
       <a class="navlink" href="/filament">Filament</a>
-      {% set open_jobs = open_job_count(request) %}
-      <a class="navlink" href="/drucker"{% if open_jobs %} title="{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}"{% endif %}>Drucker{% if open_jobs %} <span class="badge">{{ open_jobs }}</span>{% endif %}</a>
+      {% set open_jobs, unplanned_jobs = open_job_count(request) %}
+      <a class="navlink" href="/drucker"{% if open_jobs %} title="{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}{% if unplanned_jobs %}, davon {{ unplanned_jobs }} neu{% endif %}"{% endif %}>Drucker{% if open_jobs %} <span class="badge">{{ open_jobs }}</span>{% endif %}</a>
       <a class="navlink" href="/papierkorb">Papierkorb</a>
       {% if not current_user or current_user.is_admin %}<a class="navlink" href="/benutzer">Benutzer</a>{% endif %}
       {% if not current_user or current_user.is_admin %}

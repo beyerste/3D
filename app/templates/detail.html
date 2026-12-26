@@ -60,7 +60,7 @@
   <form method="post" action="/models/{{ model.id }}/gedruckt">
     <input type="hidden" name="printed_on" value="{{ today }}" data-today>
     {% if only_job %}<input type="hidden" name="auftrag" value="{{ only_job.id }}">{% endif %}
-    <button type="submit" class="button small" title="Trägt einen Druck von heute ein und zieht das Filament von den passenden Spulen ab{% if only_job %}. Der Druckauftrag auf {{ only_job.printer.name }} ist damit erledigt{% endif %}">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
+    <button type="submit" class="button small" title="Trägt einen Druck von heute ein und zieht das Filament von den passenden Spulen ab{% if only_job %}. Der Druckauftrag{% if only_job.printer %} auf {{ only_job.printer.name }}{% endif %} ist damit erledigt{% endif %}">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
   </form>
   {% if model.status == "gedruckt" and can_edit(request, model) %}
   <form method="post" action="/models/{{ model.id }}/status"><button type="submit" name="status" value="" class="linklike small">Status entfernen</button></form>

@@ -336,3 +336,19 @@ body.selecting .favorite { display: none; }
 /* Zahl neben „Slicing“ im Menü */
 .badge-error { background: #dc2626; color: #fff; }
 .badge-waiting { background: #facc15; color: #422006; }
+
+/* Material und Farben im Druckauftrag: eigene Angaben nur zeigen, wenn sie gewählt sind */
+.job-filament select, .job-filament input { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; max-width: 100%; min-width: 0; }
+.job-other { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
+.job-filament:not(:has(option[value=anders]:checked)) .job-other { display: none; }
+.job-change { flex: 1 0 100%; margin: 0.2rem 0; }
+.job-needs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.3rem 0; }
+.job-needs strong { color: var(--fg); }
+.job-needs .use { margin-left: 0; }
+.job-list { grid-template-columns: minmax(0, 1fr); }
+.job-edit { min-width: 0; max-width: 100%; }
+.job-edit .form, .job-box .form { grid-template-columns: minmax(0, 1fr); }
+.job-edit .form { max-width: 520px; }
+.job-edit .form input, .job-edit .form select, .job-box .form input { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) { .job-edit .form { padding: 0.6rem; } }
+.form select { font: inherit; padding: 0.45rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-weight: normal; }

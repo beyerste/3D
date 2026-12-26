@@ -8,7 +8,7 @@
 import getpass
 import sys
 
-from .auth import create_user, find_user, hash_password, validate_password
+from .auth import create_user, find_user, hash_password, set_role, validate_password
 from .db import open_session
 from .models import User
 
@@ -32,7 +32,7 @@ def main(argv: list[str]) -> int:
     with open_session() as session:
         if argv[0] == "liste":
             for user in session.query(User).order_by(User.key):
-                print(f"{user.username}{'  (Admin)' if user.is_admin else ''}")
+                print(f"{user.username}{f'  ({user.role_label})' if user.role != 'benutzer' else ''}")
             return 0
         name = argv[1]
         user = find_user(session, name)
@@ -44,10 +44,10 @@ def main(argv: list[str]) -> int:
             session.commit()
             print("Passwort geändert.")
         elif user is None:
-            create_user(session, name, _ask_password(), is_admin=True)
+            create_user(session, name, _ask_password(), "admin")
             print(f"Admin „{name}“ angelegt.")
         else:
-            user.is_admin = True
+            set_role(user, "admin")
             session.commit()
             print(f"„{user.username}“ ist jetzt Admin.")
     return 0

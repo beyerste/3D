@@ -119,9 +119,15 @@ def validate_password(password: str) -> str | None:
     return None
 
 
-def create_user(session: Session, username: str, password: str, is_admin: bool) -> User:
+def set_role(user: User, role: str) -> None:
+    user.is_admin = role == "admin"
+    user.is_producer = role == "producer"
+
+
+def create_user(session: Session, username: str, password: str, role: str) -> User:
     username = username.strip()
-    user = User(username=username, key=user_key(username), password_hash=hash_password(password), is_admin=is_admin)
+    user = User(username=username, key=user_key(username), password_hash=hash_password(password))
+    set_role(user, role)
     session.add(user)
     session.commit()
     return user

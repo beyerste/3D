@@ -1,30 +1,35 @@
 {# Offene Druckaufträge dieses Modells und Formular für einen neuen #}
+{% from "_filament_rows.html" import filament_rows, material_list, change_lines with context %}
 <section class="job-box" id="auftraege">
   {% if model.jobs %}
   <ul class="job-lines">
     {% for job in model.jobs %}
     <li>
-      <span>Druckauftrag auf <a href="/drucker#auftrag-{{ job.id }}">{{ job.printer.name }}</a>{% if job.note %}: {{ job.note }}{% endif %}</span>
+      <span><a href="/drucker#auftrag-{{ job.id }}">Druckauftrag</a> {% if job.printer %}eingeplant auf {{ job.printer.name }}{% else %}beim Producer, noch nicht eingeplant{% endif %}{% if job.note %}: {{ job.note }}{% endif %}</span>
       {% if can_edit_job(request, job) %}
-      {% if model.jobs|length > 1 %}
+      {% if can_produce(request) and model.jobs|length > 1 %}
       <form method="post" action="/models/{{ model.id }}/gedruckt" class="inline-form"><input type="hidden" name="printed_on" value="{{ today }}" data-today><button type="submit" name="auftrag" value="{{ job.id }}" class="linklike small">Gedruckt</button></form>
       {% endif %}
-      <form method="post" action="/auftraege/{{ job.id }}/loeschen" class="inline-form"><button type="submit" name="zurueck" value="modell" class="linklike small">Entfernen</button></form>
+      <form method="post" action="/auftraege/{{ job.id }}/loeschen" class="inline-form"><button type="submit" name="zurueck" value="modell" class="linklike small">{{ "Entfernen" if can_produce(request) else "Zurückziehen" }}</button></form>
       {% endif %}
+      {{ change_lines(job_changes[job.id]) }}
     </li>
     {% endfor %}
   </ul>
   {% endif %}
-  {% if printers %}
-  <form method="post" action="/models/{{ model.id }}/auftraege" class="job-new">
-    <select name="printer_id" aria-label="Drucker" required>
-      {% if printers|length > 1 %}<option value="">Drucker wählen …</option>{% endif %}
-      {% for p in printers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-    </select>
-    <input type="text" name="note" maxlength="500" aria-label="Notiz zum Auftrag" placeholder="Notiz, z. B. 2 Stück in Schwarz">
-    <button type="submit" class="button small secondary">Als Druckauftrag hinzufügen</button>
-  </form>
+  {% if can_order(request, model) %}
+  <details class="print-new">
+    <summary>+ Druckauftrag erstellen</summary>
+    <form method="post" action="/models/{{ model.id }}/auftraege" class="form">
+      {{ filament_rows(job_rows, spools) }}
+      {{ material_list() }}
+      <label>Notiz
+        <input type="text" name="note" maxlength="500" placeholder="z. B. 2 Stück, bis Freitag">
+      </label>
+      <button type="submit">An den Producer schicken</button>
+    </form>
+  </details>
   {% else %}
-  <p class="muted small">Tipp: Lege unter <a href="/drucker">Drucker</a> einen Drucker an, dann kannst du die Vorlage hier als Druckauftrag hinzufügen.</p>
+  <p class="muted small">Für einen Druckauftrag muss die Vorlage für alle sichtbar sein, sonst sieht der Producer sie nicht.</p>
   {% endif %}
 </section>

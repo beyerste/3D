@@ -1,0 +1,31 @@
+{# Material und Farbe im Druckauftrag, je Filament der Vorlage eine Zeile. rows: aus _job_rows, spools: Lager #}
+{% macro filament_rows(rows, spools) %}
+<fieldset class="file-list usage-list">
+  <legend>Material und Farben</legend>
+  {% for row in rows %}
+  <div class="usage-row job-filament">
+    <div class="usage-need">{% if row.color %}<span class="color-dot" style="background: {{ row.color }}"></span> {% endif %}<strong>{{ row.label if row.type or row.color else "Filament" }}</strong>{% if row.grams %} <span class="muted small">{{ row.grams|grams }}</span>{% endif %}</div>
+    <input type="hidden" name="filament_von" value="{{ row.from }}">
+    <select name="filament_wahl" aria-label="Filament für {{ row.label }}">
+      {% if row.change %}<option value="bisher" selected>{{ row.change.label }} (bisher gewünscht)</option>{% endif %}
+      <option value="vorlage">{{ "wie Vorlage" if row.type or row.color else "egal" }}</option>
+      <option value="anders">Anderes Material oder andere Farbe …</option>
+      {% if spools %}
+      <optgroup label="Aus dem Lager">
+        {% for s in spools %}<option value="{{ s.id }}">{{ s.label }}{% if not s.color_name %} {{ s.color_group }}{% endif %} (noch {{ s.remaining_grams|grams }})</option>{% endfor %}
+      </optgroup>
+      {% endif %}
+    </select>
+    <span class="job-other">
+      <input type="text" name="filament_material" maxlength="30" list="job-materials" value="{{ row.type }}" aria-label="Material" placeholder="Material, z. B. PETG">
+      <select name="filament_farbe" aria-label="Farbe">
+        <option value="">Farbe egal</option>
+        {% for name in color_groups %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+      </select>
+    </span>
+  </div>
+  {% endfor %}
+</fieldset>
+{% endmacro %}
+{% macro material_list() %}<datalist id="job-materials">{% for m in ("PLA", "PLA MATTE", "PETG", "PETG-CF", "ABS", "ASA", "TPU", "PA", "PC") %}<option value="{{ m }}">{% endfor %}</datalist>{% endmacro %}
+{% macro change_lines(changes) %}{% for c in changes %}<p class="job-change small">{% if c.color %}<span class="color-dot" style="background: {{ c.color }}"></span> {% endif %}<strong>{{ c.label }}</strong>{% if c.from_type or c.from_color %} <span class="muted">statt {{ c.from_label }}</span>{% endif %}</p>{% endfor %}{% endmacro %}

@@ -35,6 +35,13 @@ PRINT_RESULTS = {
     "fehl": "fehlgeschlagen",
 }
 
+# Rollen der Benutzer; jede darf auch alles, was die davor darf
+ROLES = {
+    "benutzer": "Benutzer",
+    "producer": "Producer",
+    "admin": "Admin",
+}
+
 TRASH_DAYS = 30
 
 SOURCE_SITES = {
@@ -256,27 +263,33 @@ class Printer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     jobs: Mapped[list["PrintJob"]] = relationship(
-        back_populates="printer", cascade="all, delete-orphan", order_by="PrintJob.position, PrintJob.id"
+        back_populates="printer", order_by="PrintJob.position, PrintJob.id"
     )
     # Spulen, die der Drucker über den Filamentwechsler erreicht
     spools: Mapped[list["Spool"]] = relationship(back_populates="printer", order_by="Spool.id")
 
 
 class PrintJob(Base):
-    """Offener Druckauftrag. Ist er gedruckt, wird daraus ein Eintrag im Druckprotokoll (Print)."""
+    """Offener Druckauftrag. Er geht an die Producer, einer davon plant ihn auf einem Drucker ein.
+
+    Ist er gedruckt, wird daraus ein Eintrag im Druckprotokoll (Print).
+    """
 
     __tablename__ = "print_jobs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    printer_id: Mapped[int] = mapped_column(ForeignKey("printers.id", ondelete="CASCADE"), index=True)
+    # Leer = neu, noch von keinem Producer eingeplant
+    printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), index=True, default=None)
     model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"), index=True)
     # Wer den Auftrag angelegt hat; leer ohne Anmeldung oder wenn der Benutzer gelöscht wurde
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     position: Mapped[int] = mapped_column(Integer, default=0)  # Reihenfolge je Drucker, kleinste zuerst
     note: Mapped[str] = mapped_column(Text, default="")
+    # JSON-Liste der gewünschten Abweichungen von der Vorlage, siehe spool_match.Change; leer = wie Vorlage
+    filament_changes: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
-    printer: Mapped[Printer] = relationship(back_populates="jobs")
+    printer: Mapped[Printer | None] = relationship(back_populates="jobs")
     model: Mapped[Model] = relationship(back_populates="jobs")
     user: Mapped["User | None"] = relationship(lazy="joined")
 
@@ -366,4 +379,14 @@ class User(Base):
     key: Mapped[str] = mapped_column(String(100), unique=True)  # klein geschrieben, für Eindeutigkeit
     password_hash: Mapped[str] = mapped_column(String(300))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Verwaltet Drucker, Filamentlager und Druckaufträge; Admins dürfen das auch ohne diese Rolle
+    is_producer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def role(self) -> str:
+        return "admin" if self.is_admin else "producer" if self.is_producer else "benutzer"
+
+    @property
+    def role_label(self) -> str:
+        return ROLES[self.role]

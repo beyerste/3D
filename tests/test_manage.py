@@ -136,9 +136,9 @@ def test_edit_can_clear_optional_fields(client):
     client.post(url + "/edit", data={"title": "Halter", "filaments": "PETG", "grams": "12"})
     page = client.get(url).text
     assert "makerworld.com" in page and "CC0" in page  # nicht mitgeschickt = unverändert
-    assert "PETG" in page and "von Hand eingetragen" in page
+    assert 'filament=PETG' in page and "von Hand eingetragen" in page
 
     client.post(url + "/edit", data={"title": "Halter", "filaments": "", "source_url": "", "license": "", "grams": ""})
     page = client.get(url).text
-    for text in ("makerworld.com", "CC0", "PETG", "von Hand eingetragen"):
+    for text in ("makerworld.com", "CC0", 'filament=PETG', "von Hand eingetragen"):
         assert text not in page

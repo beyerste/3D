@@ -89,8 +89,17 @@ def test_admin_adds_user(make_client, monkeypatch):
     assert anna.get("/", follow_redirects=False).status_code == 303
     assert login(anna, "anna", "neues-pw").status_code == 303
 
+    # Producer verwaltet Drucker und Filament, aber keine Benutzer
+    assert anna.post("/drucker", data={"name": "P1S"}).status_code == 403
+    r = admin.post(f"/benutzer/{anna_id}/rolle", data={"rolle": "producer"})
+    assert "„Anna“ ist jetzt Producer" in r.text
+    assert anna.post("/drucker", data={"name": "P1S"}).status_code == 200
+    assert anna.post("/filament", data={"material": "PLA"}).status_code == 200
+    assert anna.get("/benutzer").status_code == 403 and "Producer" in anna.get("/konto").text
+    assert admin.post(f"/benutzer/{anna_id}/rolle", data={"rolle": "chef"}).status_code == 400
+
     # Zum Admin machen und wieder löschen
-    admin.post(f"/benutzer/{anna_id}/admin")
+    admin.post(f"/benutzer/{anna_id}/rolle", data={"rolle": "admin"})
     assert anna.get("/benutzer").status_code == 200
     admin.post(f"/benutzer/{anna_id}/delete")
     assert "Anna" not in admin.get("/benutzer").text
@@ -102,7 +111,7 @@ def test_admin_cannot_remove_self(make_client, monkeypatch):
     c = make_client()
     login(c, "admin", "geheim")
     assert "nicht selbst löschen" in c.post("/benutzer/1/delete").text
-    assert "nicht selbst nehmen" in c.post("/benutzer/1/admin").text
+    assert "eigene Rolle nicht" in c.post("/benutzer/1/rolle", data={"rolle": "benutzer"}).text
 
 
 def test_change_own_password_and_logout(make_client, monkeypatch):

@@ -4,6 +4,7 @@ import re
 import sqlite3
 
 from app import db
+from app.spool_match import Change, Need, pair_changes
 from tests.test_deduct import RED, plate, upload
 from tests.test_rights import clients, create  # noqa: F401
 from tests.test_spools import add_spool, remaining
@@ -15,10 +16,36 @@ def add_printer(client, name="P1S", **data):
     return int(r.headers["location"].rsplit("-", 1)[1])
 
 
-def add_job(client, mid, printer, note=""):
-    r = client.post(f"/models/{mid}/auftraege", data={"printer_id": printer, "note": note}, follow_redirects=False)
+def order(client, mid, note="", **filaments):
+    """Druckauftrag erteilen; er ist danach neu und noch auf keinem Drucker."""
+    r = client.post(f"/models/{mid}/auftraege", data={"note": note, **filaments}, follow_redirects=False)
     assert r.status_code == 303, r.text
     return max(int(i) for i in re.findall(r"#auftrag-(\d+)", client.get(f"/models/{mid}").text))
+
+
+def plan(client, job, printer):
+    r = client.post(f"/auftraege/{job}/bearbeiten", data={"printer_id": printer}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+
+
+def add_job(client, mid, printer, note="", **filaments):
+    job = order(client, mid, note, **filaments)
+    plan(client, job, printer)
+    return job
+
+
+def wish(choice, source="PLA|#FF0000", material="", color=""):
+    return {
+        "filament_von": source, "filament_wahl": str(choice), "filament_material": material, "filament_farbe": color,
+    }
+
+
+def inbox(client):
+    """IDs der neuen Aufträge in der angezeigten Reihenfolge."""
+    page = client.get("/drucker").text
+    if 'id="neue-auftraege"' not in page:
+        return []
+    return [int(i) for i in re.findall(r'id="auftrag-(\d+)"', page.split('id="neue-auftraege"')[1].split("</section>")[0])]
 
 
 def queue(client, printer):
@@ -35,14 +62,16 @@ def test_create_edit_delete_printer(clients):
     assert f"/drucker/{pid}/bearbeiten" not in page
     assert ben.post(f"/drucker/{pid}/bearbeiten", data={"name": "X"}).status_code == 403
     assert ben.post(f"/drucker/{pid}/loeschen").status_code == 403
+    assert ben.post("/drucker", data={"name": "Bens"}).status_code == 403
+    assert 'id="neuer-drucker"' not in ben.get("/drucker").text
     assert anna.post("/drucker", data={"name": "  "}).status_code == 400
     anna.post(f"/drucker/{pid}/bearbeiten", data={"name": "Werkstatt"})
     assert "Werkstatt" in anna.get("/drucker").text
     mid = create(anna, "Halter")
-    add_job(anna, mid, pid)
+    waiting, job = order(anna, mid), add_job(anna, mid, pid)
     anna.post(f"/drucker/{pid}/loeschen")
     assert "Noch kein Drucker angelegt" in anna.get("/drucker").text
-    assert "Druckauftrag auf" not in anna.get(f"/models/{mid}").text
+    assert inbox(anna) == [waiting, job]  # der Auftrag geht nicht verloren
 
 
 def test_queue_order_and_change(clients):
@@ -100,10 +129,18 @@ def test_rights_and_private_models(clients):
     pid = add_printer(admin)
     public, secret = create(anna, "Offen"), create(anna, "Geheim")
     anna.post("/api/models/bulk", json={"ids": [secret], "private": True})
-    bens, hidden, annas = add_job(ben, public, pid), add_job(anna, secret, pid), add_job(anna, public, pid)
-    assert queue(anna, pid) == [bens, hidden, annas]
-    assert queue(ben, pid) == queue(admin, pid) == [bens, annas]
-    assert ben.post(f"/models/{secret}/auftraege", data={"printer_id": pid}).status_code == 404
+    bens, hidden, annas = order(ben, public), add_job(anna, secret, pid), add_job(anna, public, pid)
+    assert ben.post(f"/auftraege/{bens}/bearbeiten", data={"printer_id": pid}).status_code == 403
+    assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": bens}).status_code == 403
+    ben.post(f"/auftraege/{bens}/bearbeiten", data={"note": "eilig"})
+    assert "eilig" in anna.get("/drucker").text
+    plan(anna, bens, pid)
+    plan(anna, hidden, pid)
+    assert ben.post(f"/auftraege/{bens}/bearbeiten", data={"note": "zu spät"}).status_code == 403
+    assert ben.post(f"/auftraege/{bens}/loeschen").status_code == 403
+    assert queue(anna, pid) == [hidden, annas, bens]
+    assert queue(ben, pid) == queue(admin, pid) == [annas, bens]
+    assert ben.post(f"/models/{secret}/auftraege").status_code == 404
     assert ben.post(f"/auftraege/{hidden}/loeschen").status_code == 404
     for action in ("loeschen", "verschieben"):
         assert ben.post(f"/auftraege/{annas}/{action}", data={"richtung": "hoch"}).status_code == 403
@@ -111,8 +148,10 @@ def test_rights_and_private_models(clients):
     assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": ""}).status_code == 200
     assert anna.post(f"/models/{secret}/gedruckt", data={"auftrag": annas}).status_code == 400
     # Der versteckte Auftrag dazwischen stört das Umsortieren nicht
-    ben.post(f"/auftraege/{bens}/verschieben", data={"richtung": "runter"})
-    assert queue(ben, pid) == [annas, bens]
+    anna.post(f"/auftraege/{hidden}/verschieben", data={"richtung": "runter"})
+    assert queue(anna, pid) == [annas, hidden, bens]
+    admin.post(f"/auftraege/{bens}/verschieben", data={"richtung": "hoch"})
+    assert queue(ben, pid) == [bens, annas]
     admin.post(f"/auftraege/{annas}/loeschen")
     assert queue(ben, pid) == [bens]
 
@@ -121,8 +160,11 @@ def test_bulk_trash_merge_and_user_delete(clients):
     admin, anna, _ = clients
     pid = add_printer(anna)
     a, b = create(anna, "A"), create(anna, "B")
-    assert anna.post(f"/api/drucker/{pid}/auftraege", json={"ids": [b, a, b, 999]}).json() == {"added": 2}
-    jobs = queue(anna, pid)
+    assert anna.post("/api/auftraege", json={"ids": [b, a, b, 999]}).json() == {"added": 2}
+    jobs = inbox(anna)
+    for job in jobs:
+        plan(anna, job, pid)
+    assert queue(anna, pid) == jobs
     assert len(jobs) == 2 and anna.get("/drucker").text.index(">B</a>") < anna.get("/drucker").text.index(">A</a>")
     anna.post(f"/models/{a}/delete")
     assert queue(anna, pid) == jobs[:1]
@@ -236,3 +278,111 @@ def test_open_jobs_in_menu(clients):
     assert (badge(anna), badge(ben)) == ("1", None)
     anna.post(f"/models/{secret}/delete")
     assert badge(anna) is None
+
+
+def test_order_goes_to_producer(clients):
+    admin, anna, ben = clients
+    pid, mid = add_printer(admin, "Keller"), create(ben, "Halter")
+    page = ben.get(f"/models/{mid}").text
+    assert "An den Producer schicken" in page and 'name="printer_id">' not in page.split('id="auftraege"')[1].split("</section>")[0]
+    first, second = order(ben, mid, "2 Stück"), order(ben, mid)
+    assert inbox(anna) == inbox(admin) == inbox(ben) == [first, second] and queue(anna, pid) == []
+    assert "noch nicht eingeplant" in ben.get(f"/models/{mid}").text
+    assert "Einplanen" in anna.get("/drucker").text and "Einplanen" not in ben.get("/drucker").text
+    assert "davon 2 neu" in anna.get("/tags").text
+    # Anna darf einplanen, obwohl der Drucker vom Admin ist, und auch zurücklegen
+    plan(anna, first, pid)
+    assert (inbox(anna), queue(anna, pid)) == ([second], [first])
+    assert "eingeplant auf Keller" in ben.get(f"/models/{mid}").text and "2 Stück" in ben.get("/drucker").text
+    plan(anna, first, "")
+    assert (inbox(anna), queue(anna, pid)) == ([second, first], [])
+    assert anna.post(f"/auftraege/{first}/verschieben", data={"richtung": "hoch"}).status_code == 400
+    ben.post(f"/auftraege/{second}/loeschen", data={"zurueck": "modell"})
+    assert inbox(ben) == [first]
+
+
+def test_private_model_needs_producer(clients):
+    _, anna, ben = clients
+    bens, annas, public = create(ben, "Bens"), create(anna, "Annas"), create(ben, "Offen")
+    ben.post("/api/models/bulk", json={"ids": [bens], "private": True})
+    anna.post("/api/models/bulk", json={"ids": [annas], "private": True})
+    assert "An den Producer schicken" not in ben.get(f"/models/{bens}").text
+    assert ben.post(f"/models/{bens}/auftraege").status_code == 403
+    assert ben.post("/api/auftraege", json={"ids": [public, bens]}).status_code == 403
+    assert inbox(ben) == []
+    job = order(anna, annas)
+    assert inbox(anna) == [job] and inbox(ben) == []
+
+
+def test_other_filament_from_stock(clients):
+    _, anna, ben = clients
+    red, blue = add_spool(anna), add_spool(anna, material="PETG", color="#0000FF", color_name="Nachtblau")
+    pid, mid = add_printer(anna), upload(ben, [plate(RED)])
+    assert "PETG Nachtblau (noch 1000 g)" in ben.get(f"/models/{mid}").text
+    job = order(ben, mid, **wish(blue))
+    assert "PETG Nachtblau</strong>" in ben.get(f"/models/{mid}").text and "PETG Nachtblau</strong> 40 g statt PLA Rot" in anna.get("/drucker").text
+    plan(anna, job, pid)
+    anna.post(f"/drucker/{pid}/spulen", data={"spool_id": red})
+    assert "nicht im Filamentwechsler: PETG Blau" in anna.get("/drucker").text
+    page = anna.post(f"/models/{mid}/gedruckt", data={"auftrag": job}).text
+    assert (remaining(anna, red), remaining(anna, blue)) == ("1000", "960")
+    assert '<span class="filament">PETG</span>' in page.split('id="drucke"')[1]
+
+
+def test_other_filament_free_choice(clients):
+    _, anna, ben = clients
+    mid = upload(ben, [plate(RED, ("PETG", "#0000FF", 5))])
+    two = {
+        "filament_von": ["PLA|#FF0000", "PETG|#0000FF"], "filament_wahl": ["anders", "vorlage"],
+        "filament_material": ["asa", "PETG"], "filament_farbe": ["Schwarz", ""],
+    }
+    job = order(ben, mid, **two)
+    page = anna.get("/drucker").text
+    assert "ASA Schwarz</strong>" in page and "ASA Schwarz</strong> 40 g statt PLA Rot" in page and "PETG Blau 5 g" in page
+    # Beim Ändern bleibt der Wunsch stehen, wenn er nicht angefasst wird
+    ben.post(f"/auftraege/{job}/bearbeiten", data={"note": "eilig", **two, "filament_wahl": ["bisher", "vorlage"]})
+    page = anna.get("/drucker").text
+    assert "ASA Schwarz</strong>" in page and "eilig" in page
+    ben.post(f"/auftraege/{job}/bearbeiten", data={**two, "filament_wahl": ["vorlage", "vorlage"]})
+    page = anna.get("/drucker").text
+    assert "ASA Schwarz" not in page and "PLA Rot 40 g" in page and "eilig" in page
+    for bad in (wish("anders", color="Kariert"), wish(99), wish("x"), wish("anders", source="PLA|<b>"), {"filament_wahl": "anders"}):
+        assert ben.post(f"/models/{mid}/auftraege", data=bad).status_code == 400, bad
+
+
+def test_changes_survive_new_slicing():
+    """Vorlage beim Auftrag noch ohne Filamentangaben, danach gesliced."""
+    late = Change("", "", "PETG", "#0000FF")
+    red, blue = Need("PLA", "#FF0000", 40), Need("PLA", "#0000FF", 5)
+    assert pair_changes([red], [late]) == [(red, late)]
+    assert pair_changes([red, blue], [late]) == [(red, None), (blue, None), (None, late)]
+    unknown = Need("PLA", "", None)
+    assert pair_changes([Need("PLA", "", 3), unknown], [Change("PLA", "", "ASA", "")])[0][1].type == "ASA"
+
+
+def test_old_jobs_stay_on_their_printer(clients, tmp_path):
+    _, anna, _ = clients
+    pid, mid = add_printer(anna), create(anna, "Alt")
+    job = add_job(anna, mid, pid, "alte Notiz")
+    db.reset_engine()
+    with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
+        conn.executescript("""
+            CREATE TABLE neu (id INTEGER NOT NULL, printer_id INTEGER NOT NULL, model_id INTEGER NOT NULL, user_id INTEGER,
+                position INTEGER NOT NULL, note TEXT NOT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (id),
+                FOREIGN KEY(printer_id) REFERENCES printers (id) ON DELETE CASCADE,
+                FOREIGN KEY(model_id) REFERENCES models (id) ON DELETE CASCADE, FOREIGN KEY(user_id) REFERENCES users (id));
+            INSERT INTO neu SELECT id, printer_id, model_id, user_id, position, note, created_at FROM print_jobs;
+            DROP TABLE print_jobs;
+            ALTER TABLE neu RENAME TO print_jobs;
+            CREATE INDEX ix_print_jobs_printer_id ON print_jobs (printer_id);
+            CREATE INDEX ix_print_jobs_model_id ON print_jobs (model_id);
+            CREATE INDEX ix_print_jobs_user_id ON print_jobs (user_id);
+            ALTER TABLE users DROP COLUMN is_producer;
+        """)
+    admin = clients[0]
+    assert queue(admin, pid) == [job] and "alte Notiz" in admin.get("/drucker").text
+    new = order(admin, mid)
+    assert inbox(admin) == [new]
+    with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'print_jobs_alt'").fetchone()
+        assert len(conn.execute("PRAGMA index_list(print_jobs)").fetchall()) == 3

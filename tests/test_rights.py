@@ -12,7 +12,7 @@ from app.main import app
 
 @pytest.fixture()
 def clients(tmp_path, monkeypatch):
-    """Admin „admin“ sowie „anna“ und „ben“ ohne Admin-Rechte, jeweils angemeldet."""
+    """Admin „admin“, Producer „anna“ und Benutzer „ben“, jeweils angemeldet."""
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("APP_PASSWORD", "geheim")
@@ -22,8 +22,8 @@ def clients(tmp_path, monkeypatch):
     for c in (admin, anna, ben):
         c.__enter__()
     admin.post("/login", data={"username": "admin", "password": "geheim"})
-    for name in ("anna", "ben"):
-        admin.post("/benutzer", data={"username": name, "password": name + "-pw"})
+    for name, role in (("anna", "producer"), ("ben", "benutzer")):
+        admin.post("/benutzer", data={"username": name, "password": name + "-pw", "rolle": role})
     anna.post("/login", data={"username": "anna", "password": "anna-pw"})
     ben.post("/login", data={"username": "ben", "password": "ben-pw"})
     yield admin, anna, ben

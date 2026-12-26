@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import database_url
-from .models import Base
+from .models import Base, PrintJob
 
 _engine = None
 _SessionLocal = None
@@ -20,10 +20,32 @@ def get_engine():
             @event.listens_for(_engine, "connect")
             def _fk_on(dbapi_conn, _):
                 dbapi_conn.execute("PRAGMA foreign_keys=ON")
+        _migrate_print_jobs(_engine)
         Base.metadata.create_all(_engine)
         _migrate(_engine)
         _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
     return _engine
+
+
+def _migrate_print_jobs(engine) -> None:
+    """Druckaufträge ohne Drucker erlauben. SQLite kann NOT NULL nur entfernen, indem die Tabelle neu entsteht."""
+    if not inspect(engine).has_table("print_jobs"):
+        return
+    old = [c["name"] for c in inspect(engine).get_columns("print_jobs")]
+    if "filament_changes" in old:
+        return
+    indexes = [i["name"] for i in inspect(engine).get_indexes("print_jobs")]
+    with engine.begin() as conn:
+        if engine.dialect.name == "sqlite":
+            # Sonst liefen die folgenden Befehle einzeln, und ein Abbruch dazwischen ließe die Aufträge verschwinden
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        for name in indexes:
+            conn.execute(text(f"DROP INDEX {name}"))
+        conn.execute(text("ALTER TABLE print_jobs RENAME TO print_jobs_alt"))
+        PrintJob.__table__.create(conn)
+        columns = ", ".join(old)
+        conn.execute(text(f"INSERT INTO print_jobs ({columns}) SELECT {columns} FROM print_jobs_alt"))
+        conn.execute(text("DROP TABLE print_jobs_alt"))
 
 
 def _migrate(engine) -> None:
@@ -34,7 +56,10 @@ def _migrate(engine) -> None:
     file_columns = {c["name"] for c in inspect(engine).get_columns("files")}
     spool_columns = {c["name"] for c in inspect(engine).get_columns("spools")}
     print_columns = {c["name"] for c in inspect(engine).get_columns("prints")}
+    user_columns = {c["name"] for c in inspect(engine).get_columns("users")}
     with engine.begin() as conn:
+        if "is_producer" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_producer BOOLEAN NOT NULL DEFAULT 0"))
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files (sha256)"))

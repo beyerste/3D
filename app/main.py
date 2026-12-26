@@ -35,6 +35,7 @@ from .auth import (
     hash_password,
     make_file_link_token,
     make_session_cookie,
+    set_role,
     user_count,
     user_from_cookie,
     validate_new_user,
@@ -47,6 +48,7 @@ from .importer import clean_title, parse_renames, plan_import, thingiverse_url
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta, read_3mf_slices
 from .models import (
     PRINT_RESULTS,
+    ROLES,
     STATUSES,
     TRASH_DAYS,
     Favorite,
@@ -64,7 +66,17 @@ from .models import (
 )
 from .colors import COLOR_GROUPS
 from .config import files_dir
-from .spool_match import Need, assign_spools, missing_in_changer, model_needs
+from .spool_match import (
+    Change,
+    Need,
+    assign_spools,
+    dump_changes,
+    job_changes,
+    job_needs,
+    missing_in_changer,
+    model_needs,
+    pair_changes,
+)
 from .storage import (
     absolute_path,
     file_kind,
@@ -242,39 +254,45 @@ def _can_edit_print(request: Request, entry: Print) -> bool:
     return user is not None and (user.is_admin or entry.user_id == user.id)
 
 
-def _can_edit_spool(request: Request, spool: Spool) -> bool:
-    """Spulen ändert, wer sie angelegt hat, und Admins; beim Druck auswählen darf sie jeder."""
+def _can_produce(request: Request) -> bool:
+    """Drucker, Filamentlager und Druckaufträge verwalten Producer und Admins (ohne Benutzer: jeder)."""
     if not request.state.auth_active:
         return True
     user = request.state.user
-    return user is not None and (user.is_admin or spool.created_by_id == user.id)
+    return user is not None and (user.is_admin or user.is_producer)
 
 
-def _can_edit_printer(request: Request, printer: Printer) -> bool:
-    """Drucker ändert, wer sie angelegt hat, und Admins; Aufträge hinzufügen darf jeder."""
-    if not request.state.auth_active:
-        return True
-    user = request.state.user
-    return user is not None and (user.is_admin or printer.created_by_id == user.id)
+def _require_producer(request: Request) -> None:
+    if not _can_produce(request):
+        raise HTTPException(403, "Nur für Producer und Admins")
+
+
+def _can_order(request: Request, model: Model) -> bool:
+    """Drucke beauftragen darf jeder. Private Modelle sieht der Producer aber nicht, das geht nur für einen selbst."""
+    return not model.is_private or _can_produce(request)
 
 
 def _can_edit_job(request: Request, job: PrintJob) -> bool:
-    """Aufträge ändert und erledigt, wer sie angelegt hat oder den Drucker verwalten darf."""
-    return _can_edit_printer(request, job.printer) or (job.user_id is not None and job.user_id == _viewer_id(request))
+    """Aufträge verwalten die Producer; wer sie erteilt hat, darf sie ändern, bis sie eingeplant sind."""
+    own = job.user_id is not None and job.user_id == _viewer_id(request)
+    return _can_produce(request) or (own and job.printer_id is None)
 
 
-def _open_job_count(request: Request) -> int:
-    """Offene Druckaufträge aller Drucker, die der Benutzer sehen darf (Zahl im Menü)."""
+def _open_job_count(request: Request) -> tuple[int, int]:
+    """Offene Druckaufträge, die der Benutzer sehen darf, und wie viele davon noch nicht eingeplant sind (Menü)."""
     with open_session() as session:
-        return session.scalar(select(func.count()).select_from(PrintJob).join(PrintJob.model).where(_visible(request))) or 0
+        query = select(func.count(), func.count(PrintJob.printer_id)).select_from(PrintJob)
+        total, planned = session.execute(query.join(PrintJob.model).where(_visible(request))).one()
+        return total, total - planned
 
 
 templates.env.globals["open_job_count"] = _open_job_count
-templates.env.globals["can_edit_printer"] = _can_edit_printer
+templates.env.globals["can_produce"] = _can_produce
+templates.env.globals["can_order"] = _can_order
 templates.env.globals["can_edit_job"] = _can_edit_job
 templates.env.globals["can_edit_print"] = _can_edit_print
-templates.env.globals["can_edit_spool"] = _can_edit_spool
 templates.env.globals["print_results"] = PRINT_RESULTS
+templates.env.globals["color_groups"] = list(COLOR_GROUPS)
 
 
 def _private_owner(request: Request, private: str | bool) -> int | None:
@@ -435,7 +453,6 @@ def index(
             ),
             "sort": sort,
             "sorts": SORTS,
-            "printers": _printers(session),
         },
     )
     response.set_cookie(FILTER_COOKIE, query, max_age=FILTER_COOKIE_AGE, httponly=True, samesite="lax")
@@ -1368,6 +1385,8 @@ def model_detail(model_id: int, request: Request, session: DbSession):
             "favorite": model.id in _favorite_ids(session, request),
             "printers": _printers(session),
             "only_job": _only_job(request, model),
+            "job_rows": _job_rows(model_needs(model)),
+            "job_changes": {j.id: job_changes(j) for j in model.jobs},
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
             "primary_3mf": _primary_3mf(model),
@@ -1598,14 +1617,14 @@ def quick_print(
     usages: dict[Spool, float] = {}
     spools = _usable(_spools(session))
     if spools and not ohne_abzug:
-        needs = model_needs(model)
+        needs = job_needs(job) if job else model_needs(model)
         assign_spools(needs, spools, job.printer_id if job else None)
         if _several_parts(model) or any(n.problem for n in needs):
             job_param = f"&auftrag={job.id}" if job else ""
             return RedirectResponse(f"/models/{model.id}/gedruckt?printed_on={day}{job_param}", status_code=303)
         for need in needs:
             usages[need.spool] = usages.get(need.spool, 0) + need.grams
-    entry = Print(model=model, user_id=_viewer_id(request), printed_on=day, result="gut", filament=model.filaments)
+    entry = Print(model=model, user_id=_viewer_id(request), printed_on=day, result="gut", filament=_print_filament(model, job))
     _set_usages(entry, list(usages.items()))
     session.add(entry)
     _finish_job(session, job, entry)
@@ -1613,6 +1632,13 @@ def quick_print(
         model.status = "gedruckt"
     session.commit()
     return RedirectResponse(_print_url(entry), status_code=303)
+
+
+def _print_filament(model: Model, job: PrintJob | None) -> str:
+    """Filament fürs Druckprotokoll: wie im Auftrag gewünscht, sonst wie bei der Vorlage eingetragen."""
+    if job and job.filament_changes:
+        return join_filaments(n.type for n in job_needs(job))
+    return model.filaments
 
 
 def _several_parts(model: Model) -> bool:
@@ -1626,7 +1652,7 @@ def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: 
     model = _get_model(session, model_id, request)
     job = _parse_job(session, auftrag, request, model)
     spools = _usable(_spools(session))
-    needs = model_needs(model)
+    needs = job_needs(job) if job else model_needs(model)
     assign_spools(needs, spools, job.printer_id if job else None)
     return templates.TemplateResponse(
         request,
@@ -1635,6 +1661,7 @@ def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: 
             "model": model,
             "printed_on": _parse_date(printed_on).isoformat(),
             "job": job,
+            "filament": _print_filament(model, job),
             "several_parts": _several_parts(model),
             "spools": spools,
             "usage_rows": [
@@ -1918,11 +1945,10 @@ def download_via_link(file_id: int, expires: int, signature: str, name: str, ses
 
 
 def _get_editable_spool(session: Session, spool_id: int, request: Request) -> Spool:
+    _require_producer(request)
     spool = session.get(Spool, spool_id)
     if spool is None:
         raise HTTPException(404, "Spule nicht gefunden")
-    if not _can_edit_spool(request, spool):
-        raise HTTPException(403, "Nur wer die Spule angelegt hat und Admins dürfen sie ändern")
     return spool
 
 
@@ -2023,6 +2049,7 @@ def add_spool(
     note: Annotated[str, Form()] = "",
     sealed: Annotated[str, Form()] = "",
 ):
+    _require_producer(request)
     spool = Spool(created_by_id=_viewer_id(request))
     _fill_spool(spool, material, manufacturer, color_name, color, total_grams, remaining_grams, note, price_per_kg)
     spool.sealed = bool(sealed)
@@ -2085,10 +2112,8 @@ def _get_printer(session: Session, printer_id: int) -> Printer:
 
 
 def _get_editable_printer(session: Session, printer_id: int, request: Request) -> Printer:
-    printer = _get_printer(session, printer_id)
-    if not _can_edit_printer(request, printer):
-        raise HTTPException(403, "Nur wer den Drucker angelegt hat und Admins dürfen ihn ändern")
-    return printer
+    _require_producer(request)
+    return _get_printer(session, printer_id)
 
 
 def _parse_printer(session: Session, raw: str) -> int | None:
@@ -2114,17 +2139,89 @@ def _visible_jobs(request: Request, printer: Printer) -> list[PrintJob]:
     return [j for j in printer.jobs if _can_see(request, j.model)]
 
 
-def _add_job(session: Session, request: Request, printer: Printer, model: Model, note: str = "") -> PrintJob:
-    """Auftrag hinten an die Warteschlange des Druckers anhängen."""
-    position = _next_position(session, printer)
-    job = PrintJob(model=model, printer=printer, user_id=_viewer_id(request), note=note.strip(), position=position)
+def _new_jobs(session: Session, request: Request) -> list[PrintJob]:
+    """Aufträge, die noch auf keinem Drucker eingeplant sind, älteste zuerst."""
+    jobs = session.scalars(select(PrintJob).where(PrintJob.printer_id.is_(None)).order_by(PrintJob.position, PrintJob.id))
+    return [j for j in jobs if _can_see(request, j.model)]
+
+
+def _add_job(
+    session: Session, request: Request, model: Model, note: str = "", changes: list[Change] | None = None
+) -> PrintJob:
+    """Auftrag an die Producer schicken."""
+    job = PrintJob(
+        model=model, user_id=_viewer_id(request), note=note.strip(), position=_next_position(session, None),
+        filament_changes=dump_changes(changes or []),
+    )
     session.add(job)
     return job
 
 
-def _next_position(session: Session, printer: Printer) -> int:
-    last = session.scalar(select(func.max(PrintJob.position)).where(PrintJob.printer_id == printer.id))
+def _next_position(session: Session, printer_id: int | None) -> int:
+    last = session.scalar(select(func.max(PrintJob.position)).where(PrintJob.printer_id == printer_id))
     return (last or 0) + 1
+
+
+def _job_rows(needs: list[Need], changes: list[Change] = []) -> list[dict]:  # noqa: B006
+    """Zeilen im Auftragsformular: je Filament der Vorlage eine, mit der bisher gewünschten Abweichung."""
+    return [
+        {
+            "from": f"{n.type}|{n.color}" if n else f"{c.from_type}|{c.from_color}",
+            "label": n.label if n else c.from_label,
+            "type": n.type if n else c.from_type,
+            "color": n.color if n else c.from_color,
+            "grams": n.grams if n else None,
+            "change": c,
+        }
+        for n, c in pair_changes(needs, changes)
+    ]
+
+
+# Auswahl je Filament im Auftragsformular; sonst steht dort die ID einer Spule
+LIKE_MODEL, KEEP_CHANGE, OTHER_FILAMENT = "vorlage", "bisher", "anders"
+
+
+def _filament_choices(
+    filament_von: Annotated[list[str], Form()] = [],  # noqa: B006
+    filament_wahl: Annotated[list[str], Form()] = [],  # noqa: B006
+    filament_material: Annotated[list[str], Form()] = [],  # noqa: B006
+    filament_farbe: Annotated[list[str], Form()] = [],  # noqa: B006
+) -> list[tuple[str, str, str, str]]:
+    """Filamentzeilen eines Auftragsformulars: Filament der Vorlage, Auswahl, eigenes Material, eigene Farbe."""
+    if not len(filament_von) == len(filament_wahl) == len(filament_material) == len(filament_farbe):
+        raise HTTPException(400, "Unvollständige Angaben zum Filament")
+    return list(zip(filament_von, filament_wahl, filament_material, filament_farbe))
+
+
+FilamentChoices = Annotated[list[tuple[str, str, str, str]], Depends(_filament_choices)]
+
+
+def _parse_changes(session: Session, choices: list[tuple[str, str, str, str]], rows: list[dict]) -> list[Change]:
+    """Gewünschte Abweichungen aus dem Formular; rows: bisherige Zeilen, um unveränderte zu übernehmen."""
+    current = {row["from"]: row["change"] for row in rows}
+    changes = []
+    for source, choice, material, color in choices:
+        from_type, _, from_color = source.partition("|")
+        if from_color and not re.fullmatch(r"#[0-9A-F]{6}", from_color):
+            raise HTTPException(400, "Ungültige Farbe")
+        if choice == LIKE_MODEL:
+            continue
+        if choice == KEEP_CHANGE:
+            if current.get(source):
+                changes.append(current[source])
+            continue
+        if choice == OTHER_FILAMENT:
+            if color and color not in COLOR_GROUPS:
+                raise HTTPException(400, "Unbekannte Farbe")
+            change = Change(from_type, from_color, join_filaments([material]) or from_type, COLOR_GROUPS.get(color, ""))
+        else:
+            spool = session.get(Spool, int(choice)) if choice.isdecimal() else None
+            if spool is None:
+                raise HTTPException(400, "Diese Spule gibt es nicht mehr")
+            change = Change(from_type, from_color, spool.material, spool.color, spool.color_name)
+        if (change.type, change.color) != (from_type, from_color):
+            changes.append(change)
+    return changes
 
 
 def _get_editable_job(session: Session, job_id: int, request: Request) -> PrintJob:
@@ -2132,7 +2229,7 @@ def _get_editable_job(session: Session, job_id: int, request: Request) -> PrintJ
     if job is None or not _can_see(request, job.model):
         raise HTTPException(404, "Diesen Druckauftrag gibt es nicht mehr")
     if not _can_edit_job(request, job):
-        raise HTTPException(403, "Nur wer den Auftrag oder den Drucker angelegt hat und Admins dürfen ihn ändern")
+        raise HTTPException(403, "Ändern dürfen den Auftrag Producer und Admins, und wer ihn erteilt hat, bis er eingeplant ist")
     return job
 
 
@@ -2140,6 +2237,7 @@ def _parse_job(session: Session, raw: str, request: Request, model: Model) -> Pr
     """Der Auftrag, den ein Druck erledigt; leer = Druck ohne Auftrag."""
     if not raw:
         return None
+    _require_producer(request)
     job = _get_editable_job(session, int(raw) if raw.isdecimal() else 0, request)
     if job.model_id != model.id:
         raise HTTPException(400, "Der Druckauftrag gehört zu einem anderen Modell")
@@ -2150,7 +2248,7 @@ def _finish_job(session: Session, job: PrintJob | None, entry: Print) -> None:
     """Drucker ins Protokoll übernehmen; nach einem Fehldruck bleibt der Auftrag offen."""
     if job is None:
         return
-    entry.printer_id = job.printer_id
+    entry.printer_id = job.printer_id or entry.printer_id
     if entry.result != "fehl":
         session.delete(job)
 
@@ -2158,28 +2256,30 @@ def _finish_job(session: Session, job: PrintJob | None, entry: Print) -> None:
 def _only_job(request: Request, model: Model) -> PrintJob | None:
     """Der einzige offene Auftrag des Modells, falls ihn der Benutzer erledigen darf."""
     job = model.jobs[0] if len(model.jobs) == 1 else None
-    return job if job is not None and _can_edit_job(request, job) else None
+    return job if job is not None and _can_produce(request) and _can_see(request, job.model) else None
 
 
 @app.get("/drucker", response_class=HTMLResponse)
 def printers_page(request: Request, session: DbSession):
     printers = _printers(session)
+    new_jobs = _new_jobs(session, request)
     queues = {p.id: _visible_jobs(request, p) for p in printers}
-    models = {j.model for jobs in queues.values() for j in jobs}
-    needs = {m.id: model_needs(m) for m in models}
-    spools = _usable(_spools(session))
+    jobs = [*new_jobs, *(j for queue in queues.values() for j in queue)]
+    models = {j.model for j in jobs}
     return templates.TemplateResponse(
         request,
         "printers.html",
         {
             "printers": printers,
+            "new_jobs": new_jobs,
             "queues": queues,
+            "job_rows": {j.id: _job_rows(model_needs(j.model), job_changes(j)) for j in jobs},
             "previews": {m.id for m in models if _has_preview(m)},
             "primary_3mf": {m.id: _primary_3mf(m) for m in models},
-            "spools": spools,
+            "spools": _usable(_spools(session)),
             # Ohne zugeordnete Spulen gibt es nichts zu vergleichen
             "missing": {
-                j.id: missing_in_changer(needs[j.model_id], p.spools) for p in printers if p.spools for j in queues[p.id]
+                j.id: missing_in_changer(job_needs(j), p.spools) for p in printers if p.spools for j in queues[p.id]
             },
             "printer": None,
             "today": date.today().isoformat(),
@@ -2195,6 +2295,7 @@ def add_printer(
     type: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
 ):
+    _require_producer(request)
     printer = Printer(created_by_id=_viewer_id(request))
     _fill_printer(printer, name, type, note)
     session.add(printer)
@@ -2225,7 +2326,15 @@ def update_printer(
 
 @app.post("/drucker/{printer_id}/loeschen")
 def delete_printer(printer_id: int, request: Request, session: DbSession):
-    session.delete(_get_editable_printer(session, printer_id, request))
+    """Drucker löschen; seine offenen Aufträge sind danach wieder neu und lassen sich anders einplanen."""
+    printer = _get_editable_printer(session, printer_id, request)
+    position = _next_position(session, None)
+    for job in list(printer.jobs):
+        job.printer = None
+        job.position = position
+        position += 1
+    session.flush()
+    session.delete(printer)
     session.commit()
     return RedirectResponse("/drucker", status_code=303)
 
@@ -2258,12 +2367,14 @@ def add_job(
     model_id: int,
     request: Request,
     session: DbSession,
-    printer_id: Annotated[int, Form()],
+    filament: FilamentChoices,
     note: Annotated[str, Form()] = "",
 ):
-    """Vorlage als Druckauftrag hinzufügen: darf jeder, der das Modell sieht."""
+    """Druck beim Producer beauftragen: darf jeder, der das Modell sieht."""
     model = _get_model(session, model_id, request)
-    _add_job(session, request, _get_printer(session, printer_id), model, note)
+    if not _can_order(request, model):
+        raise HTTPException(403, "Private Modelle sieht der Producer nicht. Bitte erst für alle sichtbar machen.")
+    _add_job(session, request, model, note, _parse_changes(session, filament, []))
     session.commit()
     return RedirectResponse(f"/models/{model.id}#auftraege", status_code=303)
 
@@ -2272,16 +2383,17 @@ class JobsBody(BaseModel):
     ids: list[int]
 
 
-@app.post("/api/drucker/{printer_id}/auftraege")
-def api_add_jobs(printer_id: int, body: JobsBody, session: DbSession, request: Request):
-    """Mehrere Vorlagen auf einmal hinzufügen, in der Reihenfolge der Auswahl."""
-    printer = _get_printer(session, printer_id)
+@app.post("/api/auftraege")
+def api_add_jobs(body: JobsBody, session: DbSession, request: Request):
+    """Mehrere Vorlagen auf einmal beauftragen, in der Reihenfolge der Auswahl."""
     models = {m.id: m for m in session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()}
-    for model_id in dict.fromkeys(body.ids):
-        if model_id in models:
-            _add_job(session, request, printer, models[model_id])
+    chosen = [models[i] for i in dict.fromkeys(body.ids) if i in models]
+    if not all(_can_order(request, m) for m in chosen):
+        raise HTTPException(403, "Private Modelle sieht der Producer nicht. Bitte erst für alle sichtbar machen.")
+    for model in chosen:
+        _add_job(session, request, model)
     session.commit()
-    return {"added": len(models)}
+    return {"added": len(chosen)}
 
 
 @app.post("/auftraege/{job_id}/bearbeiten")
@@ -2289,15 +2401,24 @@ def update_job(
     job_id: int,
     request: Request,
     session: DbSession,
-    printer_id: Annotated[int, Form()],
+    sent: Annotated[set[str], Depends(_sent_fields)],
+    filament: FilamentChoices,
+    printer_id: Annotated[str, Form()] = "",
     note: Annotated[str, Form()] = "",
 ):
+    """Auftrag ändern oder auf einem Drucker einplanen (leer = wieder neu); nicht mitgeschickte Felder bleiben."""
     job = _get_editable_job(session, job_id, request)
-    printer = _get_printer(session, printer_id)
-    if printer.id != job.printer_id:
-        job.position = _next_position(session, printer)
-        job.printer = printer
-    job.note = note.strip()
+    if "printer_id" in sent:
+        _require_producer(request)
+        target = _parse_printer(session, printer_id)
+        if target != job.printer_id:
+            job.position = _next_position(session, target)
+            job.printer_id = target
+    if "note" in sent:
+        job.note = note.strip()
+    if "filament_wahl" in sent:
+        rows = _job_rows(model_needs(job.model), job_changes(job))
+        job.filament_changes = dump_changes(_parse_changes(session, filament, rows))
     session.commit()
     return RedirectResponse(f"/drucker#auftrag-{job.id}", status_code=303)
 
@@ -2305,9 +2426,12 @@ def update_job(
 @app.post("/auftraege/{job_id}/verschieben")
 def move_job(job_id: int, request: Request, session: DbSession, richtung: Annotated[str, Form()] = ""):
     """Einen Platz nach vorn („hoch“) oder nach hinten („runter“)."""
+    _require_producer(request)
     job = _get_editable_job(session, job_id, request)
     if richtung not in ("hoch", "runter"):
         raise HTTPException(400, "Unbekannte Richtung")
+    if job.printer is None:
+        raise HTTPException(400, "Der Auftrag ist noch auf keinem Drucker eingeplant")
     jobs = _visible_jobs(request, job.printer)
     index = jobs.index(job) + (-1 if richtung == "hoch" else 1)
     if 0 <= index < len(jobs):
@@ -2320,7 +2444,9 @@ def move_job(job_id: int, request: Request, session: DbSession, richtung: Annota
 @app.post("/auftraege/{job_id}/loeschen")
 def delete_job(job_id: int, request: Request, session: DbSession, zurueck: Annotated[str, Form()] = ""):
     job = _get_editable_job(session, job_id, request)
-    target = f"/models/{job.model_id}#auftraege" if zurueck == "modell" else f"/drucker#drucker-{job.printer_id}"
+    target = f"/drucker#drucker-{job.printer_id}" if job.printer_id else "/drucker"
+    if zurueck == "modell":
+        target = f"/models/{job.model_id}#auftraege"
     session.delete(job)
     session.commit()
     return RedirectResponse(target, status_code=303)
@@ -2439,7 +2565,7 @@ def _users_page(request: Request, session: Session, error: str | None = None, ms
     return templates.TemplateResponse(
         request,
         "users.html",
-        {"users": users, "error": error, "msg": msg, "form": form or {}, "first_user": not users},
+        {"users": users, "error": error, "msg": msg, "form": form or {}, "first_user": not users, "roles": ROLES},
         status_code=status,
     )
 
@@ -2456,19 +2582,25 @@ def add_user(
     session: DbSession,
     username: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
-    is_admin: Annotated[str, Form()] = "",
+    rolle: Annotated[str, Form()] = "benutzer",
 ):
     _require_admin(request)
     first_user = user_count(session) == 0
+    _check_role(rolle)
     error = validate_new_user(session, username, password)
     if error:
-        form = {"username": username, "is_admin": bool(is_admin)}
+        form = {"username": username, "role": rolle}
         return _users_page(request, session, error=error, form=form, status=400)
-    user = create_user(session, username, password, is_admin=bool(is_admin) or first_user)
+    user = create_user(session, username, password, "admin" if first_user else rolle)
     if first_user:
         # Wer den ersten Benutzer anlegt, wird gleich damit angemeldet
         return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.username}“ angelegt."))
     return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.username}“ angelegt."), status_code=303)
+
+
+def _check_role(role: str) -> None:
+    if role not in ROLES:
+        raise HTTPException(400, "Unbekannte Rolle")
 
 
 def _get_user(session: Session, user_id: int) -> User:
@@ -2492,18 +2624,18 @@ def set_user_password(request: Request, user_id: int, session: DbSession, passwo
     return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.username}“ geändert."), status_code=303)
 
 
-@app.post("/benutzer/{user_id}/admin", response_class=HTMLResponse)
-def toggle_admin(request: Request, user_id: int, session: DbSession):
+@app.post("/benutzer/{user_id}/rolle", response_class=HTMLResponse)
+def change_role(request: Request, user_id: int, session: DbSession, rolle: Annotated[str, Form()] = ""):
     _require_admin(request)
     user = _get_user(session, user_id)
+    _check_role(rolle)
     if request.state.user is not None and request.state.user.id == user.id:
-        return _users_page(request, session, error="Du kannst dir die Admin-Rechte nicht selbst nehmen.", status=400)
-    if user.is_admin and admin_count(session) <= 1:
+        return _users_page(request, session, error="Du kannst deine eigene Rolle nicht ändern.", status=400)
+    if user.is_admin and rolle != "admin" and admin_count(session) <= 1:
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
-    user.is_admin = not user.is_admin
+    set_role(user, rolle)
     session.commit()
-    state = "ist jetzt Admin" if user.is_admin else "ist kein Admin mehr"
-    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ {state}."), status_code=303)
+    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ ist jetzt {user.role_label}."), status_code=303)
 
 
 @app.post("/benutzer/{user_id}/delete", response_class=HTMLResponse)
