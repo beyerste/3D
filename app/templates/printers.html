@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Drucker – 3D-Druckvorlagen{% endblock %}
-{% from "_filament_rows.html" import filament_rows, material_list with context %}
+{% from "_filament_rows.html" import filament_rows, material_list, producer_select with context %}
 {% macro job_row(job, first, last) %}
 {% set model = job.model %}
 {% set grams = model.grams_manual or model.grams_total %}
@@ -10,23 +10,23 @@
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
     <div class="meta">
       {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
-      <span class="muted small">{% if grams %}ca. {{ grams|grams }} · {% endif %}{{ "von " ~ job.user.username ~ " " if job.user }}am {{ job.created_at.strftime("%d.%m.%Y") }}</span>
+      <span class="muted small">{% if grams %}ca. {{ grams|grams }} · {% endif %}{{ "von " ~ job.user.username ~ " " if job.user }}am {{ job.created_at.strftime("%d.%m.%Y") }}{% if job.producer and not can_manage_job(request, job) %} · Producer: {{ job.producer.username }}{% endif %}</span>
     </div>
     <p class="job-needs small">{% for row in job_rows[job.id] %}{% set c = row.change %}{% if c or row.type or row.color %}<span class="use">{% if (c or row).color %}<span class="color-dot" style="background: {{ (c or row).color }}"></span>{% endif %}<span>{% if c %}<strong>{{ c.label }}</strong>{% else %}{{ row.label }}{% endif %}{% if row.grams %} {{ row.grams|grams }}{% endif %}{% if c and (row.type or row.color) %} statt {{ row.label }}{% endif %}</span></span>{% endif %}{% endfor %}</p>
     {% if missing.get(job.id) %}<p class="small"><span class="usage-problem">nicht im Filamentwechsler: {{ missing[job.id]|join(", ") }}</span></p>{% endif %}
     {% if job.note %}<p class="print-note">{{ job.note }}</p>{% endif %}
     <div class="actions">
       {% if primary_3mf[model.id] %}<button type="button" class="button small secondary" data-bambu-file="{{ primary_3mf[model.id].id }}">In Bambu Studio öffnen</button>{% endif %}
-      {% if can_produce(request) and job.printer %}
+      {% if can_manage_job(request, job) and job.printer %}
       <form method="post" action="/models/{{ model.id }}/gedruckt">
         <input type="hidden" name="printed_on" value="{{ today }}" data-today>
         <button type="submit" name="auftrag" value="{{ job.id }}" class="button small" title="Trägt den Druck ein, zieht das Filament ab und erledigt den Auftrag">Gedruckt</button>
       </form>
-      {% elif can_produce(request) and printers %}
+      {% elif can_manage_job(request, job) and own_printers %}
       <form method="post" action="/auftraege/{{ job.id }}/bearbeiten" class="job-new">
         <select name="printer_id" aria-label="Drucker" required>
-          {% if printers|length > 1 %}<option value="">Drucker wählen …</option>{% endif %}
-          {% for p in printers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          {% if own_printers|length > 1 %}<option value="">Drucker wählen …</option>{% endif %}
+          {% for p in own_printers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
         </select>
         <button type="submit" class="button small">Einplanen</button>
       </form>
@@ -39,22 +39,23 @@
           {% if job.printer %}
           <label>Drucker
             <select name="printer_id">
-              {% for p in printers %}<option value="{{ p.id }}" {% if p.id == job.printer_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+              {% for p in own_printers %}<option value="{{ p.id }}" {% if p.id == job.printer_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
               <option value="">zurück zu den neuen Aufträgen</option>
             </select>
           </label>
+          {% else %}{{ producer_select(producers[model.id], job.producer_id) }}
           {% endif %}
           <label>Notiz
             <input type="text" name="note" maxlength="500" value="{{ job.note }}">
           </label>
           <button type="submit" class="button small">Speichern</button>
         </form>
-        <form method="post" action="/auftraege/{{ job.id }}/loeschen"><button type="submit" class="button small danger">{{ "Auftrag entfernen" if can_produce(request) else "Auftrag zurückziehen" }}</button></form>
+        <form method="post" action="/auftraege/{{ job.id }}/loeschen"><button type="submit" class="button small danger">{{ "Auftrag entfernen" if can_manage_job(request, job) else "Auftrag zurückziehen" }}</button></form>
       </details>
       {% endif %}
     </div>
   </div>
-  {% if can_produce(request) and job.printer and not (first and last) %}
+  {% if can_manage_job(request, job) and job.printer and not (first and last) %}
   <form method="post" action="/auftraege/{{ job.id }}/verschieben" class="job-move">
     <button type="submit" name="richtung" value="hoch" class="button small secondary" aria-label="Nach oben" title="Früher drucken"{% if first %} disabled{% endif %}>↑</button>
     <button type="submit" name="richtung" value="runter" class="button small secondary" aria-label="Nach unten" title="Später drucken"{% if last %} disabled{% endif %}>↓</button>
@@ -65,11 +66,12 @@
 {% block content %}
 {% set producer = can_produce(request) %}
 <h1>Drucker <span class="muted">({{ printers|length }})</span></h1>
-<p class="muted">Druckaufträge erstellst du auf der Seite einer Vorlage oder in der Übersicht über „Auswählen“ für mehrere auf einmal. {{ "Neue Aufträge planst du hier auf einem Drucker ein." if producer else "Der Producer plant sie auf einem Drucker ein." }}</p>
+<p class="muted">Druckaufträge erstellst du auf der Seite einer Vorlage oder in der Übersicht über „Auswählen“ für mehrere auf einmal. {{ "Aufträge an dich planst du hier auf einem deiner Drucker ein." if producer else "Der Producer plant sie auf einem seiner Drucker ein." }}</p>
 {% if new_jobs %}
 {{ material_list() }}
 <section class="panel printer" id="neue-auftraege">
   <h2>Neue Aufträge <span class="muted">({{ new_jobs|length }})</span></h2>
+  {% if producer and not own_printers %}<p class="notice">Zum Einplanen brauchst du einen eigenen Drucker. <a href="#neuer-drucker">Drucker hinzufügen</a></p>{% endif %}
   <ol class="job-list">{% for job in new_jobs %}{{ job_row(job, true, true) }}{% endfor %}</ol>
 </section>
 {% elif producer and job_rows %}{{ material_list() }}
@@ -77,10 +79,12 @@
 {% if not printers %}<p class="empty">Noch kein Drucker angelegt.</p>{% endif %}
 {% for p in printers %}
 {% set jobs = queues[p.id] %}
+{% set mine = owns(request, p.created_by_id) %}
+{% set editable = can_edit_printer(request, p) %}
 <section class="panel printer" id="drucker-{{ p.id }}">
   <div class="title-row">
     <h2>{{ p.name }}{% if p.type and p.type != p.name %} <span class="muted small">{{ p.type }}</span>{% endif %}</h2>
-    <span class="small">{{ jobs|length }} {{ "Auftrag" if jobs|length == 1 else "Aufträge" }}{% if producer %} · <a href="/drucker/{{ p.id }}/bearbeiten">Bearbeiten</a>{% endif %}</span>
+    <span class="small">{% if mine %}{{ jobs|length }} {{ "Auftrag" if jobs|length == 1 else "Aufträge" }}{% elif p.created_by %}<span class="muted">von {{ p.created_by.username }}</span>{% endif %}{% if editable %} · <a href="/drucker/{{ p.id }}/bearbeiten">Bearbeiten</a>{% endif %}</span>
   </div>
   {% if p.note %}<p class="print-note muted">{{ p.note }}</p>{% endif %}
   {% if spools or p.spools %}
@@ -88,10 +92,10 @@
     <strong class="small">Filamentwechsler</strong>
     {% for s in p.spools %}
     <span class="changer-spool small"><span class="color-dot" style="background: {{ s.color }}"></span> <a href="/filament#spule-{{ s.id }}">{{ s.label }}</a> <span class="muted">noch {{ s.remaining_grams|grams }}</span>
-      {% if producer %}<form method="post" action="/drucker/{{ p.id }}/spulen/{{ s.id }}/entfernen" class="inline-form"><button type="submit" class="linklike" aria-label="{{ s.label }} herausnehmen" title="Herausnehmen">×</button></form>{% endif %}</span>
+      {% if editable %}<form method="post" action="/drucker/{{ p.id }}/spulen/{{ s.id }}/entfernen" class="inline-form"><button type="submit" class="linklike" aria-label="{{ s.label }} herausnehmen" title="Herausnehmen">×</button></form>{% endif %}</span>
     {% else %}<span class="muted small">keine Spulen zugeordnet</span>
     {% endfor %}
-    {% if producer %}
+    {% if editable %}
     <form method="post" action="/drucker/{{ p.id }}/spulen" class="job-new">
       <select name="spool_id" aria-label="Spule" required>
         <option value="">Spule einlegen …</option>
@@ -104,7 +108,7 @@
   {% endif %}
   {% if jobs %}
   <ol class="job-list">{% for job in jobs %}{{ job_row(job, loop.first, loop.last) }}{% endfor %}</ol>
-  {% else %}
+  {% elif mine %}
   <p class="muted">Keine offenen Aufträge.</p>
   {% endif %}
 </section>

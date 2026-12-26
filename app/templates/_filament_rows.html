@@ -29,3 +29,12 @@
 {% endmacro %}
 {% macro material_list() %}<datalist id="job-materials">{% for m in ("PLA", "PLA MATTE", "PETG", "PETG-CF", "ABS", "ASA", "TPU", "PA", "PC") %}<option value="{{ m }}">{% endfor %}</datalist>{% endmacro %}
 {% macro change_lines(changes) %}{% for c in changes %}<p class="job-change small">{% if c.color %}<span class="color-dot" style="background: {{ c.color }}"></span> {% endif %}<strong>{{ c.label }}</strong>{% if c.from_type or c.from_color %} <span class="muted">statt {{ c.from_label }}</span>{% endif %}</p>{% endfor %}{% endmacro %}
+{# Auswahl des Producers; nur einer: schon gewählt #}
+{% macro producer_select(producers, chosen) %}{% if producers %}
+<label>Producer
+  <select name="producer_id" required>
+    {% if producers|length > 1 and not chosen %}<option value="">Producer wählen …</option>{% endif %}
+    {% for u in producers %}<option value="{{ u.id }}" {% if u.id == chosen %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}{% endmacro %}

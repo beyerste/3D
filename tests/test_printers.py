@@ -10,15 +10,19 @@ from tests.test_rights import clients, create  # noqa: F401
 from tests.test_spools import add_spool, remaining
 
 
+ADMIN, ANNA, BEN = 1, 2, 3  # Benutzer-IDs aus clients
+
+
 def add_printer(client, name="P1S", **data):
     r = client.post("/drucker", data={"name": name, **data}, follow_redirects=False)
     assert r.status_code == 303, r.text
     return int(r.headers["location"].rsplit("-", 1)[1])
 
 
-def order(client, mid, note="", **filaments):
-    """Druckauftrag erteilen; er ist danach neu und noch auf keinem Drucker."""
-    r = client.post(f"/models/{mid}/auftraege", data={"note": note, **filaments}, follow_redirects=False)
+def order(client, mid, note="", producer="", **filaments):
+    """Druckauftrag erteilen; er ist danach neu und noch auf keinem Drucker. Ohne producer: der einzige, den es gibt."""
+    data = {"note": note, "producer_id": producer, **filaments}
+    r = client.post(f"/models/{mid}/auftraege", data=data, follow_redirects=False)
     assert r.status_code == 303, r.text
     return max(int(i) for i in re.findall(r"#auftrag-(\d+)", client.get(f"/models/{mid}").text))
 
@@ -126,7 +130,7 @@ def test_question_keeps_job_until_answered(clients):
 
 def test_rights_and_private_models(clients):
     admin, anna, ben = clients
-    pid = add_printer(admin)
+    pid = add_printer(anna)
     public, secret = create(anna, "Offen"), create(anna, "Geheim")
     anna.post("/api/models/bulk", json={"ids": [secret], "private": True})
     bens, hidden, annas = order(ben, public), add_job(anna, secret, pid), add_job(anna, public, pid)
@@ -135,25 +139,21 @@ def test_rights_and_private_models(clients):
     ben.post(f"/auftraege/{bens}/bearbeiten", data={"note": "eilig"})
     assert "eilig" in anna.get("/drucker").text
     plan(anna, bens, pid)
-    plan(anna, hidden, pid)
     assert ben.post(f"/auftraege/{bens}/bearbeiten", data={"note": "zu spät"}).status_code == 403
     assert ben.post(f"/auftraege/{bens}/loeschen").status_code == 403
+    # Jeder sieht nur, was er beauftragt hat oder drucken soll, auch der Admin
     assert queue(anna, pid) == [hidden, annas, bens]
-    assert queue(ben, pid) == queue(admin, pid) == [annas, bens]
+    assert (queue(ben, pid), queue(admin, pid)) == ([bens], [])
+    assert "Druckauftrag</a>" not in admin.get(f"/models/{public}").text
     assert ben.post(f"/models/{secret}/auftraege").status_code == 404
-    assert ben.post(f"/auftraege/{hidden}/loeschen").status_code == 404
-    for action in ("loeschen", "verschieben"):
-        assert ben.post(f"/auftraege/{annas}/{action}", data={"richtung": "hoch"}).status_code == 403
-    assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": annas}).status_code == 403
+    for client in (admin, ben):
+        for action in ("loeschen", "verschieben", "bearbeiten"):
+            assert client.post(f"/auftraege/{annas}/{action}", data={"richtung": "hoch"}).status_code == 404
+        assert client.post(f"/models/{public}/gedruckt", data={"auftrag": annas}).status_code == 404
     assert ben.post(f"/models/{public}/gedruckt", data={"auftrag": ""}).status_code == 200
     assert anna.post(f"/models/{secret}/gedruckt", data={"auftrag": annas}).status_code == 400
-    # Der versteckte Auftrag dazwischen stört das Umsortieren nicht
     anna.post(f"/auftraege/{hidden}/verschieben", data={"richtung": "runter"})
     assert queue(anna, pid) == [annas, hidden, bens]
-    admin.post(f"/auftraege/{bens}/verschieben", data={"richtung": "hoch"})
-    assert queue(ben, pid) == [bens, annas]
-    admin.post(f"/auftraege/{annas}/loeschen")
-    assert queue(ben, pid) == [bens]
 
 
 def test_bulk_trash_merge_and_user_delete(clients):
@@ -273,7 +273,7 @@ def test_open_jobs_in_menu(clients):
     anna.post("/api/models/bulk", json={"ids": [secret], "private": True})
     job = add_job(anna, public, one)
     add_job(anna, secret, two)
-    assert (badge(anna), badge(ben)) == ("2", "1")
+    assert (badge(anna), badge(ben)) == ("2", None)  # Ben hat nichts beauftragt
     anna.post(f"/models/{public}/gedruckt", data={"auftrag": job})
     assert (badge(anna), badge(ben)) == ("1", None)
     anna.post(f"/models/{secret}/delete")
@@ -282,23 +282,59 @@ def test_open_jobs_in_menu(clients):
 
 def test_order_goes_to_producer(clients):
     admin, anna, ben = clients
-    pid, mid = add_printer(admin, "Keller"), create(ben, "Halter")
-    page = ben.get(f"/models/{mid}").text
-    assert "An den Producer schicken" in page and 'name="printer_id">' not in page.split('id="auftraege"')[1].split("</section>")[0]
-    first, second = order(ben, mid, "2 Stück"), order(ben, mid)
-    assert inbox(anna) == inbox(admin) == inbox(ben) == [first, second] and queue(anna, pid) == []
-    assert "noch nicht eingeplant" in ben.get(f"/models/{mid}").text
+    keller, werkstatt, mid = add_printer(anna, "Keller"), add_printer(admin, "Werkstatt"), create(ben, "Halter")
+    form = ben.get(f"/models/{mid}").text.split('id="auftraege"')[1].split("</section>")[0]
+    assert "Producer wählen" in form and ">anna</option>" in form and ">admin</option>" in form and ">ben<" not in form
+    assert ben.post(f"/models/{mid}/auftraege").status_code == 400  # zwei zur Auswahl, keiner gewählt
+    assert ben.post(f"/models/{mid}/auftraege", data={"producer_id": BEN}).status_code == 400
+    job, other = order(ben, mid, "2 Stück", ANNA), order(ben, mid, producer=ADMIN)
+    assert (inbox(anna), inbox(admin), inbox(ben)) == ([job], [other], [job, other])
+    assert "bei anna, noch nicht eingeplant" in ben.get(f"/models/{mid}").text
     assert "Einplanen" in anna.get("/drucker").text and "Einplanen" not in ben.get("/drucker").text
-    assert "davon 2 neu" in anna.get("/tags").text
-    # Anna darf einplanen, obwohl der Drucker vom Admin ist, und auch zurücklegen
-    plan(anna, first, pid)
-    assert (inbox(anna), queue(anna, pid)) == ([second], [first])
-    assert "eingeplant auf Keller" in ben.get(f"/models/{mid}").text and "2 Stück" in ben.get("/drucker").text
-    plan(anna, first, "")
-    assert (inbox(anna), queue(anna, pid)) == ([second, first], [])
-    assert anna.post(f"/auftraege/{first}/verschieben", data={"richtung": "hoch"}).status_code == 400
-    ben.post(f"/auftraege/{second}/loeschen", data={"zurueck": "modell"})
-    assert inbox(ben) == [first]
+    assert "davon 1 neu" in anna.get("/tags").text
+    # Nur auf eigenen Druckern, auch wenn der Admin fremde bearbeiten darf
+    assert anna.post(f"/auftraege/{job}/bearbeiten", data={"printer_id": werkstatt}).status_code == 403
+    assert admin.post(f"/auftraege/{other}/bearbeiten", data={"printer_id": keller}).status_code == 403
+    assert f'<option value="{werkstatt}">' not in anna.get("/drucker").text
+    plan(anna, job, keller)
+    assert (inbox(anna), queue(anna, keller), queue(ben, keller), queue(admin, keller)) == ([], [job], [job], [])
+    assert "bei anna, eingeplant auf Keller" in ben.get(f"/models/{mid}").text
+    assert anna.post(f"/auftraege/{job}/bearbeiten", data={"producer_id": ADMIN}).status_code == 400
+    plan(anna, job, "")
+    assert anna.post(f"/auftraege/{job}/verschieben", data={"richtung": "hoch"}).status_code == 400
+    # Weitergeben, solange nichts eingeplant ist
+    anna.post(f"/auftraege/{job}/bearbeiten", data={"producer_id": ADMIN})
+    assert (inbox(anna), sorted(inbox(admin))) == ([], [job, other])
+    ben.post(f"/auftraege/{other}/bearbeiten", data={"producer_id": ANNA})
+    assert (inbox(anna), inbox(admin)) == ([other], [job])
+    ben.post(f"/auftraege/{other}/loeschen", data={"zurueck": "modell"})
+    assert inbox(ben) == [job]
+    assert ben.post("/api/auftraege", json={"ids": [mid], "producer_id": ANNA}).json() == {"added": 1}
+    assert len(inbox(anna)) == 1
+
+
+def test_printer_changes_owner(clients):
+    admin, anna, ben = clients
+    pid, mid = add_printer(admin, "Keller"), create(ben, "Halter")
+    job = order(ben, mid, producer=ADMIN)
+    plan(admin, job, pid)
+    assert "Gehört" in admin.get(f"/drucker/{pid}/bearbeiten").text
+    assert anna.get(f"/drucker/{pid}/bearbeiten").status_code == 403
+    assert admin.post(f"/drucker/{pid}/bearbeiten", data={"name": "Keller", "besitzer": BEN}).status_code == 400
+    admin.post(f"/drucker/{pid}/bearbeiten", data={"name": "Keller", "besitzer": ANNA})
+    assert (queue(anna, pid), queue(admin, pid)) == ([job], [])
+    # Ohne Producer-Rolle geht alles an den Admin
+    assert anna.post(f"/drucker/{pid}/bearbeiten", data={"name": "Keller", "besitzer": ANNA}).status_code == 200
+    admin.post(f"/benutzer/{ANNA}/rolle", data={"rolle": "benutzer"})
+    assert (queue(anna, pid), queue(admin, pid)) == ([], [job])
+
+
+def test_admins_print_without_producer(clients):
+    admin, _, ben = clients
+    admin.post(f"/benutzer/{ANNA}/rolle", data={"rolle": "benutzer"})
+    job = order(ben, create(ben, "Halter"))
+    assert inbox(admin) == [job]
+    assert "brauchst du einen eigenen Drucker" in admin.get("/drucker").text
 
 
 def test_private_model_needs_producer(clients):
@@ -306,10 +342,11 @@ def test_private_model_needs_producer(clients):
     bens, annas, public = create(ben, "Bens"), create(anna, "Annas"), create(ben, "Offen")
     ben.post("/api/models/bulk", json={"ids": [bens], "private": True})
     anna.post("/api/models/bulk", json={"ids": [annas], "private": True})
-    assert "An den Producer schicken" not in ben.get(f"/models/{bens}").text
+    assert "Druckauftrag erstellen" not in ben.get(f"/models/{bens}").text
     assert ben.post(f"/models/{bens}/auftraege").status_code == 403
     assert ben.post("/api/auftraege", json={"ids": [public, bens]}).status_code == 403
     assert inbox(ben) == []
+    assert anna.post(f"/models/{annas}/auftraege", data={"producer_id": ADMIN}).status_code == 400
     job = order(anna, annas)
     assert inbox(anna) == [job] and inbox(ben) == []
 
@@ -379,10 +416,10 @@ def test_old_jobs_stay_on_their_printer(clients, tmp_path):
             CREATE INDEX ix_print_jobs_user_id ON print_jobs (user_id);
             ALTER TABLE users DROP COLUMN is_producer;
         """)
-    admin = clients[0]
-    assert queue(admin, pid) == [job] and "alte Notiz" in admin.get("/drucker").text
-    new = order(admin, mid)
-    assert inbox(admin) == [new]
+    # Anna hatte einen Drucker und ist deshalb jetzt Producer; ihr Auftrag bleibt bei ihr
+    assert queue(anna, pid) == [job] and "alte Notiz" in anna.get("/drucker").text
+    assert "Producer" in anna.get("/konto").text and "Producer" not in clients[2].get("/konto").text
+    assert inbox(anna) == [] and inbox(anna) != [order(anna, mid)]
     with sqlite3.connect(tmp_path / "db.sqlite3") as conn:
         assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'print_jobs_alt'").fetchone()
-        assert len(conn.execute("PRAGMA index_list(print_jobs)").fetchall()) == 3
+        assert len(conn.execute("PRAGMA index_list(print_jobs)").fetchall()) == 4

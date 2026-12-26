@@ -46,6 +46,10 @@ def _migrate_print_jobs(engine) -> None:
         columns = ", ".join(old)
         conn.execute(text(f"INSERT INTO print_jobs ({columns}) SELECT {columns} FROM print_jobs_alt"))
         conn.execute(text("DROP TABLE print_jobs_alt"))
+        # Bisher gehörten Aufträge zu einem Drucker, zuständig war also dessen Besitzer
+        conn.execute(text(
+            "UPDATE print_jobs SET producer_id = (SELECT created_by_id FROM printers WHERE printers.id = printer_id)"
+        ))
 
 
 def _migrate(engine) -> None:
@@ -60,6 +64,10 @@ def _migrate(engine) -> None:
     with engine.begin() as conn:
         if "is_producer" not in user_columns:
             conn.execute(text("ALTER TABLE users ADD COLUMN is_producer BOOLEAN NOT NULL DEFAULT 0"))
+            # Wer schon Drucker angelegt hat, verwaltet sie weiter
+            conn.execute(text(
+                "UPDATE users SET is_producer = 1 WHERE NOT is_admin AND id IN (SELECT created_by_id FROM printers)"
+            ))
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files (sha256)"))

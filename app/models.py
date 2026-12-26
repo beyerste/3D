@@ -251,7 +251,7 @@ class Print(Base):
 
 
 class Printer(Base):
-    """Ein 3D-Drucker mit seiner Warteschlange aus Druckaufträgen."""
+    """Ein 3D-Drucker mit seiner Warteschlange aus Druckaufträgen. Er gehört dem Producer created_by."""
 
     __tablename__ = "printers"
 
@@ -262,6 +262,7 @@ class Printer(Base):
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
+    created_by: Mapped["User | None"] = relationship(lazy="joined")
     jobs: Mapped[list["PrintJob"]] = relationship(
         back_populates="printer", order_by="PrintJob.position, PrintJob.id"
     )
@@ -270,7 +271,7 @@ class Printer(Base):
 
 
 class PrintJob(Base):
-    """Offener Druckauftrag. Er geht an die Producer, einer davon plant ihn auf einem Drucker ein.
+    """Offener Druckauftrag. Er geht an einen Producer, der ihn auf einem seiner Drucker einplant.
 
     Ist er gedruckt, wird daraus ein Eintrag im Druckprotokoll (Print).
     """
@@ -278,11 +279,13 @@ class PrintJob(Base):
     __tablename__ = "print_jobs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # Leer = neu, noch von keinem Producer eingeplant
+    # Leer = neu, vom Producer noch nicht eingeplant
     printer_id: Mapped[int | None] = mapped_column(ForeignKey("printers.id", ondelete="SET NULL"), index=True, default=None)
     model_id: Mapped[int] = mapped_column(ForeignKey("models.id", ondelete="CASCADE"), index=True)
     # Wer den Auftrag angelegt hat; leer ohne Anmeldung oder wenn der Benutzer gelöscht wurde
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
+    # Wer den Auftrag drucken soll; leer ohne Anmeldung, dann kümmern sich die Admins
+    producer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, default=None)
     position: Mapped[int] = mapped_column(Integer, default=0)  # Reihenfolge je Drucker, kleinste zuerst
     note: Mapped[str] = mapped_column(Text, default="")
     # JSON-Liste der gewünschten Abweichungen von der Vorlage, siehe spool_match.Change; leer = wie Vorlage
@@ -291,7 +294,8 @@ class PrintJob(Base):
 
     printer: Mapped[Printer | None] = relationship(back_populates="jobs")
     model: Mapped[Model] = relationship(back_populates="jobs")
-    user: Mapped["User | None"] = relationship(lazy="joined")
+    user: Mapped["User | None"] = relationship(foreign_keys=[user_id], lazy="joined")
+    producer: Mapped["User | None"] = relationship(foreign_keys=[producer_id], lazy="joined")
 
 
 class Spool(Base):

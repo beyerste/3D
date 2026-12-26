@@ -162,7 +162,11 @@
       <option value="0">für alle sichtbar</option>
     </select>
     {% endif %}
-    <button type="button" class="button secondary" id="bulk-jobs">Druckauftrag an Producer</button>
+    <select id="bulk-jobs" aria-label="Druckauftrag">
+      <option value="">Druckauftrag an …</option>
+      {% for u in producers %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}
+      {% if not request.state.auth_active %}<option value="0">Liste der neuen Aufträge</option>{% endif %}
+    </select>
     <button type="button" class="button secondary" id="bulk-merge">Zusammenführen …</button>
   </div>
   <div class="bulk-row" id="merge-panel" hidden>
@@ -273,8 +277,10 @@
       if (await send("/api/models/bulk", { ids: ids(), private: v === "1" })) location.reload();
     });
 
-    $("bulk-jobs").addEventListener("click", async () => {
-      if (await send("/api/auftraege", { ids: ids() })) location.href = "/drucker#neue-auftraege";
+    $("bulk-jobs").addEventListener("change", async (e) => {
+      const v = e.target.value;
+      if (!v) return;
+      if (await send("/api/auftraege", { ids: ids(), producer_id: Number(v) || null })) location.href = "/drucker#neue-auftraege";
     });
 
     $("bulk-merge").addEventListener("click", () => {

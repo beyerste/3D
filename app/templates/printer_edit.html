@@ -5,6 +5,14 @@
 <h1>Drucker bearbeiten</h1>
 <form method="post" action="/drucker/{{ printer.id }}/bearbeiten" class="form">
   {% include "_printer_fields.html" %}
+  {% if owners %}
+  <label>Gehört <span class="muted small">(offene Aufträge auf dem Drucker gehen beim Wechsel mit)</span>
+    <select name="besitzer">
+      {% if not printer.created_by_id %}<option value="">niemandem, die Admins verwalten ihn</option>{% endif %}
+      {% for u in owners %}<option value="{{ u.id }}" {% if u.id == printer.created_by_id %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
   <button type="submit">Speichern</button>
 </form>
 <details class="confirm print-delete">
