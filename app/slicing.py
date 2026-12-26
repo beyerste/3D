@@ -75,6 +75,7 @@ DENSITIES = {
 
 _SAFE_VALUE = re.compile(r"[\w.%+\-() ]{1,60}")
 _LOCKED_PLATE = re.compile(rb'(<metadata\s+key="locked"\s+value=)"true"')
+_EMPTY_FIRST_LAYER = "empty first layer"
 _VARIABLE_LAYERS = "metadata/layer_heights_profile.txt"
 
 
@@ -329,18 +330,27 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
             if process.get("support_style", "default") in ("default", "organic", "tree_organic"):
                 process["support_style"] = "tree_hybrid"
         (work / "maschine.json").write_text(json.dumps(machine))
-        (work / "prozess.json").write_text(json.dumps(process))
         for i, filament in enumerate(filaments):
             (work / f"filament{i}.json").write_text(json.dumps(filament))
         args = [
             # --no-check wirkt nur, wenn es vor --slice steht
-            command(), "--no-check", "--slice", "0", "--arrange", "1", "--ensure-on-bed", "--allow-newer-file",
+            command(), "--no-check", "--slice", "0", "--arrange", "1", "--allow-newer-file",
             "--allow-mix-temp", "--export-statistics",
             "--load-settings", f"{work}/maschine.json;{work}/prozess.json",
             "--load-filaments", ";".join(f"{work}/filament{i}.json" for i in range(len(filaments))),
             "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
         ]
-        code = _run(args, work, stop)
+        # In 3MF-Dateien darf ein Teil absichtlich ins Bett ragen; der untere Teil wird dann nicht gedruckt.
+        # Erst wenn die erste Schicht so leer bleibt, wird es aufs Bett gesetzt und zuletzt gestützt.
+        attempts = [(["--ensure-on-bed"], {}), (["--ensure-on-bed"], {"enable_support": "1"})]
+        if suffix == ".3mf":
+            attempts.insert(0, ([], {}))
+        for options, extra in attempts:
+            (work / "prozess.json").write_text(json.dumps({**process, **extra}))
+            (work / "result.json").unlink(missing_ok=True)
+            code = _run([args[0], *options, *args[1:]], work, stop)
+            if code == 0 or _EMPTY_FIRST_LAYER not in _error_text(work, code):
+                break
         if code == -signal.SIGTERM:
             raise Stopped  # der ganze Dienst wird beendet
         if code in (-9, 137):

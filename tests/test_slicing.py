@@ -443,3 +443,35 @@ def test_locked_plates_are_unlocked_in_copy(tmp_path):
     slicing._copy_without_settings(source, target)
     copied = zipfile.ZipFile(target).read("Metadata/model_settings.config").decode()
     assert copied == '<plate><metadata key="locked" value="false"/></plate>'
+
+
+@pytest.mark.parametrize("name,content,expected", [
+    ("teil.3mf", None, [(False, "0"), (True, "0"), (True, "1")]),
+    ("teil.stl", b"solid x", [(True, "0"), (True, "1")]),
+])
+def test_empty_first_layer_is_retried_on_bed_and_with_supports(client, monkeypatch, tmp_path, name, content, expected):
+    path = tmp_path / name
+    path.write_bytes(content or make_3mf({}))
+    tried = []
+    run = slicing._run
+
+    def fake_run(args, work, stop):
+        tried.append(("--ensure-on-bed" in args, json.loads((work / "prozess.json").read_text())["enable_support"]))
+        if len(tried) < len(expected):
+            (work / "result.json").write_text(json.dumps({"error_string": "Ball: One object has an empty first layer"}))
+            return 156
+        return run(args, work, stop)
+
+    monkeypatch.setattr(slicing, "_run", fake_run)
+    assert slicing.estimate(path).grams == 20
+    assert tried == expected
+
+
+def test_other_errors_are_not_retried(client, monkeypatch, tmp_path):
+    path = tmp_path / "teil.3mf"
+    path.write_bytes(make_3mf({}))
+    tried = []
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: tried.append(1) or 205)
+    with pytest.raises(slicing.SlicingError):
+        slicing.estimate(path)
+    assert len(tried) == 1
