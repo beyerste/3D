@@ -263,6 +263,13 @@ def _can_edit_job(request: Request, job: PrintJob) -> bool:
     return _can_edit_printer(request, job.printer) or (job.user_id is not None and job.user_id == _viewer_id(request))
 
 
+def _open_job_count(request: Request) -> int:
+    """Offene Druckaufträge aller Drucker, die der Benutzer sehen darf (Zahl im Menü)."""
+    with open_session() as session:
+        return session.scalar(select(func.count()).select_from(PrintJob).join(PrintJob.model).where(_visible(request))) or 0
+
+
+templates.env.globals["open_job_count"] = _open_job_count
 templates.env.globals["can_edit_printer"] = _can_edit_printer
 templates.env.globals["can_edit_job"] = _can_edit_job
 templates.env.globals["can_edit_print"] = _can_edit_print

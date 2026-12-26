@@ -146,6 +146,7 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 ## Drucker und Druckaufträge
 
 - Unter „Drucker“ (oben) lassen sich Drucker mit Name, Typ und Notiz anlegen. Jeder hat eine eigene Warteschlange.
+  Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind.
 - Auf der Seite einer Vorlage „Als Druckauftrag hinzufügen“ wählen, auf Wunsch mit Notiz. Mehrere auf einmal gehen in
   der Übersicht über „Auswählen“ → „Als Druckauftrag auf …“.
 - Jedem Drucker lassen sich die Spulen aus dem Filamentlager zuordnen, die in seinem Filamentwechsler liegen. Eine Spule
