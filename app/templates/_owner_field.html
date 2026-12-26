@@ -1,0 +1,9 @@
+{# Besitzer eines Druckers oder einer Spule; owners ist nur für Admins gefüllt #}
+{% macro owner_field(owners, current, hint) %}{% if owners %}
+<label>Gehört{% if hint %} <span class="muted small">({{ hint }})</span>{% endif %}
+  <select name="besitzer">
+    {% if not current %}<option value="">niemandem, die Admins kümmern sich</option>{% endif %}
+    {% for u in owners %}<option value="{{ u.id }}" {% if u.id == current %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}{% endmacro %}

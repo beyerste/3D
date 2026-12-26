@@ -259,3 +259,46 @@ def test_filter_hides_unmatching_empty_spools(clients):
 ])
 def test_color_group(color, group):
     assert color_group(color) == group
+
+
+def test_spools_belong_to_producer(clients):
+    admin, anna, ben = clients
+    annas, admins = add_spool(anna), add_spool(admin, color_name="Kirsch", color="#ff0101")
+    given = add_spool(admin, color_name="Mais", color="#ffff00", besitzer="2")
+    page = ben.get("/filament").text
+    assert "gehört anna" in page and "gehört admin" in page and "/bearbeiten" not in page
+    page = ben.get("/filament?producer=2&material=PLA").text
+    assert f'id="spule-{annas}"' in page and f'id="spule-{given}"' in page and f'id="spule-{admins}"' not in page
+    assert 'href="/filament?material=PLA"' in page
+    # Ändern nur eigene, übergeben nur Admins
+    assert anna.get(f"/filament/{admins}/bearbeiten").status_code == 403
+    form = {"material": "PLA", "color": "#ff0000", "color_name": "Rot"}
+    assert anna.post(f"/filament/{annas}/bearbeiten", data={**form, "besitzer": "1"}).status_code == 400
+    assert admin.post(f"/filament/{annas}/bearbeiten", data={**form, "besitzer": "3"}).status_code == 400
+    # Producer drucken mit ihren eigenen, Benutzer wählen aus allen
+    mid = create(ben, "Halter")
+    assert log(anna, mid, (admins, "5")).status_code == 400
+    assert log(anna, mid, (annas, "5")).status_code == log(ben, mid, (admins, "5")).status_code == 303
+    assert "Kirsch" not in anna.get(f"/models/{mid}/gedruckt").text and "Kirsch" in ben.get(f"/models/{mid}/gedruckt").text
+    assert admin.post(f"/filament/{annas}/bearbeiten", data={**form, "besitzer": "1"}).status_code == 200
+    assert anna.get(f"/filament/{annas}/bearbeiten").status_code == 403
+    admin.post("/benutzer/2/rolle", data={"rolle": "benutzer"})
+    assert "gehört anna" not in ben.get("/filament").text
+
+
+def test_old_spools_get_a_producer(clients):
+    admin, anna, ben = clients
+    loose, loaded = add_spool(anna), add_spool(anna)
+    pid = int(admin.post("/drucker", data={"name": "P1S"}, follow_redirects=False).headers["location"].rsplit("-", 1)[1])
+    with db.open_session() as session:
+        session.execute(text("UPDATE spools SET created_by_id = 3"))  # Ben ist kein Producer
+        session.execute(text(f"UPDATE spools SET printer_id = {pid} WHERE id = {loaded}"))
+        session.commit()
+    db.reset_engine()
+    with db.open_session() as session:
+        assert (session.get(Spool, loose).created_by_id, session.get(Spool, loaded).created_by_id) == (None, 1)
+    # Ohne Besitzer nutzen sie die Admins; beim Einlegen bekommen sie den Besitzer des Druckers
+    assert anna.get(f"/filament/{loose}/bearbeiten").status_code == 403
+    assert admin.post(f"/drucker/{pid}/spulen", data={"spool_id": loose}).status_code == 200
+    with db.open_session() as session:
+        assert session.get(Spool, loose).created_by_id == 1

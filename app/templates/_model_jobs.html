@@ -22,7 +22,7 @@
     <summary>+ Druckauftrag erstellen</summary>
     <form method="post" action="/models/{{ model.id }}/auftraege" class="form">
       {{ producer_select(producers) }}
-      {{ filament_rows(job_rows, spools) }}
+      {{ filament_rows(job_rows, stock) }}
       {{ material_list() }}
       <label>Notiz
         <input type="text" name="note" maxlength="500" placeholder="z. B. 2 Stück, bis Freitag">
@@ -30,6 +30,7 @@
       <button type="submit">Druckauftrag abschicken</button>
     </form>
   </details>
+  <script type="module" src="/static/job-form.js?v={{ asset_version }}"></script>
   {% else %}
   <p class="muted small">Für einen Druckauftrag muss die Vorlage für alle sichtbar sein, sonst sieht der Producer sie nicht.</p>
   {% endif %}

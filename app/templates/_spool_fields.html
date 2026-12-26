@@ -31,3 +31,5 @@
   <textarea name="note" rows="2">{{ values.note if values else '' }}</textarea>
 </label>
 <label class="check"><input type="checkbox" name="sealed" value="1" {% if source or (spool and spool.sealed) %}checked{% endif %}> Neu, original verpackt <span class="muted small">(endet mit dem ersten eingetragenen Druck)</span></label>
+{% from "_owner_field.html" import owner_field %}
+{{ owner_field(owners, spool.created_by_id if spool else (request.state.user.id if request.state.user else none), "") }}
