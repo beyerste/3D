@@ -937,7 +937,26 @@ def _slice_counts(session: Session, request: Request) -> dict:
         file = session.get(File, job[0])
         name = file.filename if file and _can_see(request, file.model) else "eine private Datei"
         running = f"Gerade in Arbeit: {name}, seit " + (f"{job[1] // 60} Min." if job[1] >= 60 else f"{job[1]} Sek.")
-    return {"total": total, "pending": pending, "failed": failed, "text": text + ".", "running": running}
+    return {
+        "total": total, "pending": pending, "failed": failed, "text": text + ".", "running": running,
+        "badge": _slice_badge(pending, failed),
+    }
+
+
+def _slice_badge(pending: int, failed: int) -> dict:
+    """Zahl neben „Slicing“ im Menü: rot = Fehler, sonst gelb = Warteschlange. count 0 = keine Zahl."""
+    if not slicing.available():
+        pending = 0  # ohne OrcaSlicer wird die Warteschlange nie kürzer
+    title = ", ".join([f"{failed} nicht berechenbar"] * bool(failed) + [f"{pending} in der Warteschlange"] * bool(pending))
+    return {"count": failed or pending, "kind": "error" if failed else "waiting", "title": title}
+
+
+def _menu_slice_badge(request: Request) -> dict:
+    with open_session() as session:
+        return _slice_counts(session, request)["badge"]
+
+
+templates.env.globals["slice_badge"] = _menu_slice_badge
 
 
 @app.get("/slicen", response_class=HTMLResponse)

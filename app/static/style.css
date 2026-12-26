@@ -332,3 +332,7 @@ body.selecting .favorite { display: none; }
 .job .usage-problem { margin-left: 0; }
 .changer form { min-width: 0; max-width: 100%; }
 .changer select { min-width: 0; width: 22rem; }
+
+/* Zahl neben „Slicing“ im Menü */
+.badge-error { background: #dc2626; color: #fff; }
+.badge-waiting { background: #facc15; color: #422006; }

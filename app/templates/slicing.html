@@ -38,6 +38,11 @@
     bar.value = c.total - c.pending;
     document.getElementById("slice-text").textContent = c.text;
     document.getElementById("slice-running").textContent = c.running;
+    const badge = document.getElementById("slice-badge");
+    badge.hidden = !c.badge.count;
+    badge.textContent = c.badge.count;
+    badge.title = c.badge.title;
+    badge.className = "badge badge-" + c.badge.kind;
     if (pending && !c.pending) { clearInterval(timer); location.replace("/slicen"); }
     pending = c.pending;
   }, 5000);
