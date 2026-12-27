@@ -465,8 +465,8 @@ def test_variable_layer_height_avoids_organic_supports(client, monkeypatch, tmp_
             zf.writestr("Metadata/layer_heights_profile.txt", "object_id=1|0;0.2")
     used = []
     run = slicing._run
-    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: (
-        used.append(json.loads((work / "prozess.json").read_text())["support_style"]), run(args, work, stop))[1])
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop, deadline: (
+        used.append(json.loads((work / "prozess.json").read_text())["support_style"]), run(args, work, stop, deadline))[1])
     slicing.estimate(path)
     assert used == [expected]
 
@@ -490,13 +490,13 @@ def test_empty_first_layer_is_retried_on_bed_and_with_supports(client, monkeypat
     tried = []
     run = slicing._run
 
-    def fake_run(args, work, stop):
+    def fake_run(args, work, stop, deadline):
         process = json.loads((work / "prozess.json").read_text())
         tried.append(("--ensure-on-bed" in args, process["enable_support"], process.get("raft_layers", "0")))
         if len(tried) < len(expected):
             (work / "result.json").write_text(json.dumps({"error_string": "Ball: One object has an empty first layer"}))
             return 156
-        return run(args, work, stop)
+        return run(args, work, stop, deadline)
 
     monkeypatch.setattr(slicing, "_run", fake_run)
     assert slicing.estimate(path).grams == 20
@@ -507,7 +507,7 @@ def test_other_errors_are_not_retried(client, monkeypatch, tmp_path):
     path = tmp_path / "teil.3mf"
     path.write_bytes(make_3mf({}))
     tried = []
-    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: tried.append(1) or 205)
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop, deadline: tried.append(1) or 205)
     with pytest.raises(slicing.SlicingError):
         slicing.estimate(path)
     assert len(tried) == 1
@@ -521,7 +521,7 @@ def test_forced_supports_override_settings_of_parts(client, monkeypatch, tmp_pat
         zf.writestr("Metadata/model_settings.config", part)
     seen = []
 
-    def fake_run(args, work, stop):
+    def fake_run(args, work, stop, deadline):
         process = json.loads((work / "prozess.json").read_text())
         config = zipfile.ZipFile(args[-1]).read("Metadata/model_settings.config").decode()
         seen.append((process["support_type"], config))
@@ -551,7 +551,7 @@ def test_stl_in_meters_is_scaled(client, monkeypatch, tmp_path, binary, size, sc
     path.write_bytes(stl_triangle(size, binary))
     seen = []
     run = slicing._run
-    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: (seen.append(args), run(args, work, stop))[1])
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop, deadline: (seen.append(args), run(args, work, stop, deadline))[1])
     assert slicing.estimate(path).grams == 20
     assert ("--scale" in seen[0]) == scaled
 
@@ -573,3 +573,59 @@ def test_console_message_replaces_generic_error(client, monkeypatch, tmp_path):
     path.write_bytes(stl_triangle(30, True))
     with pytest.raises(slicing.SlicingError, match="Fehler 156: No layers were detected"):
         slicing.estimate(path)
+
+
+def big_3mf(path, extra=None):
+    """Drei Teile in eigenen Dateien wie bei Bambu Studio; Teil 6 liegt zweimal auf der Platte."""
+    with zipfile.ZipFile(path, "w") as zf:
+        objects = "".join(f'<object id="{i}" type="model"><components><component p:path="/3D/Objects/o_{i}.model" '
+                          f'objectid="1"/></components></object>' for i in (2, 4, 6))
+        items = "".join(f'<item objectid="{i}" printable="1"/>' for i in (2, 4, 6, 6))
+        zf.writestr("3D/3dmodel.model", f"<model><resources>{objects}</resources><build>{items}</build></model>")
+        zf.writestr("3D/_rels/3dmodel.model.rels", "<Relationships>" + "".join(
+            f'<Relationship Target="/3D/Objects/o_{i}.model" Id="r{i}"/>' for i in (2, 4, 6)) + "</Relationships>")
+        for i in (2, 4, 6):
+            zf.writestr(f"3D/Objects/o_{i}.model", "x" * 400)
+        zf.writestr("Metadata/model_settings.config", "<config>" + "".join(
+            f'<object id="{i}"><part id="1"></part></object>' for i in (2, 4, 6)) + "<plate>" + "".join(
+            f'<model_instance><metadata key="object_id" value="{i}"/></model_instance>' for i in (2, 4, 6))
+            + '</plate><assemble><assemble_item object_id="2"/><assemble_item object_id="6"/></assemble></config>')
+        for name in extra or []:
+            zf.writestr(name, "x")
+
+
+def test_big_3mf_is_sliced_in_portions(client, monkeypatch, tmp_path):
+    path = tmp_path / "gross.3mf"
+    big_3mf(path, ["Metadata/cut_information.xml"])
+    assert slicing.split_3mf(path) == []  # klein genug
+    monkeypatch.setattr(slicing, "SPLIT_BYTES", 1000)
+    monkeypatch.setattr(slicing, "PORTION_BYTES", 900)
+    copies = []
+    run = slicing._run
+
+    def spy(args, work, stop, deadline):
+        with zipfile.ZipFile(args[-1]) as zf:
+            copies.append({n: zf.read(n).decode() for n in zf.namelist()})
+        return run(args, work, stop, deadline)
+
+    monkeypatch.setattr(slicing, "_run", spy)
+    result = slicing.estimate(path)
+    assert result.grams == 40 and result.parts[0] == {"name": "Rad <b>", "count": 4, "grams": 12}
+    first, second = copies
+    assert set(first) == {"3D/3dmodel.model", "3D/_rels/3dmodel.model.rels", "Metadata/model_settings.config",
+                          "3D/Objects/o_2.model", "3D/Objects/o_4.model"}
+    assert "3D/Objects/o_6.model" in second and "3D/Objects/o_2.model" not in second
+    assert second["3D/3dmodel.model"].count('<item objectid="6"') == 2 and 'id="2"' not in second["3D/3dmodel.model"]
+    assert second["3D/_rels/3dmodel.model.rels"].count("<Relationship ") == 1
+    settings = second["Metadata/model_settings.config"]
+    assert settings == ('<config><object id="6"><part id="1"></part></object><plate><model_instance><metadata '
+                        'key="object_id" value="6"/></model_instance></plate><assemble><assemble_item object_id="6"/>'
+                        '</assemble></config>')
+
+
+def test_big_3mf_with_numbered_extras_stays_whole(monkeypatch, tmp_path):
+    path = tmp_path / "gross.3mf"
+    big_3mf(path, ["Metadata/layer_heights_profile.txt"])
+    monkeypatch.setattr(slicing, "SPLIT_BYTES", 1000)
+    monkeypatch.setattr(slicing, "PORTION_BYTES", 900)
+    assert slicing.split_3mf(path) == []
