@@ -1,11 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Mein Konto – 3D-Druckvorlagen{% endblock %}
+{% from "_avatar.html" import avatar %}
 {% block content %}
 <h1>Mein Konto</h1>
 <p>Angemeldet als <strong>{{ account.name }}</strong>{% if account.role != "benutzer" %} <span class="badge">{{ account.role_label }}</span>{% endif %}.</p>
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
 {% if hint %}<p class="notice">{{ hint }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
+<section class="form narrow">
+  <h2>Profilbild</h2>
+  <div class="avatar-row">
+    {{ avatar(account, "large") }}
+    {% if account.avatar %}<form method="post" action="/konto/bild/entfernen"><button type="submit" class="button small secondary">Entfernen</button></form>
+    {% else %}<span class="muted small">Noch kein Bild. Solange stehen hier deine Anfangsbuchstaben.</span>{% endif %}
+  </div>
+  <form method="post" action="/konto/bild" enctype="multipart/form-data" id="avatar-form">
+    <label>{{ "Anderes Bild wählen" if account.avatar else "Bild wählen" }}
+      <input type="file" name="bild" accept="image/*" required>
+    </label>
+    <p class="error" hidden>Dieses Bild kann der Browser nicht öffnen. Bitte ein anderes wählen, zum Beispiel ein JPG oder PNG.</p>
+    <div class="avatar-editor" hidden>
+      <canvas width="480" height="480" tabindex="0" role="img" aria-label="Ausschnitt, mit den Pfeiltasten verschieben"></canvas>
+      <p class="muted small">Zum Verschieben am Bild ziehen.</p>
+      <label>Vergrößern <input type="range" min="1" max="4" step="0.01" value="1"></label>
+    </div>
+    <div class="actions"><button type="submit" disabled>Bild speichern</button></div>
+  </form>
+</section>
 <form method="post" action="/konto/namen" class="form narrow">
   <h2>Namen</h2>
   <p class="muted small">Zum Anmelden brauchst du weiterhin <strong>{{ account.username }}</strong>.</p>
@@ -33,4 +54,5 @@
   </label>
   <div class="actions"><button type="submit">Passwort ändern</button></div>
 </form>
+<script type="module" src="/static/avatar.js?v={{ asset_version }}"></script>
 {% endblock %}

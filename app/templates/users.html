@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Benutzer – 3D-Druckvorlagen{% endblock %}
+{% from "_avatar.html" import avatar %}
 {% block content %}
 <h1>Benutzer {% if users %}<span class="muted">({{ users|length }})</span>{% endif %}</h1>
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
@@ -16,7 +17,13 @@
   <tbody>
   {% for u in users %}
     <tr>
-      <td><strong>{{ u.username }}</strong>{% if me and me.id == u.id %} <span class="muted small">(du)</span>{% endif %}</td>
+      <td>
+        <div class="avatar-row">
+          {{ avatar(u) }}
+          <span><strong>{{ u.username }}</strong>{% if me and me.id == u.id %} <span class="muted small">(du)</span>{% endif %}
+          {% if u.avatar %}<form method="post" action="/benutzer/{{ u.id }}/bild/entfernen" data-confirm="Profilbild von „{{ u.username }}“ entfernen?"><button type="submit" class="linklike small">Bild entfernen</button></form>{% endif %}</span>
+        </div>
+      </td>
       <td>
         <form method="post" action="/benutzer/{{ u.id }}/namen" class="inline-row user-names">
           <span>

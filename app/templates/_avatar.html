@@ -1,0 +1,4 @@
+{# Profilbild; ohne Bild stehen die Anfangsbuchstaben im Kreis. Der Name steht immer daneben, daher alt="". #}
+{% macro avatar(user, size="") %}{% if user.avatar %}<img class="avatar {{ size }}" src="/benutzer/{{ user.id }}/bild?v={{ user.avatar }}" alt="">{% else %}<span class="avatar {{ size }}" style="--hue: {{ user.id * 137 % 360 }}" aria-hidden="true">{{ user.initials }}</span>{% endif %}{% endmacro %}
+{# Name im Fließtext, mit kleinem Bild davor, falls es eins gibt #}
+{% macro user_name(user) %}{% if user.avatar %}<span class="user-name">{{ avatar(user, "tiny") }} {{ user.name }}</span>{% else %}{{ user.name }}{% endif %}{% endmacro %}

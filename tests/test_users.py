@@ -176,7 +176,7 @@ def test_display_name(make_client, monkeypatch):
     anna = make_client()
     assert login(anna, "Anna Muster", "annas-pw").status_code == 401  # angemeldet wird mit dem Anmeldenamen
     assert login(anna, "anna", "annas-pw").status_code == 303
-    assert '>Anna Muster</a>' in anna.get("/").text
+    assert '>Anna Muster</span></a>' in anna.get("/").text
     anna.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
     page = admin.get("/models/1").text
     assert "von Anna Muster" in page and ">Anna Muster</option>" in page
@@ -228,3 +228,46 @@ def test_producer_name(make_client, monkeypatch):
     assert "wird auch von Alex verwendet" in admin.post(
         "/benutzer/3/namen", data={"display_name": "Ben", "producer_name": "Werkstatt"}
     ).text
+
+
+def test_avatar(make_client, monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    admin = make_client()
+    login(admin, "admin", "geheim")
+    for name in ("anna", "ben"):
+        admin.post("/benutzer", data={"username": name, "password": f"{name}s-pw", "rolle": "benutzer"})
+    anna, ben = make_client(), make_client()
+    login(anna, "anna", "annas-pw")
+    login(ben, "ben", "bens-pw")
+    anna.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
+    stored = lambda: [p.read_bytes() for p in (tmp_path / "files" / "avatars").glob("*")]  # noqa: E731
+
+    assert ">A</span>" in anna.get("/konto").text  # ohne Bild: Anfangsbuchstabe
+    assert ben.get("/benutzer/2/bild").status_code == 404
+
+    jpeg = b"\xff\xd8\xff\xe0eins"
+    assert "Profilbild gespeichert" in anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")}).text
+    r = ben.get("/benutzer/2/bild")
+    assert r.content == jpeg and r.headers["content-type"] == "image/jpeg"
+    assert 'src="/benutzer/2/bild?v=' in ben.get("/models/1").text
+    assert make_client().get("/benutzer/2/bild", follow_redirects=False).status_code == 303  # nur angemeldet
+
+    # Unbrauchbares lässt das bisherige Bild stehen, ein neues ersetzt es
+    for bad in (b"<svg/>", jpeg + b"x" * 2 * 1024 * 1024):
+        assert anna.post("/konto/bild", files={"bild": ("a.jpg", bad, "image/jpeg")}).status_code == 400
+    assert stored() == [jpeg]
+    anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg + b"2", "image/jpeg")})
+    assert stored() == [jpeg + b"2"]
+
+    # Entfernen: selbst oder durch Admins
+    assert ben.post("/benutzer/2/bild/entfernen").status_code == 403
+    admin.post("/benutzer/2/bild/entfernen")
+    assert stored() == [] and "/benutzer/2/bild" not in ben.get("/models/1").text
+    anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")})
+    anna.post("/konto/bild/entfernen")
+    assert stored() == []
+
+    # Mit dem Benutzer verschwindet auch sein Bild
+    anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")})
+    admin.post("/benutzer/2/delete")
+    assert stored() == []

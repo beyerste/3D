@@ -1,3 +1,4 @@
+{% from "_avatar.html" import user_name %}
 <section class="prints" id="drucke">
   <h2>Drucke{% if model.prints %} <span class="muted">({{ model.prints|length }})</span>{% endif %}</h2>
   {% if model.prints %}
@@ -11,7 +12,7 @@
           <span class="print-result print-{{ entry.result }}">{{ entry.result_label }}</span>
           {% for f in entry.filament.split(",") if f %}<span class="filament">{{ f }}</span>{% endfor %}
           {% if entry.printer %}<span class="muted small">auf {{ entry.printer.name }}</span>{% endif %}
-          {% if entry.user %}<span class="muted small">von {{ entry.user.name }}</span>{% endif %}
+          {% if entry.user %}<span class="muted small">von {{ user_name(entry.user) }}</span>{% endif %}
           {% if can_edit_print(request, entry) %}<a class="small" href="/drucke/{{ entry.id }}/bearbeiten">Bearbeiten</a>{% endif %}
         </div>
         {% if entry.usages %}<p class="print-usage small">{% for u in entry.usages %}<span class="use">{% if u.spool %}<span class="color-dot" style="background: {{ u.spool.color }}"></span>{% endif %}{{ u.spool.label if u.spool else u.label }}{% if u.grams %} {{ u.grams|grams }}{% endif %}</span>{% endfor %}</p>{% endif %}
