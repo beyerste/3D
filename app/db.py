@@ -74,6 +74,8 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN producer_name VARCHAR(100) NOT NULL DEFAULT ''"))
         if "avatar" not in user_columns:
             conn.execute(text("ALTER TABLE users ADD COLUMN avatar VARCHAR(32) NOT NULL DEFAULT ''"))
+        if "show_private" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN show_private BOOLEAN NOT NULL DEFAULT 1"))
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files (sha256)"))

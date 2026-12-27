@@ -3,6 +3,7 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app import db
 from app.main import app
@@ -107,6 +108,38 @@ def test_import_private(clients):
     )
     assert r.json()["skipped"] is False
     assert titles(admin) == ["Vase"] and titles(anna) == []
+
+
+def test_hide_private_models_per_user(clients):
+    admin, anna = clients
+    create(admin, "Chefsache", private=True)
+    secret = create(anna, "Geheim", private=True, tags="Nur Anna")
+    assert "checked" in anna.get("/konto").text.split('name="show_private"')[1].split(">")[0]  # Standard: anzeigen
+    assert titles(anna, "sort=az&privat=1") == ["Geheim"]  # Filter wird als Cookie gemerkt
+
+    assert "Übersicht ausgeblendet" in anna.post("/konto/anzeige").text
+    assert "checked" not in anna.get("/konto").text.split('name="show_private"')[1].split(">")[0]
+    page = anna.get("/").text  # stellt den gemerkten Filter „Privat“ wieder her
+    assert "Geheim" not in page and "Nur Anna" not in page and "🔒 1 private ausgeblendet" in page
+    assert "Alle Vorlagen hier sind privat und ausgeblendet" in page
+    create(admin, "Öffentlich")
+    assert titles(anna) == titles(anna, "sort=az&privat=1") == ["Öffentlich"]
+    assert anna.get(f"/models/{secret}").status_code == 200
+    # Gilt nur für Anna
+    assert titles(admin) == ["Chefsache", "Öffentlich"]
+
+    anna.post("/konto/anzeige", data={"show_private": "1"})
+    assert titles(anna) == ["Geheim", "Öffentlich"]
+    assert "ausgeblendet" not in anna.get("/?sort=az").text
+
+
+def test_migration_shows_private_models(clients):
+    _, anna = clients
+    create(anna, "Geheim", private=True)
+    with db.get_engine().begin() as conn:
+        conn.execute(text("ALTER TABLE users DROP COLUMN show_private"))
+    db.reset_engine()
+    assert titles(anna) == ["Geheim"]
 
 
 def test_no_private_option_without_login(tmp_path, monkeypatch):

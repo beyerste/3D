@@ -99,6 +99,7 @@
 <div class="title-row">
   <h1 class="list-title">{% if filtered %}{{ models|length }} von {{ total }} Modellen{% else %}Alle Modelle <span class="muted">({{ total }})</span>{% endif %}</h1>
   <div class="actions">
+  {% if hidden_private %}<a class="small" href="/konto#anzeige" title="Unter „Mein Konto“ wieder einblenden">🔒 {{ hidden_private }} private ausgeblendet</a>{% endif %}
   {% if models %}<button type="button" class="button secondary" id="select-toggle">Auswählen</button>{% endif %}
   {% if not filtered and models|length > previews|length %}
   <a class="small" href="/thumbnails">{{ models|length - previews|length }} ohne Vorschaubild – jetzt erzeugen</a>
@@ -108,7 +109,9 @@
 
 </div>
 
-{% if not total %}
+{% if not total and hidden_private %}
+  <p class="empty">Alle Vorlagen hier sind privat und ausgeblendet. <a href="/konto#anzeige">Private Vorlagen anzeigen</a></p>
+{% elif not total %}
   <p class="empty">Noch keine Modelle. <a href="/models/new">Jetzt das erste hochladen</a>{% if not request.state.user or request.state.user.is_admin %} oder <a href="/import">einen Ordner importieren</a>{% endif %}.</p>
 {% elif not models %}
   <p class="empty">Keine Treffer. <a href="/?sort={{ sort }}">Filter zurücksetzen</a></p>

@@ -429,6 +429,11 @@ def index(
         .options(selectinload(Model.tags), selectinload(Model.files))
         .order_by(Model.created_at.desc(), Model.id.desc())
     ).all()
+    # Wer private Modelle bei sich ausgeblendet hat, sieht hier nur, wie viele es sind
+    show_private = request.state.user is None or request.state.user.show_private
+    hidden_private = 0 if show_private else sum(1 for m in models if m.is_private)
+    if hidden_private:
+        models = [m for m in models if not m.is_private]
     total = len(models)
     if sort not in SORTS:
         sort = "az"
@@ -450,7 +455,7 @@ def index(
             filament_counts[f] = filament_counts.get(f, 0) + 1
     if filament:
         models = [m for m in models if filament in m.filament_list]
-    private_only = bool(privat)
+    private_only = bool(privat) and show_private  # der gemerkte Filter kann von vor dem Ausblenden stammen
     private_count = sum(1 for m in models if m.is_private)
     if private_only:
         models = [m for m in models if m.is_private]
@@ -492,6 +497,7 @@ def index(
             "untagged": untagged,
             "private_only": private_only,
             "private_count": private_count,
+            "hidden_private": hidden_private,
             "favorites": favorites,
             "favorites_only": favorites_only,
             "favorite_count": favorite_count,
@@ -2778,6 +2784,15 @@ def remove_user_avatar(request: Request, user_id: int, session: DbSession):
     user = _get_user(session, user_id)
     _set_avatar(session, user, "")
     return _saved("/benutzer", f"Profilbild von „{user.username}“ entfernt.")
+
+
+@app.post("/konto/anzeige")
+def change_own_view(request: Request, session: DbSession, show_private: Annotated[str, Form()] = ""):
+    user = session.get(User, _current_user(request).id)
+    user.show_private = bool(show_private)
+    session.commit()
+    state = "angezeigt" if user.show_private else "ausgeblendet"
+    return _saved("/konto", f"Gespeichert. Private Vorlagen werden in der Übersicht {state}.")
 
 
 @app.post("/konto/passwort", response_class=HTMLResponse)
