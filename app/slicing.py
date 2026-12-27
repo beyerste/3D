@@ -14,6 +14,7 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -24,6 +25,10 @@ from .meta3mf import ZIP_ERRORS, SlicedPlate, read_3mf_slices
 SLICEABLE = {".3mf", ".stl"}
 TIMEOUT_SECONDS = 45 * 60
 METER_LIMIT = 0.5  # Millimeter; so kleine Teile lassen sich nicht drucken
+# Ab dieser Größe (3D-Daten entpackt) wird eine 3MF in Portionen gesliced, damit der Arbeitsspeicher reicht
+SPLIT_BYTES = 120_000_000
+PORTION_BYTES = 60_000_000
+PORTION_ITEMS = 60
 MAX_FILAMENTS = 32
 MAX_PARTS = 500  # so viele Einzelteile werden höchstens gespeichert
 
@@ -89,6 +94,15 @@ FORCED_SUPPORTS = {
     "support_threshold_angle": "30", "support_on_build_plate_only": "0",
 }
 _VARIABLE_LAYERS = "metadata/layer_heights_profile.txt"
+
+
+_ITEM = re.compile(rb'<item\b[^>]*>')
+_OBJECT = re.compile(rb'<object\b[^>]*>.*?</object>', re.S)
+_COMPONENT = re.compile(rb'<component\b[^>]*>')
+_RELATION = re.compile(rb'<Relationship\b[^>]*/>')
+_INSTANCE = re.compile(rb'<model_instance>.*?</model_instance>|<assemble_item\b[^>]*>', re.S)
+# Diese Beilagen zählen die Teile durch; fehlen Teile, stimmt die Zuordnung nicht mehr
+_NUMBERED_EXTRAS = {_VARIABLE_LAYERS, "metadata/layer_config_ranges.xml", "metadata/brim_ear_points.txt"}
 
 
 class SlicingError(Exception):
@@ -210,7 +224,80 @@ def _has_variable_layers(path: Path) -> bool:
         return False
 
 
-def _copy_without_settings(source: Path, target: Path, part_supports: bool = True) -> None:
+def _attribute(tag: bytes, name: bytes) -> bytes:
+    found = re.search(rb'\s' + name + rb'="([^"]*)"', tag)
+    return found.group(1) if found else b""
+
+
+@dataclass
+class Portion:
+    """Teile einer 3MF, die zusammen gesliced werden."""
+
+    objects: set[bytes] = field(default_factory=set)  # IDs in 3D/3dmodel.model
+    files: set[str] = field(default_factory=set)  # zugehörige 3D/Objects/….model
+    items: int = 0
+    size: int = 0
+
+
+def split_3mf(path: Path) -> list[Portion]:
+    """Große 3MF aus Bambu Studio oder OrcaSlicer aufteilen; leer, wenn das nicht nötig oder nicht möglich ist."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            sizes = {i.filename.lower(): i.file_size for i in zf.infolist() if i.filename.lower().endswith(".model")}
+            main_size = sizes.get("3d/3dmodel.model", 0)
+            # Liegen die 3D-Daten nicht in eigenen Dateien je Teil, ist die Hauptdatei selbst groß
+            if sum(sizes.values()) < SPLIT_BYTES or not 0 < main_size < 20_000_000:
+                return []
+            if any(name.lower() in _NUMBERED_EXTRAS for name in zf.namelist()):
+                return []
+            main = zf.read(next(n for n in zf.namelist() if n.lower() == "3d/3dmodel.model"))
+    except ZIP_ERRORS:
+        return []
+    files: dict[bytes, set[str]] = {}
+    for block in _OBJECT.findall(main):
+        used = [_attribute(c, b"p:path").decode(errors="replace").lstrip("/").lower() for c in _COMPONENT.findall(block)]
+        if not used or not all(name in sizes for name in used):
+            return []
+        files[_attribute(block[:block.index(b">")], b"id")] = set(used)
+    items: dict[bytes, int] = {}
+    for tag in _ITEM.findall(main):
+        items[_attribute(tag, b"objectid")] = items.get(_attribute(tag, b"objectid"), 0) + 1
+    if not items or not set(items) <= set(files):
+        return []
+    portions = [Portion()]
+    for object_id, count in items.items():
+        size = count * sum(sizes[name] for name in files[object_id])
+        last = portions[-1]
+        if last.items and (last.size + size > PORTION_BYTES or last.items + count > PORTION_ITEMS):
+            last = Portion()
+            portions.append(last)
+        last.objects.add(object_id)
+        last.files |= files[object_id]
+        last.items += count
+        last.size += size
+    return portions if len(portions) > 1 else []
+
+
+def _only_portion(name: str, content: bytes, portion: Portion) -> bytes:
+    """Alles, was nicht zur Portion gehört, aus den Verzeichnisdateien der 3MF streichen."""
+    def keep(attribute: bytes):
+        return lambda m: m.group() if _attribute(m.group().split(b">", 1)[0], attribute) in portion.objects else b""
+
+    if name == "3d/3dmodel.model":
+        return _ITEM.sub(keep(b"objectid"), _OBJECT.sub(keep(b"id"), content))
+    if name == "3d/_rels/3dmodel.model.rels":
+        return _RELATION.sub(lambda m: m.group() if _attribute(m.group(), b"Target").decode(errors="replace")
+                             .lstrip("/").lower() in portion.files else b"", content)
+    if name == "metadata/model_settings.config":
+        def keep_instance(m):
+            found = re.search(rb'object_id"?\s*(?:value)?="([^"]*)"', m.group())
+            return m.group() if found and found.group(1) in portion.objects else b""
+        return _INSTANCE.sub(keep_instance, _OBJECT.sub(keep(b"id"), content))
+    return content
+
+
+def _copy_without_settings(source: Path, target: Path, part_supports: bool = True,
+                           portion: Portion | None = None) -> None:
     """3MF ohne Projekteinstellungen kopieren; Bilder und Beilagen braucht OrcaSlicer nicht."""
     try:
         with zipfile.ZipFile(source) as src, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as dst:
@@ -220,9 +307,19 @@ def _copy_without_settings(source: Path, target: Path, part_supports: bool = Tru
                     continue
                 if name.endswith((".png", ".gcode")):
                     continue
+                if portion:
+                    if name.startswith("3d/objects/") and name not in portion.files:
+                        continue
+                    if name == "metadata/cut_information.xml":
+                        continue
+                if portion and name in ("3d/3dmodel.model", "3d/_rels/3dmodel.model.rels"):
+                    dst.writestr(info.filename, _only_portion(name, src.read(info), portion))
+                    continue
                 if name == "metadata/model_settings.config" and info.file_size < 50_000_000:
                     # Gesperrte Platten ordnet OrcaSlicer nicht neu an; ihre Teile lägen dann neben dem Druckbett
                     content = _LOCKED_PLATE.sub(rb'\1"false"', src.read(info))
+                    if portion:
+                        content = _only_portion(name, content, portion)
                     dst.writestr(info.filename, content if part_supports else _PART_SUPPORTS.sub(b"", content))
                     continue
                 with src.open(info) as reader, dst.open(info.filename, "w", force_zip64=True) as writer:
@@ -321,23 +418,22 @@ def _child_setup() -> None:
         pass
 
 
-def _run(args: list[str], cwd: Path, stop: threading.Event | None) -> int:
+def _run(args: list[str], cwd: Path, stop: threading.Event | None, deadline: float) -> int:
     env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "TMPDIR": str(cwd), "XDG_RUNTIME_DIR": str(cwd)}
     with (cwd / "meldungen.txt").open("wb") as messages:
         process = subprocess.Popen(
             args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=messages,
             preexec_fn=_child_setup,
         )
-    waited = 0.0
     try:
         while True:
             try:
                 return process.wait(timeout=0.5)
             except subprocess.TimeoutExpired:
-                waited += 0.5
+                pass
             if stop is not None and stop.is_set():
                 raise Stopped
-            if waited >= TIMEOUT_SECONDS:
+            if time.monotonic() >= deadline:
                 raise SlicingError(f"Nach {TIMEOUT_SECONDS // 60} Minuten abgebrochen")
     finally:
         if process.poll() is None:
@@ -361,8 +457,36 @@ def _error_text(folder: Path, code: int) -> str:
     return f"OrcaSlicer meldet Fehler {code}" + (f": {text}" if text else "")
 
 
+def merge(results: list[Estimate]) -> Estimate:
+    """Ergebnisse mehrerer Portionen einer Datei zusammenzählen."""
+    total = Estimate(round(sum(r.grams for r in results), 2), round(sum(r.support for r in results), 2))
+    filaments: dict[tuple, dict] = {}
+    parts: dict[str, dict] = {}
+    for result in results:
+        for used in result.filaments:
+            entry = filaments.setdefault((used["type"], used["color"]), {**used, "grams": 0.0, "meters": 0.0})
+            entry["grams"] = round(entry["grams"] + used["grams"], 2)
+            entry["meters"] = round(entry["meters"] + used["meters"], 2)
+        for part in result.parts:
+            if part["name"] in parts or len(parts) < MAX_PARTS:
+                entry = parts.setdefault(part["name"], {"name": part["name"], "count": 0, "grams": 0.0})
+                entry["count"] += part["count"]
+                entry["grams"] = round(entry["grams"] + part["grams"], 2)
+    total.filaments = list(filaments.values())
+    total.parts = sorted(parts.values(), key=lambda p: -p["grams"])
+    return total
+
+
 def estimate(path: Path, material: str = "", stop: threading.Event | None = None) -> Estimate:
     """Filamentmenge für alle druckbaren Teile der Datei, ohne Spülabfall beim Farbwechsel."""
+    portions = split_3mf(path) if path.suffix.lower() == ".3mf" else []
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    results = [_estimate(path, material, stop, deadline, portion) for portion in portions or [None]]
+    return merge(results) if portions else results[0]
+
+
+def _estimate(path: Path, material: str, stop: threading.Event | None, deadline: float,
+              portion: Portion | None) -> Estimate:
     suffix = path.suffix.lower()
     # Nicht nach /tmp: das liegt unter Debian 13 im Arbeitsspeicher, G-Code kann aber sehr groß werden
     work_root = data_dir() / "tmp"
@@ -373,7 +497,7 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
         settings: dict = {}
         if suffix == ".3mf":
             settings = _read_settings(path)
-            _copy_without_settings(path, model)
+            _copy_without_settings(path, model, portion=portion)
         else:
             shutil.copyfile(path, model)
         machine, process, filaments = build_profiles(settings, material)
@@ -402,10 +526,10 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
             attempts.insert(0, ([], {}))
         for options, extra in attempts:
             if extra and suffix == ".3mf":
-                _copy_without_settings(path, model, part_supports=False)
+                _copy_without_settings(path, model, part_supports=False, portion=portion)
             (work / "prozess.json").write_text(json.dumps({**process, **extra}))
             (work / "result.json").unlink(missing_ok=True)
-            code = _run([args[0], *options, *args[1:]], work, stop)
+            code = _run([args[0], *options, *args[1:]], work, stop, deadline)
             if code == 0 or _EMPTY_FIRST_LAYER not in _error_text(work, code):
                 break
         if code == -signal.SIGTERM:
