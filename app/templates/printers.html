@@ -6,9 +6,9 @@
 {% set model = job.model %}
 {% set grams = model.grams_manual or model.grams_total %}
 <li class="job" id="auftrag-{{ job.id }}">
-  <a href="/models/{{ model.id }}" class="thumb">{% if model.id in previews %}<img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}</a>
+  <a href="/models/{{ model.uuid }}" class="thumb">{% if model.id in previews %}<img src="/models/{{ model.uuid }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}</a>
   <div class="job-body">
-    <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
+    <a href="/models/{{ model.uuid }}" class="card-title">{{ model.title }}</a>
     <div class="meta">
       {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
       <span class="muted small">{% if grams %}ca. {{ grams|grams }} · {% endif %}{% if job.user %}von {{ user_name(job.user) }} {% endif %}am {{ job.created_at.strftime("%d.%m.%Y") }}{% if job.producer and not can_manage_job(request, job) %} · Producer: {{ job.producer.producer_label }}{% endif %}</span>
@@ -19,7 +19,7 @@
     <div class="actions">
       {% if primary_3mf[model.id] %}<button type="button" class="button small secondary" data-bambu-file="{{ primary_3mf[model.id].id }}">In Bambu Studio öffnen</button>{% endif %}
       {% if can_manage_job(request, job) and job.printer %}
-      <form method="post" action="/models/{{ model.id }}/gedruckt">
+      <form method="post" action="/models/{{ model.uuid }}/gedruckt">
         <input type="hidden" name="printed_on" value="{{ today }}" data-today>
         <button type="submit" name="auftrag" value="{{ job.id }}" class="button small" title="Trägt den Druck ein, zieht das Filament ab und erledigt den Auftrag">Gedruckt</button>
       </form>

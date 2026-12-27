@@ -2,6 +2,7 @@
 
 import json
 import re
+import uuid
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
 
@@ -81,10 +82,16 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def new_uuid() -> str:
+    return str(uuid.uuid4())
+
+
 class Model(Base):
     __tablename__ = "models"
 
+    # Nur intern (Fremdschlüssel, Ablageordner, Vorschaubilder); nach außen steht überall die UUID
     id: Mapped[int] = mapped_column(primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, index=True, default=new_uuid)
     title: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(30), default="")

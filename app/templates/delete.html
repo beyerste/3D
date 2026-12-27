@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Löschen – {{ model.title }}{% endblock %}
 {% block content %}
-<p><a href="/models/{{ model.id }}">← Zurück zum Modell</a></p>
+<p><a href="/models/{{ model.uuid }}">← Zurück zum Modell</a></p>
 <h1>„{{ model.title }}“ löschen?</h1>
 <p>Das Modell kommt mit seinen Dateien in den Papierkorb. Dort kannst du es {{ days }} Tage lang wiederherstellen, danach wird es endgültig gelöscht.</p>
-<form method="post" action="/models/{{ model.id }}/delete" class="actions">
+<form method="post" action="/models/{{ model.uuid }}/delete" class="actions">
   <button type="submit" class="danger">In den Papierkorb</button>
-  <a class="button secondary" href="/models/{{ model.id }}">Abbrechen</a>
+  <a class="button secondary" href="/models/{{ model.uuid }}">Abbrechen</a>
 </form>
 {% endblock %}

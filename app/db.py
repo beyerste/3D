@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import database_url
-from .models import Base, PrintJob
+from .models import Base, PrintJob, new_uuid
 
 _engine = None
 _SessionLocal = None
@@ -85,6 +85,12 @@ def _migrate(engine) -> None:
             except (OSError, ValueError):
                 continue
             conn.execute(text("UPDATE files SET sha256 = :d WHERE id = :i"), {"d": digest, "i": file_id})
+        if "uuid" not in columns:
+            conn.execute(text("ALTER TABLE models ADD COLUMN uuid VARCHAR(36)"))
+        # Bei jedem Start, damit auch nach einem Abbruch oder einer zwischenzeitlich älteren Version keine fehlt
+        for (model_id,) in conn.execute(text("SELECT id FROM models WHERE uuid IS NULL")).all():
+            conn.execute(text("UPDATE models SET uuid = :u WHERE id = :i"), {"u": new_uuid(), "i": model_id})
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_models_uuid ON models (uuid)"))
         if "private_owner_id" not in columns:
             conn.execute(text("ALTER TABLE models ADD COLUMN private_owner_id INTEGER REFERENCES users(id)"))
             conn.execute(

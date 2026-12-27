@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from tests.helpers import internal_id
 
 
 @pytest.fixture()
@@ -26,7 +27,7 @@ def create(client, title, tags="", status="", name="teil.stl", content=b"solid\n
         files=[("files", (name, io.BytesIO(content)))],
         follow_redirects=False,
     )
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def titles(html):
@@ -78,7 +79,7 @@ def test_edit_model(client):
     )
     assert r.status_code == 303
     assert "foto.jpg" not in client.get(f"/models/{model_id}").text
-    assert not list((client.data_dir / "files" / str(model_id)).glob("foto*"))
+    assert not list((client.data_dir / "files" / str(internal_id(model_id))).glob("foto*"))
 
 
 def test_edit_validation(client):
@@ -97,9 +98,10 @@ def test_delete_model(client):
     assert client.get(f"/models/{model_id}").status_code == 404
     assert "Temp" not in client.get("/api/tags").text
     # Die Dateien verschwinden erst mit dem endgültigen Löschen
-    assert (client.data_dir / "files" / str(model_id)).exists()
+    folder = client.data_dir / "files" / str(internal_id(model_id))
+    assert folder.exists()
     client.post(f"/papierkorb/{model_id}/loeschen")
-    assert not (client.data_dir / "files" / str(model_id)).exists()
+    assert not folder.exists()
 
 
 def test_sorting(client):

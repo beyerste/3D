@@ -20,7 +20,7 @@ def upload(client, *files, **data):
         "/models", data={"title": "A", **data}, follow_redirects=False,
         files=[("files", (f"teil{i}.3mf", io.BytesIO(make(*plates)))) for i, plates in enumerate(files)],
     )
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def printed(client, mid, **data):

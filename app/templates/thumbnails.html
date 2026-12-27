@@ -46,7 +46,7 @@
         if (!res.ok) throw new Error("Speichern fehlgeschlagen");
         ok++;
       } catch (e) {
-        reasons.set(String(m.id), e.message);
+        reasons.set(m.id, e.message);
       }
       bar.value += 1;
     }

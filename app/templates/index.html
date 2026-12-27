@@ -116,14 +116,14 @@
 <ul class="grid">
   {% for model in models %}
   {% set editable = can_edit(request, model) %}
-  <li class="card{% if not editable %} locked{% endif %}" data-id="{{ model.id }}" data-title="{{ model.title }}"{% if not editable %} data-locked{% endif %}>
+  <li class="card{% if not editable %} locked{% endif %}" data-id="{{ model.uuid }}" data-title="{{ model.title }}"{% if not editable %} data-locked{% endif %}>
     <input type="checkbox" class="select-box" aria-label="{{ model.title }} auswählen"{% if not editable %} disabled{% endif %}>
     {% set favorite = model.id in favorites %}{% include "_favorite.html" %}
-    <a href="/models/{{ model.id }}" class="thumb">
-      {% if model.id in previews %}<img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
+    <a href="/models/{{ model.uuid }}" class="thumb">
+      {% if model.id in previews %}<img src="/models/{{ model.uuid }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="" loading="lazy">{% else %}<span>Keine Vorschau</span>{% endif %}
       {% if model.file_types %}<span class="file-types">{% for t in model.file_types %}<span class="file-type file-type-{{ t|lower }}">{{ t }}</span>{% endfor %}</span>{% endif %}
     </a>
-    <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
+    <a href="/models/{{ model.uuid }}" class="card-title">{{ model.title }}</a>
     {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
     {% if model.status %}<span class="status status-{{ model.status }}">{{ model.status_label }}</span>{% endif %}
     {% for f in model.filament_list %}<a class="filament" href="{{ filament_url(f) }}" title="Filament">{{ f }}</a>{% endfor %}
@@ -256,7 +256,7 @@
       if (!res.ok) { $("bulk-msg").textContent = "Fehler: " + res.status; return null; }
       return res.json();
     }
-    const ids = () => [...selected].map(Number);
+    const ids = () => [...selected];
     async function tags(mode) {
       editor.commitPending();
       if (!editor.tags.length) { $("bulk-msg").textContent = "Bitte zuerst Tags wählen."; return; }
@@ -297,7 +297,7 @@
     });
     $("merge-cancel").addEventListener("click", () => ($("merge-panel").hidden = true));
     $("merge-confirm").addEventListener("click", async () => {
-      const target = Number(document.querySelector("input[name=merge-target]:checked").value);
+      const target = document.querySelector("input[name=merge-target]:checked").value;
       const data = await send("/api/models/merge", { ids: ids(), target_id: target });
       if (data) location.href = "/models/" + data.id;
     });

@@ -36,7 +36,7 @@ def client(tmp_path, monkeypatch):
 
 def upload(client, *files):
     r = client.post("/models", files=[("files", (n, io.BytesIO(c))) for n, c in files], follow_redirects=False)
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def choose(client, model_id, cover):

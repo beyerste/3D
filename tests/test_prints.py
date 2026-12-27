@@ -3,6 +3,7 @@
 import io
 import re
 
+from tests.helpers import internal_id
 from tests.test_rights import clients, create  # noqa: F401
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
@@ -37,7 +38,7 @@ def test_add_edit_delete(clients, tmp_path):
     # Neues Foto ersetzt das alte, „entfernen“ löscht es
     anna.post(f"/drucke/{pid}/bearbeiten", data={"printed_on": "2026-12-21", "result": "gut"},
               files={"photo": ("neu.jpg", io.BytesIO(b"neu"))})
-    assert stored_photos(tmp_path) == [f"{mid}/druck-2026-12-21.jpg"]
+    assert stored_photos(tmp_path) == [f"{internal_id(mid)}/druck-2026-12-21.jpg"]
     anna.post(f"/drucke/{pid}/bearbeiten", data={"printed_on": "2026-12-21", "result": "gut", "remove_photo": "1"})
     assert stored_photos(tmp_path) == []
     assert anna.get(f"/drucke/{pid}/foto").status_code == 404
@@ -96,7 +97,7 @@ def test_merge_moves_prints(clients, tmp_path):
     anna.post("/api/models/merge", json={"ids": [a, b], "target_id": a})
     assert "aus B" in anna.get(f"/models/{a}").text
     assert anna.get(f"/drucke/{pid}/foto").content == PNG
-    assert stored_photos(tmp_path) == [f"{a}/druck-2026-12-20.png"]
+    assert stored_photos(tmp_path) == [f"{internal_id(a)}/druck-2026-12-20.png"]
 
 
 def test_delete_model_removes_prints(clients, tmp_path):

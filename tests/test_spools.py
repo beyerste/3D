@@ -57,17 +57,18 @@ def test_invalid_usage(clients, spool, grams):
 def test_correct_remaining_by_hand(clients):
     _, anna, _ = clients
     spool = add_spool(anna)
-    log(anna, create(anna, "A"), (spool, "33.33"))
+    mid = create(anna, "A")
+    log(anna, mid, (spool, "33.33"))
     form = {"material": "PLA", "color": "#ff0000", "total_grams": "1000"}
     # Speichern ohne Änderung am (gerundeten) Rest verschiebt nichts
     assert 'value="966.7"' in anna.get(f"/filament/{spool}/bearbeiten").text
     anna.post(f"/filament/{spool}/bearbeiten", data={**form, "remaining_grams": "966.7"})
     anna.post("/drucke/1/loeschen")
     assert remaining(anna, spool) == "1000"
-    log(anna, 1, (spool, "100"))
+    log(anna, mid, (spool, "100"))
     anna.post(f"/filament/{spool}/bearbeiten", data={**form, "remaining_grams": "500"})
     assert remaining(anna, spool) == "500"
-    log(anna, 1, (spool, "100"))
+    log(anna, mid, (spool, "100"))
     assert remaining(anna, spool) == "400"
 
 

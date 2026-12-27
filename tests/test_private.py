@@ -31,7 +31,7 @@ def create(client, title, private=False, tags="", content=b"solid\nendsolid\n"):
     if private:
         data["private"] = "1"
     r = client.post("/models", data=data, files=[("files", ("teil.stl", io.BytesIO(content)))], follow_redirects=False)
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def titles(client, query="sort=az"):

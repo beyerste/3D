@@ -3,6 +3,7 @@
 import io
 import zipfile
 
+from tests.helpers import internal_id, uuid_of
 from tests.test_rights import clients, create  # noqa: F401
 
 
@@ -15,7 +16,7 @@ def test_zip_contains_all_files(clients):
         files=[("files", (n, io.BytesIO(c))) for n, c in contents.items()],
     )
     assert "Alles als ZIP" in r.text
-    r = anna.get("/models/1/zip")
+    r = anna.get(f"/models/{uuid_of(1)}/zip")
     assert r.headers["content-disposition"] == "attachment; filename*=UTF-8''Bausatz_%20Gro%C3%9F-Klein.zip"
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         assert zf.testzip() is None
@@ -27,7 +28,7 @@ def test_single_file_and_missing_file(clients, tmp_path):
     _, anna, _ = clients
     mid = create(anna, "Einzeln")
     assert "Alles als ZIP" not in anna.get(f"/models/{mid}").text
-    (tmp_path / "files" / str(mid) / "teil.stl").unlink()
+    (tmp_path / "files" / str(internal_id(mid)) / "teil.stl").unlink()
     assert anna.get(f"/models/{mid}/zip").status_code == 404
 
 
