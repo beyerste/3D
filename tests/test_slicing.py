@@ -1,8 +1,8 @@
 """Filamentmenge: Profile, Hintergrundarbeit und Anzeige, mit einem nachgebauten OrcaSlicer."""
 
 import io
-import re
 import json
+import re
 import stat
 import zipfile
 
@@ -193,6 +193,40 @@ def test_details_per_filament_part_and_support(client):
     assert "Menge je Einzelteil (3)" in page and "2 × Rad &lt;b&gt;: 6 g" in page
 
 
+def shown_amounts(page: str) -> str:
+    """Seite ohne die Formulare (Druck eintragen, Druckauftrag), die die Menge zum Ausfüllen brauchen."""
+    return re.sub(r"<form\b.*?</form>", "", page, flags=re.S)
+
+
+def test_single_file_and_filament_names_amount_once(client):
+    url = upload(client, ("teil.stl", b"solid x"))
+    run_all()
+    page = shown_amounts(client.get(url).text)
+    assert page.count("20 g") == 1 and "<th>Filament</th>" not in page
+    assert "Druckzeit und Filament" not in page  # die Zahl offener Dateien im Menü darf hier nicht hineinspielen
+    client.post(url + "/edit", data={"title": "Teil", "grams": "88,5"})
+    page = shown_amounts(client.get(url).text)
+    assert page.count("88,5 g") == 1 and page.count("20 g") == 1  # berechneter Wert steht bei der Datei
+
+
+def test_several_files_keep_amount_per_file(client):
+    url = upload(client, ("a.stl", b"solid a"), ("b.stl", b"solid b"))
+    run_all()
+    page = shown_amounts(client.get(url).text)
+    assert page.count("40 g") == 1 and page.count("<td>ca. 20 g</td>") == 2
+
+
+def test_sliced_file_names_amount_once(client):
+    info = (
+        '<plate><metadata key="index" value="1"/><metadata key="prediction" value="1800"/><metadata key="weight" value="100"/>'
+        '<filament id="1" type="PLA" color="#FF0000" used_g="100"/></plate>'
+    )
+    url = upload(client, ("a.3mf", make_3mf({}, info)), ("b.3mf", make_3mf({}, info)))
+    run_all()
+    page = shown_amounts(client.get(url).text)
+    assert page.count("100 g") == 2 and page.count("30 Min.") == 2  # je Datei einmal
+
+
 def test_estimate_survives_missing_statistics(client):
     url = upload(client, ("teil.stl", b"OHNE STATISTIK"))
     run_all()
@@ -250,7 +284,7 @@ def test_existing_estimates_are_recalculated_after_update(client, tmp_path):
     page = client.get(url).text
     assert "ca. 20 g" in page and "Wird berechnet" in page  # alte Menge bleibt solange stehen
     run_all()
-    assert "PLA: 20 g" in client.get(url).text
+    assert "Wird berechnet" not in client.get(url).text and "(2,0 m)" in client.get(url).text
 
 
 def test_manual_start_goes_first_and_keeps_old_value(client):
