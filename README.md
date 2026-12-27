@@ -42,6 +42,8 @@ gilt weiter der Anmeldename. Ist kein Anzeigename gesetzt, erscheint der Anmelde
 Ebenfalls unter „Mein Konto“ lässt sich ein Profilbild hochladen und der Ausschnitt wählen. Es steht oben im Menü und
 neben dem Namen bei Vorlagen, Drucken, Druckern, Aufträgen und Spulen; ohne Bild zeigen Menü, Konto und Benutzerliste
 die Anfangsbuchstaben. Admins können Profilbilder entfernen.
+Wer seine privaten Vorlagen nicht in der Übersicht sehen möchte, blendet sie dort für sich aus („Private Vorlagen
+anzeigen“). Die Übersicht nennt dann nur ihre Anzahl. Druckprotokoll, Aufträge und Papierkorb zeigen sie weiterhin.
 Producer und Admins haben zusätzlich einen Producernamen, der bei Druckaufträgen steht (leer = Anzeigename). Beide
 Namen dürfen doppelt vorkommen; beim Producernamen weist die Seite beim Speichern darauf hin, und in Auswahllisten
 steht dann der Anmeldename dahinter. Alle Benutzer dürfen Modelle hochladen und herunterladen. Bearbeiten und löschen darf ein Modell

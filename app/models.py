@@ -395,6 +395,8 @@ class User(Base):
     producer_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # Kennung des Profilbilds (siehe avatars.py); leer = keins
     avatar: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    # Eigene private Modelle in der Übersicht zeigen (eigene Einstellung unter „Mein Konto“)
+    show_private: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     password_hash: Mapped[str] = mapped_column(String(300))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     # Verwaltet Drucker, Filamentlager und Druckaufträge; Admins dürfen das auch ohne diese Rolle

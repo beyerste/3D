@@ -40,6 +40,12 @@
   {% endif %}
   <div class="actions"><button type="submit">Speichern</button></div>
 </form>
+<form method="post" action="/konto/anzeige" class="form narrow" id="anzeige">
+  <h2>Übersicht</h2>
+  <label class="check"><input type="checkbox" name="show_private" value="1" {% if account.show_private %}checked{% endif %}> Private Vorlagen anzeigen <span class="muted small">(gilt nur für dich)</span></label>
+  <p class="muted small">Ausgeblendete Vorlagen bleiben gespeichert und über ihre Adresse erreichbar.</p>
+  <div class="actions"><button type="submit">Speichern</button></div>
+</form>
 <form method="post" action="/konto/passwort" class="form narrow">
   <h2>Passwort ändern</h2>
   <input type="text" name="username" value="{{ account.username }}" autocomplete="username" hidden>
