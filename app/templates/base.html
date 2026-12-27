@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% from "_avatar.html" import avatar %}<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -32,7 +32,7 @@
       <a class="button" href="/models/new">+ Hochladen</a>
       {% if current_user %}
       <span class="user-menu">
-        <a class="navlink" href="/konto" title="Mein Konto">{{ current_user.name }}</a>
+        <a class="navlink" href="/konto" title="Mein Konto">{{ avatar(current_user) }}<span>{{ current_user.name }}</span></a>
         <form method="post" action="/logout" class="inline-form"><button type="submit" class="linklike">Abmelden</button></form>
       </span>
       {% endif %}

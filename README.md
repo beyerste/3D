@@ -39,6 +39,9 @@ gespeichert). Admins sehen oben den Punkt **Benutzer**: dort neue Benutzer anleg
 setzen, Rollen vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
 und seinen Anzeigenamen ändern. Der Anzeigename steht auf den Seiten statt des Anmeldenamens; zum Anmelden
 gilt weiter der Anmeldename. Ist kein Anzeigename gesetzt, erscheint der Anmeldename.
+Ebenfalls unter „Mein Konto“ lässt sich ein Profilbild hochladen und der Ausschnitt wählen. Es steht oben im Menü und
+neben dem Namen bei Vorlagen, Drucken, Druckern, Aufträgen und Spulen; ohne Bild zeigen Menü, Konto und Benutzerliste
+die Anfangsbuchstaben. Admins können Profilbilder entfernen.
 Producer und Admins haben zusätzlich einen Producernamen, der bei Druckaufträgen steht (leer = Anzeigename). Beide
 Namen dürfen doppelt vorkommen; beim Producernamen weist die Seite beim Speichern darauf hin, und in Auswahllisten
 steht dann der Anmeldename dahinter. Alle Benutzer dürfen Modelle hochladen und herunterladen. Bearbeiten und löschen darf ein Modell

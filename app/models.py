@@ -386,6 +386,8 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     # Steht bei Druckaufträgen; leer = Anzeigename. Nur für Producer und Admins
     producer_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    # Kennung des Profilbilds (siehe avatars.py); leer = keins
+    avatar: Mapped[str] = mapped_column(String(32), default="", server_default="")
     password_hash: Mapped[str] = mapped_column(String(300))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     # Verwaltet Drucker, Filamentlager und Druckaufträge; Admins dürfen das auch ohne diese Rolle
@@ -395,6 +397,12 @@ class User(Base):
     @property
     def name(self) -> str:
         return self.display_name or self.username
+
+    @property
+    def initials(self) -> str:
+        """Steht ohne Profilbild im Kreis: 'Anna Muster' -> 'AM', 'anna' -> 'A'."""
+        words = self.name.split()
+        return "".join(word[0] for word in (words[:1] + words[1:][-1:])).upper()
 
     @property
     def producer_label(self) -> str:

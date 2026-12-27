@@ -70,6 +70,7 @@ from .models import (
     join_filaments,
     model_tags,
 )
+from .avatars import MAX_AVATAR_BYTES, avatar_path, delete_avatar, save_avatar
 from .colors import COLOR_GROUPS
 from .config import files_dir
 from .spool_match import (
@@ -2735,6 +2736,50 @@ def change_own_names(
     return _saved("/konto", "Gespeichert.", producer_name_hint(session, user))
 
 
+def _set_avatar(session: Session, user: User, token: str) -> None:
+    old, user.avatar = user.avatar, token
+    session.commit()
+    delete_avatar(old)
+
+
+@app.post("/konto/bild", response_class=HTMLResponse)
+def change_own_avatar(request: Request, session: DbSession, bild: UploadFile):
+    user = session.get(User, _current_user(request).id)
+    try:
+        token = save_avatar(bild.file.read(MAX_AVATAR_BYTES + 1))
+    except ValueError:
+        error = "Das Profilbild konnte nicht gespeichert werden. Bitte ein anderes Bild wählen."
+        return templates.TemplateResponse(
+            request, "account.html", {"account": user, "error": error, "msg": ""}, status_code=400
+        )
+    _set_avatar(session, user, token)
+    return _saved("/konto", "Profilbild gespeichert.")
+
+
+@app.post("/konto/bild/entfernen")
+def remove_own_avatar(request: Request, session: DbSession):
+    _set_avatar(session, session.get(User, _current_user(request).id), "")
+    return _saved("/konto", "Profilbild entfernt.")
+
+
+@app.get("/benutzer/{user_id}/bild")
+def user_avatar(user_id: int, session: DbSession):
+    """Profilbild, für alle Angemeldeten. Die Seiten hängen die Kennung an, daher darf der Browser es behalten."""
+    user = _get_user(session, user_id)
+    if not user.avatar or not avatar_path(user.avatar).is_file():
+        raise HTTPException(404, "Kein Profilbild")
+    headers = {"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"}
+    return FileResponse(avatar_path(user.avatar), media_type="image/jpeg", headers=headers)
+
+
+@app.post("/benutzer/{user_id}/bild/entfernen")
+def remove_user_avatar(request: Request, user_id: int, session: DbSession):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    _set_avatar(session, user, "")
+    return _saved("/benutzer", f"Profilbild von „{user.username}“ entfernt.")
+
+
 @app.post("/konto/passwort", response_class=HTMLResponse)
 def change_own_password(
     request: Request,
@@ -2884,7 +2929,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         return _users_page(request, session, error="Du kannst dich nicht selbst löschen.", status=400)
     if user.is_admin and admin_count(session) <= 1:
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
-    name = user.username
+    name, avatar = user.username, user.avatar
     # Private Modelle gehen an den löschenden Admin über und bleiben privat
     private = session.scalars(select(Model).where(Model.private_owner_id == user.id)).all()
     for model in private:
@@ -2900,6 +2945,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
     session.execute(delete(Favorite).where(Favorite.user_id == user.id))
     session.delete(user)
     session.commit()
+    delete_avatar(avatar)
     msg = f"Benutzer „{name}“ gelöscht."
     if private:
         msg += " 1 privates Modell gehört" if len(private) == 1 else f" {len(private)} private Modelle gehören"

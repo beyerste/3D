@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Filamentlager – 3D-Druckvorlagen{% endblock %}
+{% from "_avatar.html" import user_name %}
 {% macro spool_card(s) %}
 <li class="card spool" id="spule-{{ s.id }}">
   <div class="spool-head">
@@ -14,7 +15,7 @@
   <p class="small">noch {{ s.remaining_grams|grams }} von {{ s.total_grams|grams }}
     {% if s.almost_empty %}<span class="status">fast leer</span>{% endif %}
     {% if s.sealed %}<span class="sealed-badge">neu, original verpackt</span>{% endif %}</p>
-  {% if s.created_by and producer_facets|length > 1 %}<p class="small">gehört {{ s.created_by.name }}</p>{% endif %}
+  {% if s.created_by and producer_facets|length > 1 %}<p class="small">gehört {{ user_name(s.created_by) }}</p>{% endif %}
   {% if s.printer %}<p class="small">im Filamentwechsler: <a href="/drucker#drucker-{{ s.printer_id }}">{{ s.printer.name }}</a></p>{% endif %}
   {% if s.price_per_kg %}<p class="muted small">{{ s.price_per_kg|euro }} pro kg</p>{% endif %}
   {% if s.note %}<p class="desc">{{ s.note }}</p>{% endif %}
