@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
 import threading
@@ -22,6 +23,7 @@ from .meta3mf import ZIP_ERRORS, SlicedPlate, read_3mf_slices
 
 SLICEABLE = {".3mf", ".stl"}
 TIMEOUT_SECONDS = 45 * 60
+METER_LIMIT = 0.5  # Millimeter; so kleine Teile lassen sich nicht drucken
 MAX_FILAMENTS = 32
 MAX_PARTS = 500  # so viele Einzelteile werden höchstens gespeichert
 
@@ -279,6 +281,37 @@ def build_profiles(settings: dict, material: str = "") -> tuple[dict, dict, list
     return machine, process, filaments
 
 
+def _stl_vertices(path: Path):
+    """Eckpunkte einer binären oder Text-STL."""
+    size = path.stat().st_size
+    with path.open("rb") as f:
+        head = f.read(84)
+        if len(head) == 84 and size >= 84 + 50 * struct.unpack("<I", head[80:])[0] > 84:
+            for _ in range(struct.unpack("<I", head[80:])[0]):
+                values = struct.unpack("<12f", f.read(50)[:48])
+                yield from (values[3:6], values[6:9], values[9:12])
+            return
+        f.seek(0)
+        for line in f:
+            words = line.split()
+            if len(words) == 4 and words[0].lower() == b"vertex":
+                yield tuple(float(w) for w in words[1:])
+
+
+def saved_in_meters(path: Path) -> bool:
+    """STL kennt keine Einheit. Ist das ganze Teil kleiner als METER_LIMIT, sind es Meter statt Millimeter."""
+    low, high = [float("inf")] * 3, [float("-inf")] * 3
+    try:
+        for vertex in _stl_vertices(path):
+            for axis, value in enumerate(vertex):
+                low[axis], high[axis] = min(low[axis], value), max(high[axis], value)
+                if high[axis] - low[axis] >= METER_LIMIT:
+                    return False  # der Normalfall, meist schon nach wenigen Punkten
+    except (OSError, ValueError, struct.error):
+        return False
+    return max(h - l for h, l in zip(high, low)) > 0
+
+
 def _child_setup() -> None:
     """Die Berechnung soll die Webseite nicht bremsen und bei Speichermangel zuerst beendet werden."""
     os.nice(19)
@@ -290,10 +323,11 @@ def _child_setup() -> None:
 
 def _run(args: list[str], cwd: Path, stop: threading.Event | None) -> int:
     env = {"PATH": "/usr/bin:/bin", "HOME": str(cwd), "TMPDIR": str(cwd), "XDG_RUNTIME_DIR": str(cwd)}
-    process = subprocess.Popen(
-        args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        preexec_fn=_child_setup,
-    )
+    with (cwd / "meldungen.txt").open("wb") as messages:
+        process = subprocess.Popen(
+            args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=messages,
+            preexec_fn=_child_setup,
+        )
     waited = 0.0
     try:
         while True:
@@ -317,6 +351,13 @@ def _error_text(folder: Path, code: int) -> str:
         text = str(json.loads((folder / "result.json").read_text(errors="replace"))["error_string"]).strip()
     except (OSError, ValueError, KeyError, TypeError):
         text = ""
+    if text.startswith("Failed slicing the model"):
+        # Nichtssagend; die eigentliche Ursache gibt OrcaSlicer nur auf der Konsole aus
+        try:
+            lines = (folder / "meldungen.txt").read_text(errors="replace")[-5000:].splitlines()
+        except OSError:
+            lines = []
+        text = next((x.strip() for x in reversed(lines) if x.strip() and "XDG_RUNTIME_DIR" not in x), text)
     return f"OrcaSlicer meldet Fehler {code}" + (f": {text}" if text else "")
 
 
@@ -351,6 +392,8 @@ def estimate(path: Path, material: str = "", stop: threading.Event | None = None
             "--load-filaments", ";".join(f"{work}/filament{i}.json" for i in range(len(filaments))),
             "--outputdir", str(work), "--export-3mf", "ergebnis.3mf", str(model),
         ]
+        if suffix == ".stl" and saved_in_meters(path):
+            args[1:1] = ["--scale", "1000"]
         # In 3MF-Dateien darf ein Teil absichtlich ins Bett ragen; der untere Teil wird dann nicht gedruckt.
         # Erst wenn die erste Schicht so leer bleibt, wird es aufs Bett gesetzt, dann gestützt und zuletzt mit Raft gerechnet.
         attempts = [(["--ensure-on-bed"], {}), (["--ensure-on-bed"], FORCED_SUPPORTS),

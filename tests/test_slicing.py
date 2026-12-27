@@ -4,6 +4,7 @@ import io
 import json
 import re
 import stat
+import struct
 import zipfile
 
 import pytest
@@ -532,3 +533,43 @@ def test_forced_supports_override_settings_of_parts(client, monkeypatch, tmp_pat
         slicing.estimate(path)
     assert seen[1] == ("tree(manual)", part)
     assert seen[2] == ("tree(auto)", '<metadata key="wall_loops" value="4"/>')
+
+
+def stl_triangle(size: float, binary: bool) -> bytes:
+    points = [(0, 0, 0), (size, 0, 0), (0, size, size)]
+    if binary:
+        values = [0.0, 0.0, 1.0] + [float(v) for p in points for v in p]
+        return bytes(80) + struct.pack("<I12fH", 1, *values, 0)
+    return ("solid x\nfacet normal 0 0 1\nouter loop\n" + "".join(f"vertex {x} {y} {z}\n" for x, y, z in points)
+            + "endloop\nendfacet\nendsolid x\n").encode()
+
+
+@pytest.mark.parametrize("binary", [True, False])
+@pytest.mark.parametrize("size,scaled", [(0.03, True), (30, False)])
+def test_stl_in_meters_is_scaled(client, monkeypatch, tmp_path, binary, size, scaled):
+    path = tmp_path / "teil.stl"
+    path.write_bytes(stl_triangle(size, binary))
+    seen = []
+    run = slicing._run
+    monkeypatch.setattr(slicing, "_run", lambda args, work, stop: (seen.append(args), run(args, work, stop))[1])
+    assert slicing.estimate(path).grams == 20
+    assert ("--scale" in seen[0]) == scaled
+
+
+@pytest.mark.parametrize("content", [b"", b"solid x", b"vertex a b c", bytes(80) + b"\xff\xff\xff\xff"])
+def test_unreadable_stl_is_not_scaled(tmp_path, content):
+    path = tmp_path / "teil.stl"
+    path.write_bytes(content)
+    assert not slicing.saved_in_meters(path)
+
+
+def test_console_message_replaces_generic_error(client, monkeypatch, tmp_path):
+    orca = tmp_path / "orca-leer"
+    orca.write_text("#!/bin/sh\necho '{\"error_string\": \"Failed slicing the model. Please verify.\"}' > result.json\n"
+                    "echo 'No layers were detected.' >&2\necho >&2\nexit 156\n")
+    orca.chmod(0o755)
+    monkeypatch.setenv("ORCA_SLICER", str(orca))
+    path = tmp_path / "teil.stl"
+    path.write_bytes(stl_triangle(30, True))
+    with pytest.raises(slicing.SlicingError, match="Fehler 156: No layers were detected"):
+        slicing.estimate(path)
