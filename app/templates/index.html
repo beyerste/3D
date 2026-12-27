@@ -256,7 +256,11 @@
 
     async function send(url, body) {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) { $("bulk-msg").textContent = "Fehler: " + res.status; return null; }
+      if (!res.ok) {
+        const detail = (await res.json().catch(() => null))?.detail;
+        $("bulk-msg").textContent = typeof detail === "string" ? detail : "Fehler: " + res.status;
+        return null;
+      }
       return res.json();
     }
     const ids = () => [...selected];
@@ -284,6 +288,7 @@
       const v = e.target.value;
       if (!v) return;
       if (await send("/api/auftraege", { ids: ids(), producer_id: Number(v) || null })) location.href = "/drucker#neue-auftraege";
+      else e.target.value = ""; // damit sich derselbe Producer noch einmal wählen lässt
     });
 
     $("bulk-merge").addEventListener("click", () => {

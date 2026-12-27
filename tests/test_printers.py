@@ -4,6 +4,7 @@ import re
 import sqlite3
 
 from app import db
+from app.models import PrintJob
 from app.spool_match import Change, Need, pair_changes
 from tests.test_deduct import RED, plate, upload
 from tests.test_rights import clients, create  # noqa: F401
@@ -349,6 +350,46 @@ def test_private_model_needs_producer(clients):
     assert anna.post(f"/models/{annas}/auftraege", data={"producer_id": ADMIN}).status_code == 400
     job = order(anna, annas)
     assert inbox(anna) == [job] and inbox(ben) == []
+
+
+def test_models_of_a_producer_only_go_to_him(clients):
+    admin, anna, ben = clients
+    add_printer(admin, "Werkstatt")
+    annas, bens, admins = create(anna, "Annas"), create(ben, "Bens"), create(admin, "Admins")
+    form = ben.get(f"/models/{annas}").text.split('id="auftraege"')[1].split("</section>")[0]
+    assert ">anna</option>" in form and ">admin</option>" not in form and "nur dort beauftragt" in form
+    for mid in (bens, admins):
+        assert "nur dort beauftragt" not in ben.get(f"/models/{mid}").text
+        order(ben, mid, producer=ADMIN)
+    r = ben.post(f"/models/{annas}/auftraege", data={"producer_id": ADMIN})
+    assert r.status_code == 400 and "anna hochgeladen" in r.text
+    job = order(ben, annas)  # ohne Angabe geht er an anna
+    assert inbox(anna) == [job]
+    assert anna.post(f"/auftraege/{job}/bearbeiten", data={"producer_id": ADMIN}).status_code == 400
+    # Mehrere auf einmal: ganz oder gar nicht
+    before = inbox(ben)
+    assert ben.post("/api/auftraege", json={"ids": [bens, annas], "producer_id": ADMIN}).status_code == 400
+    assert inbox(ben) == before
+    assert ben.post("/api/auftraege", json={"ids": [bens, annas], "producer_id": ANNA}).json() == {"added": 2}
+    # Ohne Producer-Rolle ist die Vorlage wieder frei
+    admin.post(f"/benutzer/{ANNA}/rolle", data={"rolle": "benutzer"})
+    order(ben, annas, producer=ADMIN)
+
+
+def test_older_order_keeps_its_producer(clients):
+    """Aufträge aus der Zeit vor der Regel bleiben beim Ändern, wo sie sind."""
+    admin, anna, ben = clients
+    add_printer(admin, "Werkstatt")
+    mid = create(ben, "Halter")
+    job = order(ben, mid, producer=ADMIN)
+    with db.open_session() as session:
+        session.get(PrintJob, job).model.created_by_id = ANNA
+        session.commit()
+    assert f'<option value="{ADMIN}" selected>' in ben.get("/drucker").text
+    ben.post(f"/auftraege/{job}/bearbeiten", data={"producer_id": ADMIN, "note": "eilig"})
+    assert inbox(admin) == [job] and "eilig" in admin.get("/drucker").text
+    ben.post(f"/auftraege/{job}/bearbeiten", data={"producer_id": ANNA})
+    assert inbox(anna) == [job] and inbox(admin) == []
 
 
 def test_other_filament_from_stock(clients):

@@ -175,6 +175,8 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 - Der Auftrag geht nicht an einen Drucker, sondern an den gewählten Producer. Nur er und der Auftraggeber sehen ihn, auch
   Admins sonst nicht. Er steht unter „Drucker“ bei „Neue Aufträge“, bis der Producer ihn auf einem seiner Drucker
   einplant. Zur Auswahl stehen alle Producer und Admins mit eigenem Drucker.
+- Vorlagen, die ein Producer hochgeladen hat, lassen sich nur bei ihm beauftragen. Das gilt, solange er Producer ist;
+  Vorlagen von Benutzern und Admins gehen an jeden.
 - Ein Drucker gehört dem, der ihn angelegt hat. Admins können ihn unter „Bearbeiten“ einem anderen Producer übergeben,
   die eingelegten Spulen gehen mit.
 - Jedem Drucker lassen sich die Spulen aus dem Filamentlager zuordnen, die in seinem Filamentwechsler liegen. Eine Spule

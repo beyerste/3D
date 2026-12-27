@@ -22,6 +22,7 @@
     <summary>+ Druckauftrag erstellen</summary>
     <form method="post" action="/models/{{ model.uuid }}/auftraege" class="form">
       {{ producer_select(producers) }}
+      {% if bound_producer %}<p class="muted small">Diese Vorlage hat {{ bound_producer.producer_label }} hochgeladen, sie kann nur dort beauftragt werden.</p>{% endif %}
       {{ filament_rows(job_rows, stock) }}
       {{ material_list() }}
       <label>Notiz

@@ -43,7 +43,7 @@
               <option value="">zurück zu den neuen Aufträgen</option>
             </select>
           </label>
-          {% else %}{{ producer_select(producers[model.id], job.producer_id) }}
+          {% else %}{{ producer_select(producers[job.id], job.producer_id) }}
           {% endif %}
           {{ filament_rows(job_rows[job.id], stock[job.id]) }}
           <label>Notiz
