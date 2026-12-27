@@ -1444,6 +1444,7 @@ def model_detail(model_uuid: str, request: Request, session: DbSession):
             "jobs": [j for j in model.jobs if _can_see_job(request, j)],
             "job_changes": {j.id: job_changes(j) for j in model.jobs},
             "producers": _producers(session, request, model),
+            "bound_producer": _bound_producer(model),
             "current_cover": model.cover or (f"file:{_first_image(model).id}" if _first_image(model) else ""),
             "has_3mf": _primary_3mf(model) is not None,
             "primary_3mf": _primary_3mf(model),
@@ -2247,11 +2248,17 @@ def _new_jobs(session: Session, request: Request) -> list[PrintJob]:
     return [j for j in jobs if _can_see_job(request, j)]
 
 
+def _bound_producer(model: Model) -> User | None:
+    """Vorlagen, die ein Producer hochgeladen hat, druckt nur er; alle anderen (auch von Admins) jeder Producer."""
+    return model.created_by if model.created_by is not None and model.created_by.is_producer else None
+
+
 def _producers(session: Session, request: Request, model: Model | None = None) -> list[User]:
     """Wem der Benutzer einen Druckauftrag geben kann.
 
     Das sind alle Producer, Admins mit eigenem Drucker und man selbst, wenn man drucken darf; gibt es niemanden,
-    die Admins. Private Modelle sieht kein anderer, dafür kommt nur man selbst infrage.
+    die Admins. Private Modelle sieht kein anderer, dafür kommt nur man selbst infrage,
+    und für Vorlagen eines Producers nur dieser.
     """
     viewer = _viewer_id(request) if _can_produce(request) else None
     owners = set(session.scalars(select(Printer.created_by_id)))
@@ -2260,20 +2267,30 @@ def _producers(session: Session, request: Request, model: Model | None = None) -
     result = result or [u for u in users if u.is_admin]
     if model is not None and model.is_private:
         result = [u for u in result if u.id == _viewer_id(request)]
+    if model is not None and (bound := _bound_producer(model)):
+        result = [u for u in result if u.id == bound.id]
     return sorted(result, key=lambda u: user_key(u.producer_label))
 
 
 def _parse_producer(session: Session, request: Request, raw: str, models: list[Model]) -> int | None:
-    """Gewählter Producer; ohne Angabe der einzige, den es gibt."""
+    """Gewählter Producer; ohne Angabe der einzige, der infrage kommt."""
     if not request.state.auth_active:
         return None
     allowed = [u.id for u in _producers(session, request)]
-    if not raw and len(allowed) == 1:
-        raw = str(allowed[0])
+    if not raw:
+        possible = {bound.id for m in models if (bound := _bound_producer(m))} or set(allowed)
+        if len(possible) == 1:
+            raw = str(possible.pop())
     if not raw.isdecimal() or int(raw) not in allowed:
         raise HTTPException(400, "Bitte einen Producer wählen")
     if any(m.is_private for m in models) and int(raw) != _viewer_id(request):
         raise HTTPException(403, "Private Modelle sieht der Producer nicht. Bitte erst für alle sichtbar machen.")
+    for model in models:
+        bound = _bound_producer(model)
+        if bound is not None and bound.id != int(raw):
+            raise HTTPException(
+                400, f"„{model.title}“ hat {bound.producer_label} hochgeladen und kann nur dort beauftragt werden."
+            )
     return int(raw)
 
 
@@ -2410,7 +2427,12 @@ def printers_page(request: Request, session: DbSession):
     queues = {p.id: _visible_jobs(request, p) for p in printers}
     jobs = [*new_jobs, *(j for queue in queues.values() for j in queue)]
     models = {j.model for j in jobs}
-    producers = {m.id: _producers(session, request, m) for m in {j.model for j in new_jobs}}
+    possible = {m.id: _producers(session, request, m) for m in {j.model for j in new_jobs}}
+    # Der bisherige Producer bleibt wählbar, sonst wechselt ihn das Formular beim Speichern unbemerkt
+    producers = {
+        j.id: possible[j.model_id] + ([j.producer] if j.producer and j.producer not in possible[j.model_id] else [])
+        for j in new_jobs
+    }
     spools = _usable(_spools(session))
     return templates.TemplateResponse(
         request,
@@ -2421,7 +2443,7 @@ def printers_page(request: Request, session: DbSession):
             "own_printers": [p for p in printers if _owns(request, p.created_by_id)],
             "producers": producers,
             "stock": {
-                j.id: _stock(spools, producers[j.model_id] if j.printer_id is None else [j.producer] if j.producer else [])
+                j.id: _stock(spools, producers[j.id] if j.printer_id is None else [j.producer] if j.producer else [])
                 for j in jobs
             },
             "queues": queues,
