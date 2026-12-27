@@ -5,7 +5,7 @@
   <ul class="print-list">
     {% for entry in model.prints %}
     <li class="print" id="druck-{{ entry.id }}">
-      {% if entry.photo_path %}<a class="print-photo" href="/drucke/{{ entry.id }}/foto" target="_blank" rel="noopener" title="Druck vom {{ entry.printed_on.strftime('%d.%m.%Y') }}"><img src="/drucke/{{ entry.id }}/foto?v={{ entry.photo_path|urlencode }}" alt="Foto vom Druck am {{ entry.printed_on.strftime('%d.%m.%Y') }}" loading="lazy"></a>{% endif %}
+      {% if entry.photo_path %}<a class="print-photo" href="/drucke/{{ entry.id }}/foto" target="_blank" rel="noopener" title="Druck vom {{ entry.printed_on.strftime('%d.%m.%Y') }}"><img src="/drucke/{{ entry.id }}/foto?v={{ entry.photo_path.split("/")[-1]|urlencode }}" alt="Foto vom Druck am {{ entry.printed_on.strftime('%d.%m.%Y') }}" loading="lazy"></a>{% endif %}
       <div class="print-body">
         <div class="meta">
           <strong>{{ entry.printed_on.strftime("%d.%m.%Y") }}</strong>
@@ -27,7 +27,7 @@
   <details class="print-new">
     <summary>+ Druck eintragen</summary>
     {% set entry = none %}
-    <form method="post" action="/models/{{ model.id }}/drucke" enctype="multipart/form-data" class="form">
+    <form method="post" action="/models/{{ model.uuid }}/drucke" enctype="multipart/form-data" class="form">
       {% include "_print_fields.html" %}
       <button type="submit">Druck speichern</button>
     </form>

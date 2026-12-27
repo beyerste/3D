@@ -22,7 +22,7 @@
 <section class="panel">
   <h2>Nicht berechenbar</h2>
   <ul>
-    {% for f in failed %}<li><a href="/models/{{ f.model_id }}">{{ f.model.title }}</a>: {{ f.filename }}{% if f.grams_state == "speicher" %} <span class="muted small">(zu wenig Arbeitsspeicher)</span>{% elif f.estimate.error %} <span class="muted small">({{ f.estimate.error }})</span>{% endif %}</li>{% endfor %}
+    {% for f in failed %}<li><a href="/models/{{ f.model.uuid }}">{{ f.model.title }}</a>: {{ f.filename }}{% if f.grams_state == "speicher" %} <span class="muted small">(zu wenig Arbeitsspeicher)</span>{% elif f.estimate.error %} <span class="muted small">({{ f.estimate.error }})</span>{% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

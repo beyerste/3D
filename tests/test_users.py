@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app import db
 from app.auth import hash_password, verify_password
 from app.main import app
+from tests.helpers import uuid_of
 
 
 @pytest.fixture()
@@ -178,19 +179,19 @@ def test_display_name(make_client, monkeypatch):
     assert login(anna, "anna", "annas-pw").status_code == 303
     assert '>Anna Muster</span></a>' in anna.get("/").text
     anna.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
-    page = admin.get("/models/1").text
+    page = admin.get(f"/models/{uuid_of(1)}").text
     assert "von Anna Muster" in page and ">Anna Muster</option>" in page
 
     # Selbst ändern, leeren stellt den Anmeldenamen wieder her
     anna.post("/konto/namen", data={"display_name": "Anni"})
-    assert "von Anni" in admin.get("/models/1").text
+    assert "von Anni" in admin.get(f"/models/{uuid_of(1)}").text
     anna.post("/konto/namen", data={"display_name": " "})
-    assert "von anna" in admin.get("/models/1").text
+    assert "von anna" in admin.get(f"/models/{uuid_of(1)}").text
 
     # Der Admin darf ihn für andere setzen, andere nicht
     assert anna.post("/benutzer/1/namen", data={"display_name": "x"}).status_code == 403
     admin.post("/benutzer/2/namen", data={"display_name": "Anna M."})
-    assert "von Anna M." in admin.get("/models/1").text
+    assert "von Anna M." in admin.get(f"/models/{uuid_of(1)}").text
     assert admin.post("/konto/namen", data={"display_name": "x" * 101}).status_code == 400
 
 
@@ -206,21 +207,21 @@ def test_producer_name(make_client, monkeypatch):
     tom.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
 
     # Gleiche Namen sind in der Auswahl am Anmeldenamen zu unterscheiden
-    page = tom.get("/models/1").text
+    page = tom.get(f"/models/{uuid_of(1)}").text
     assert ">Alex (anna)</option>" in page and ">Alex (ben)</option>" in page
 
     r = anna.post("/konto/namen", data={"display_name": "Alex", "producer_name": "Werkstatt"})
     assert "Gespeichert" in r.text and "wird auch von" not in r.text
-    page = tom.get("/models/1").text
+    page = tom.get(f"/models/{uuid_of(1)}").text
     assert ">Werkstatt</option>" in page and ">Alex</option>" in page
-    tom.post("/models/1/auftraege", data={"producer_id": "2"})
+    tom.post(f"/models/{uuid_of(1)}/auftraege", data={"producer_id": "2"})
     assert "Producer: Werkstatt" in tom.get("/drucker").text
-    assert "bei Werkstatt" in tom.get("/models/1").text
+    assert "bei Werkstatt" in tom.get(f"/models/{uuid_of(1)}").text
 
     # Doppelt wird gespeichert, mit Hinweis
     r = admin.post("/benutzer/3/namen", data={"display_name": "Ben", "producer_name": "werkstatt"})
     assert "Der Producername „werkstatt“ wird auch von Alex verwendet." in r.text
-    assert ">werkstatt (ben)</option>" in tom.get("/models/1").text
+    assert ">werkstatt (ben)</option>" in tom.get(f"/models/{uuid_of(1)}").text
 
     # Benutzer haben keinen Producernamen
     assert "Producername" not in tom.get("/konto").text
@@ -249,7 +250,7 @@ def test_avatar(make_client, monkeypatch, tmp_path):
     assert "Profilbild gespeichert" in anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")}).text
     r = ben.get("/benutzer/2/bild")
     assert r.content == jpeg and r.headers["content-type"] == "image/jpeg"
-    assert 'src="/benutzer/2/bild?v=' in ben.get("/models/1").text
+    assert 'src="/benutzer/2/bild?v=' in ben.get(f"/models/{uuid_of(1)}").text
     assert make_client().get("/benutzer/2/bild", follow_redirects=False).status_code == 303  # nur angemeldet
 
     # Unbrauchbares lässt das bisherige Bild stehen, ein neues ersetzt es
@@ -262,7 +263,7 @@ def test_avatar(make_client, monkeypatch, tmp_path):
     # Entfernen: selbst oder durch Admins
     assert ben.post("/benutzer/2/bild/entfernen").status_code == 403
     admin.post("/benutzer/2/bild/entfernen")
-    assert stored() == [] and "/benutzer/2/bild" not in ben.get("/models/1").text
+    assert stored() == [] and "/benutzer/2/bild" not in ben.get(f"/models/{uuid_of(1)}").text
     anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")})
     anna.post("/konto/bild/entfernen")
     assert stored() == []

@@ -32,7 +32,7 @@ def client(tmp_path, monkeypatch):
 
 def upload(client, name, content):
     r = client.post("/models", files=[("files", (name, io.BytesIO(content)))], follow_redirects=False)
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def test_3mf_thumbnail_is_extracted_on_upload(client):
@@ -48,7 +48,7 @@ def test_photo_is_preferred_over_thumbnail(client):
         files=[("files", ("a.3mf", io.BytesIO(make_3mf()))), ("files", ("foto.jpg", io.BytesIO(b"\xff\xd8jpeg")))],
         follow_redirects=False,
     )
-    model_id = int(r.headers["location"].rsplit("/", 1)[1])
+    model_id = r.headers["location"].rsplit("/", 1)[1]
     assert client.get(f"/models/{model_id}/preview").content == b"\xff\xd8jpeg"
 
 
@@ -97,11 +97,10 @@ def test_no_viewer_for_other_files(client):
 
 
 def test_view_file_is_inline(client):
-    model_id = upload(client, "teil.stl", b"solid x\nendsolid x\n")
+    upload(client, "teil.stl", b"solid x\nendsolid x\n")
     r = client.get("/files/1/view")
     assert r.status_code == 200
     assert "attachment" not in r.headers.get("content-disposition", "")
-    assert model_id == 1
 
 
 def test_detail_shows_preview_image_before_3d(client):

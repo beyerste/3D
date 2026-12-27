@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from tests.helpers import internal_id
 
 
 @pytest.fixture()
@@ -27,7 +28,7 @@ def create(client, title, tags="", files=None, description="", status=""):
         files=[("files", (n, io.BytesIO(c))) for n, c in files],
         follow_redirects=False,
     )
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def tag_names(client, model_id=None):
@@ -58,6 +59,8 @@ def test_merge_models(client):
     a = create(client, "Teil A", "Autos", description="Erster", status="zu_drucken")
     b = create(client, "Teil B", "Mazda, autos", files=[("b.stl", b"bbb"), ("foto.jpg", b"\xff\xd8x")], description="Zweiter")
     c = create(client, "Teil C", "", files=[("Teil A.stl", b"ccc")])  # gleicher Dateiname wie in A
+    folder = client.data_dir / "files" / str(internal_id(a))
+    assert folder.exists()
     r = client.post("/api/models/merge", json={"ids": [a, b, c], "target_id": b})
     assert r.json() == {"id": b}
     assert client.get(f"/models/{a}").status_code == 404
@@ -67,7 +70,7 @@ def test_merge_models(client):
         assert name in page
     assert "Erster" in page and "Zweiter" in page and "zu drucken" in page
     assert tag_names(client) == {"Autos": 1, "Mazda": 1}
-    assert not (client.data_dir / "files" / str(a)).exists()
+    assert not folder.exists()
     # Dateien sind noch abrufbar
     ids = [int(x) for x in __import__("re").findall(r"/files/(\d+)/download", page)]
     contents = {client.get(f"/files/{i}/download").content for i in ids}
@@ -77,7 +80,7 @@ def test_merge_models(client):
 def test_merge_validation(client):
     a = create(client, "A")
     assert client.post("/api/models/merge", json={"ids": [a], "target_id": a}).status_code == 400
-    assert client.post("/api/models/merge", json={"ids": [a, 99], "target_id": 5}).status_code == 400
+    assert client.post("/api/models/merge", json={"ids": [a, "gibt-es-nicht"], "target_id": "auch-nicht"}).status_code == 400
 
 
 def test_rename_merge_delete_tag(client):

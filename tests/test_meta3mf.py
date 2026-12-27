@@ -107,7 +107,7 @@ def client(tmp_path, monkeypatch):
 
 def upload(client, name, content, **data):
     r = client.post("/models", data=data, files=[("files", (name, io.BytesIO(content)))], follow_redirects=False)
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def test_upload_takes_title_description_and_filament(client):
@@ -191,7 +191,7 @@ def test_migration_moves_filament_tags(tmp_path, monkeypatch):
     db.reset_engine()
     con = sqlite3.connect(tmp_path / "db.sqlite3")
     con.execute("ALTER TABLE models DROP COLUMN filaments")
-    con.execute("INSERT INTO models (id, title, description, status, created_at) VALUES (1, 'X', '', '', '2026-01-01')")
+    con.execute("INSERT INTO models (id, uuid, title, description, status, created_at) VALUES (1, 'x', 'X', '', '', '2026-01-01')")
     con.executemany("INSERT INTO tags (id, name, key) VALUES (?, ?, ?)", [(1, "PLA", "pla"), (2, "PETG", "petg"), (3, "Deko", "deko")])
     con.executemany("INSERT INTO model_tags VALUES (1, ?)", [(1,), (2,), (3,)])
     con.commit()

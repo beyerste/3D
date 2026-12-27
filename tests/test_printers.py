@@ -160,7 +160,7 @@ def test_bulk_trash_merge_and_user_delete(clients):
     admin, anna, _ = clients
     pid = add_printer(anna)
     a, b = create(anna, "A"), create(anna, "B")
-    assert anna.post("/api/auftraege", json={"ids": [b, a, b, 999]}).json() == {"added": 2}
+    assert anna.post("/api/auftraege", json={"ids": [b, a, b, "gibt-es-nicht"]}).json() == {"added": 2}
     jobs = inbox(anna)
     for job in jobs:
         plan(anna, job, pid)

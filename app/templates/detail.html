@@ -8,8 +8,8 @@
   <div class="actions">
     {% if primary_3mf %}<button type="button" data-bambu-file="{{ primary_3mf.id }}" title="Öffnet {{ primary_3mf.filename }} in Bambu Studio">In Bambu Studio öffnen</button>{% endif %}
     {% if can_edit(request, model) %}
-    <a class="button secondary" href="/models/{{ model.id }}/edit">Bearbeiten</a>
-    <a class="button danger" href="/models/{{ model.id }}/delete">Löschen</a>
+    <a class="button secondary" href="/models/{{ model.uuid }}/edit">Bearbeiten</a>
+    <a class="button danger" href="/models/{{ model.uuid }}/delete">Löschen</a>
     {% endif %}
   </div>
 </div>
@@ -40,7 +40,7 @@
   document.getElementById("tag-cancel").addEventListener("click", () => { edit.hidden = true; view.hidden = false; });
   document.getElementById("tag-save").addEventListener("click", async () => {
     editor.commitPending();
-    const res = await fetch("/api/models/{{ model.id }}/tags", {
+    const res = await fetch("/api/models/{{ model.uuid }}/tags", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tags: editor.tags }),
     });
@@ -50,7 +50,7 @@
 {% endif %}
 <div class="status-actions">
   {% if can_edit(request, model) %}
-  <form method="post" action="/models/{{ model.id }}/status">
+  <form method="post" action="/models/{{ model.uuid }}/status">
     {% if model.status == "zu_drucken" %}
     <button type="submit" name="status" value="" class="button small secondary active" title="Von der Druckliste nehmen">✓ Zu drucken</button>
     {% else %}
@@ -58,24 +58,24 @@
     {% endif %}
   </form>
   {% endif %}
-  <form method="post" action="/models/{{ model.id }}/gedruckt">
+  <form method="post" action="/models/{{ model.uuid }}/gedruckt">
     <input type="hidden" name="printed_on" value="{{ today }}" data-today>
     {% if only_job %}<input type="hidden" name="auftrag" value="{{ only_job.id }}">{% endif %}
     <button type="submit" class="button small" title="Trägt einen Druck von heute ein und zieht das Filament von den passenden Spulen ab{% if only_job %}. Der Druckauftrag{% if only_job.printer %} auf {{ only_job.printer.name }}{% endif %} ist damit erledigt{% endif %}">{{ "Nochmal gedruckt" if model.prints or model.status == "gedruckt" else "Gedruckt" }}</button>
   </form>
   {% if model.status == "gedruckt" and can_edit(request, model) %}
-  <form method="post" action="/models/{{ model.id }}/status"><button type="submit" name="status" value="" class="linklike small">Status entfernen</button></form>
+  <form method="post" action="/models/{{ model.uuid }}/status"><button type="submit" name="status" value="" class="linklike small">Status entfernen</button></form>
   {% endif %}
 </div>
 {% include "_model_jobs.html" %}
 {% if viewable %}
 <section class="viewer-wrap">
   <div id="viewer" class="viewer"
-       data-model-id="{{ model.id }}"
+       data-model-id="{{ model.uuid }}"
        data-needs-thumbnail="{{ 'true' if needs_thumbnail else 'false' }}">
     {% if not needs_thumbnail %}
     <button type="button" id="viewer-poster" class="viewer-poster" title="3D-Ansicht laden">
-      <img src="/models/{{ model.id }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="Vorschaubild von {{ model.title }}">
+      <img src="/models/{{ model.uuid }}/preview{% if model.cover %}?v={{ model.cover|urlencode }}{% endif %}" alt="Vorschaubild von {{ model.title }}">
       <span class="viewer-poster-label">3D-Ansicht laden</span>
     </button>
     {% endif %}
@@ -340,16 +340,16 @@
     {% if failed %}<span class="muted small">{{ "Nicht berechenbar" if gram_files|length == 1 else "Nicht berechenbar: " ~ failed|map(attribute="filename")|join(", ") }}{% if failed|selectattr("grams_state", "equalto", "speicher")|list %} (zu wenig Arbeitsspeicher auf dem Server){% endif %}</span>{% endif %}
     {% endif %}</p>
   {% if slicing_available and can_edit(request, model) and gram_files|rejectattr("grams_state", "equalto", "datei")|list %}
-  <form method="post" action="/models/{{ model.id }}/slicen"><button type="submit" class="button small secondary" title="Berechnet Menge, Einzelteile und Stützmaterial neu, vor allen anderen Modellen">Jetzt slicen</button></form>
+  <form method="post" action="/models/{{ model.uuid }}/slicen"><button type="submit" class="button small secondary" title="Berechnet Menge, Einzelteile und Stützmaterial neu, vor allen anderen Modellen">Jetzt slicen</button></form>
   {% endif %}
   {% if pending and request.query_params.get("slicen") %}
   <script type="module">
     // Von Hand gestartet: Seite neu laden, sobald das Ergebnis da ist
     const timer = setInterval(async () => {
-      const res = await fetch("/api/models/{{ model.id }}/slicen").catch(() => null);
+      const res = await fetch("/api/models/{{ model.uuid }}/slicen").catch(() => null);
       if (!res?.ok || (await res.json()).pending) return;
       clearInterval(timer);
-      location.replace("/models/{{ model.id }}");
+      location.replace("/models/{{ model.uuid }}");
     }, 3000);
   </script>
   {% endif %}
@@ -383,13 +383,13 @@
 {% include "_prints.html" %}
 <div class="title-row">
   <h2>Dateien</h2>
-  {% if model.files|length > 1 %}<a class="button small secondary" href="/models/{{ model.id }}/zip">Alles als ZIP ({{ model.files|sum(attribute="size")|filesize }})</a>{% endif %}
+  {% if model.files|length > 1 %}<a class="button small secondary" href="/models/{{ model.uuid }}/zip">Alles als ZIP ({{ model.files|sum(attribute="size")|filesize }})</a>{% endif %}
 </div>
 {% if duplicates %}
 <div class="notice">
   <strong>Gleicher Inhalt auch hier:</strong>
   <ul>
-    {% for d in duplicates %}<li>{{ d.filename }} in <a href="/models/{{ d.model_id }}">{{ d.title }}</a></li>{% endfor %}
+    {% for d in duplicates %}<li>{{ d.filename }} in <a href="/models/{{ d.model_uuid }}">{{ d.title }}</a></li>{% endfor %}
   </ul>
 </div>
 {% endif %}
@@ -416,14 +416,14 @@
 <p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}{% if model.created_by %} von {{ user_name(model.created_by) }}{% endif %}
 {% if can_edit(request, model) %}
 {% if has_3mf %}
-· <form method="post" action="/models/{{ model.id }}/3mf-daten" class="inline-form">
+· <form method="post" action="/models/{{ model.uuid }}/3mf-daten" class="inline-form">
     <button type="submit" class="linklike">Titel und Beschreibung aus der 3MF übernehmen</button>
   </form>
 {% endif %}
 {% if model.cover %}
 · <button type="button" class="linklike" data-cover="">Vorschaubild wieder automatisch wählen</button>
 {% elif viewable and not images %}
-· <form method="post" action="/models/{{ model.id }}/thumbnail/reset" class="inline-form">
+· <form method="post" action="/models/{{ model.uuid }}/thumbnail/reset" class="inline-form">
     <button type="submit" class="linklike">Vorschaubild neu aus der 3D-Ansicht erzeugen</button>
   </form>
 {% endif %}
@@ -433,7 +433,7 @@
   // Vorschaubild auswählen (leerer Wert = wieder automatisch)
   document.querySelectorAll("[data-cover]").forEach((btn) => btn.addEventListener("click", async () => {
     btn.disabled = true;
-    const res = await fetch("/api/models/{{ model.id }}/cover", {
+    const res = await fetch("/api/models/{{ model.uuid }}/cover", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cover: btn.dataset.cover }),
     }).catch(() => null);

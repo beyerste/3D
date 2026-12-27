@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import db
 from app.models import Model
+from tests.helpers import internal_id
 from tests.test_rights import clients, create  # noqa: F401
 
 
@@ -31,7 +32,7 @@ def test_delete_and_restore(clients, tmp_path):
 def test_signed_link_dies_with_delete(clients):
     _, anna, _ = clients
     r = anna.post("/models", data={"title": "P"}, files=[("files", ("p.3mf", io.BytesIO(b"x")))], follow_redirects=False)
-    mid = int(r.headers["location"].rsplit("/", 1)[1])
+    mid = r.headers["location"].rsplit("/", 1)[1]
     url = anna.post("/api/files/1/link").json()["url"]
     assert anna.get(url).status_code == 200
     anna.post(f"/models/{mid}/delete")
@@ -66,8 +67,9 @@ def test_active_models_cannot_be_purged(clients):
 
 def test_expired_models_are_purged(clients, tmp_path):
     _, anna, _ = clients
-    old, recent = create(anna, "Alt"), create(anna, "Frisch")
-    for mid in (old, recent):
+    models = create(anna, "Alt"), create(anna, "Frisch")
+    old, recent = map(internal_id, models)
+    for mid in models:
         anna.post(f"/models/{mid}/delete")
     with db.open_session() as session:
         now = datetime.now(timezone.utc)

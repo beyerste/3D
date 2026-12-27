@@ -656,7 +656,7 @@ def create_model(
         private_owner_id=_private_owner(request, private), auto_title=auto_title,
         created_by_id=_viewer_id(request), source_url=_clean_url(source_url), license=license,
     )
-    return RedirectResponse(f"/models/{model.id}", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
 BAD_URL = "Die Quelle muss ein Link sein, z. B. https://makerworld.com/…"
@@ -692,16 +692,16 @@ def _add_file(model: Model, upload: UploadFile) -> File:
     return file
 
 
-def _known_model_ids(session: Session, digests: list[str]) -> dict[str, int]:
-    """Prüfsumme -> ID eines Modells, das eine Datei mit diesem Inhalt schon hat."""
+def _known_model_uuids(session: Session, digests: list[str]) -> dict[str, str]:
+    """Prüfsumme -> UUID eines Modells, das eine Datei mit diesem Inhalt schon hat."""
     if not digests:
         return {}
     rows = session.execute(
-        select(File.sha256, File.model_id)
+        select(File.sha256, Model.uuid)
         .join(Model, Model.id == File.model_id)
         .where(File.sha256.in_(digests), Model.deleted_at.is_(None))
     ).all()
-    return {digest: model_id for digest, model_id in rows}
+    return {digest: model_uuid for digest, model_uuid in rows}
 
 
 def _save_model(
@@ -813,11 +813,11 @@ def import_model(
         existing.source_path = None
         session.flush()
     elif existing is not None:
-        return {"id": existing.id, "skipped": True, "reason": "path"}
+        return {"id": existing.uuid, "skipped": True, "reason": "path"}
     # Gleicher Inhalt schon vorhanden (z. B. Datei verschoben oder umbenannt)?
     model_uploads = [u for u in uploads if file_kind(u.filename) == "model"] or uploads
     digests = [sha256_of(u.file) for u in model_uploads]
-    known = _known_model_ids(session, digests)
+    known = _known_model_uuids(session, digests)
     if digests and all(d in known for d in digests):
         return {"id": known[digests[0]], "skipped": True, "reason": "content"}
     model = _save_model(
@@ -825,18 +825,18 @@ def import_model(
         _private_owner(request, private), auto_title=True, created_by_id=_viewer_id(request),
         source_url=thingiverse_url(source_path),
     )
-    return {"id": model.id, "skipped": False, "reason": None}
+    return {"id": model.uuid, "skipped": False, "reason": None}
 
 
-def _get_model(session: Session, model_id: int, request: Request) -> Model:
-    model = session.get(Model, model_id)
+def _get_model(session: Session, model_uuid: str, request: Request) -> Model:
+    model = session.scalar(select(Model).where(Model.uuid == model_uuid))
     if model is None or not _can_see(request, model):
         raise HTTPException(404, "Modell nicht gefunden")
     return model
 
 
-def _get_editable_model(session: Session, model_id: int, request: Request) -> Model:
-    model = _get_model(session, model_id, request)
+def _get_editable_model(session: Session, model_uuid: str, request: Request) -> Model:
+    model = _get_model(session, model_uuid, request)
     if not _can_edit(request, model):
         raise HTTPException(403, "Nur wer das Modell hinzugefügt hat und Admins dürfen es ändern")
     return model
@@ -855,9 +855,9 @@ def _delete_orphan_tags(session: Session) -> None:
             session.delete(tag)
 
 
-@app.get("/models/{model_id}/edit", response_class=HTMLResponse)
-def edit_model(model_id: int, request: Request, session: DbSession):
-    model = _get_editable_model(session, model_id, request)
+@app.get("/models/{model_uuid}/edit", response_class=HTMLResponse)
+def edit_model(model_uuid: str, request: Request, session: DbSession):
+    model = _get_editable_model(session, model_uuid, request)
     all_tags = _tag_names(session, request)
     return templates.TemplateResponse(
         request,
@@ -874,9 +874,9 @@ async def _sent_fields(request: Request) -> set[str]:
     return set(await request.form())
 
 
-@app.post("/models/{model_id}/edit", response_class=HTMLResponse)
+@app.post("/models/{model_uuid}/edit", response_class=HTMLResponse)
 def update_model(
-    model_id: int,
+    model_uuid: str,
     request: Request,
     session: DbSession,
     sent: Annotated[set[str], Depends(_sent_fields)],
@@ -892,7 +892,7 @@ def update_model(
     private: Annotated[str, Form()] = "",
     files: list[UploadFile] | None = None,
 ):
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     uploads = [f for f in (files or []) if f.filename]
     remaining = [f for f in model.files if f.id not in remove_files]
     error = None
@@ -950,14 +950,14 @@ def update_model(
     if newly_printed and _print_spools(session, request):
         # Vielleicht liegt der Druck lange zurück: hier immer nachfragen statt sofort abzuziehen
         job = _only_job(request, model)
-        return RedirectResponse(f"/models/{model.id}/gedruckt" + (f"?auftrag={job.id}" if job else ""), status_code=303)
-    return RedirectResponse(f"/models/{model.id}", status_code=303)
+        return RedirectResponse(f"/models/{model.uuid}/gedruckt" + (f"?auftrag={job.id}" if job else ""), status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
-@app.post("/models/{model_id}/3mf-daten")
-def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
+@app.post("/models/{model_uuid}/3mf-daten")
+def apply_3mf_meta(model_uuid: str, session: DbSession, request: Request):
     """Titel und Beschreibung aus der 3MF übernehmen, auch wenn schon etwas eingetragen ist."""
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     file = _primary_3mf(model)
     if file is not None:
         meta = read_3mf_meta(absolute_path(file.stored_path))
@@ -965,20 +965,20 @@ def apply_3mf_meta(model_id: int, session: DbSession, request: Request):
             model.description = ""
         _apply_3mf_meta(session, model, replace_title=True, replace_filaments=True)
         session.commit()
-    return RedirectResponse(f"/models/{model_id}", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
-@app.post("/models/{model_id}/slicen")
-def slice_now(model_id: int, session: DbSession, request: Request):
+@app.post("/models/{model_uuid}/slicen")
+def slice_now(model_uuid: str, session: DbSession, request: Request):
     """Alle Dateien des Modells neu slicen, vor dem übrigen Bestand. Die bisherigen Werte bleiben solange stehen."""
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     if not slicing.available():
         raise HTTPException(409, "OrcaSlicer ist auf dem Server nicht installiert")
     for f in model.files:
         f.grams_state = ""
     session.commit()
     estimates.prioritize(model.id)
-    return RedirectResponse(f"/models/{model_id}?slicen=1#filamentmenge", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}?slicen=1#filamentmenge", status_code=303)
 
 
 FAILED_STATES = ("fehler", "speicher")
@@ -1062,32 +1062,32 @@ def api_slice_counts(request: Request, session: DbSession):
     return _slice_counts(session, request)
 
 
-@app.get("/api/models/{model_id}/slicen")
-def slice_state(model_id: int, session: DbSession, request: Request):
-    model = _get_model(session, model_id, request)
+@app.get("/api/models/{model_uuid}/slicen")
+def slice_state(model_uuid: str, session: DbSession, request: Request):
+    model = _get_model(session, model_uuid, request)
     return {"pending": sum(f.grams_state == "" for f in model.gram_files)}
 
 
-@app.post("/models/{model_id}/thumbnail/reset")
-def reset_thumbnail(model_id: int, session: DbSession, request: Request):
-    model = _get_editable_model(session, model_id, request)
+@app.post("/models/{model_uuid}/thumbnail/reset")
+def reset_thumbnail(model_uuid: str, session: DbSession, request: Request):
+    model = _get_editable_model(session, model_uuid, request)
     model.cover = ""
     session.commit()
-    delete_snapshot(model_id)
-    delete_thumbnail(model_id)
-    return RedirectResponse(f"/models/{model_id}", status_code=303)
+    delete_snapshot(model.id)
+    delete_thumbnail(model.id)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
-@app.get("/models/{model_id}/delete", response_class=HTMLResponse)
-def confirm_delete(model_id: int, request: Request, session: DbSession):
-    model = _get_editable_model(session, model_id, request)
+@app.get("/models/{model_uuid}/delete", response_class=HTMLResponse)
+def confirm_delete(model_uuid: str, request: Request, session: DbSession):
+    model = _get_editable_model(session, model_uuid, request)
     return templates.TemplateResponse(request, "delete.html", {"model": model, "days": TRASH_DAYS})
 
 
-@app.post("/models/{model_id}/delete")
-def delete_model(model_id: int, session: DbSession, request: Request):
+@app.post("/models/{model_uuid}/delete")
+def delete_model(model_uuid: str, session: DbSession, request: Request):
     """In den Papierkorb legen; Dateien, Tags und Druckprotokoll bleiben bis zum endgültigen Löschen erhalten."""
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     model.deleted_at = datetime.now(timezone.utc)
     session.commit()
     return RedirectResponse("/", status_code=303)
@@ -1135,8 +1135,8 @@ def _trash(session: Session, request: Request) -> list[Model]:
     return [m for m in models if _can_edit(request, m)]
 
 
-def _get_trashed(session: Session, model_id: int, request: Request) -> Model:
-    model = session.get(Model, model_id)
+def _get_trashed(session: Session, model_uuid: str, request: Request) -> Model:
+    model = session.scalar(select(Model).where(Model.uuid == model_uuid))
     if model is None or model.deleted_at is None or not _can_see(request, model, trashed=True):
         raise HTTPException(404, "Modell nicht gefunden")
     if not _can_edit(request, model):
@@ -1162,25 +1162,25 @@ def empty_trash(request: Request, session: DbSession):
     return RedirectResponse("/papierkorb?msg=" + quote("Der Papierkorb ist geleert."), status_code=303)
 
 
-@app.post("/papierkorb/{model_id}/wiederherstellen")
-def restore_model(model_id: int, request: Request, session: DbSession):
-    model = _get_trashed(session, model_id, request)
+@app.post("/papierkorb/{model_uuid}/wiederherstellen")
+def restore_model(model_uuid: str, request: Request, session: DbSession):
+    model = _get_trashed(session, model_uuid, request)
     model.deleted_at = None
     session.commit()
-    return RedirectResponse(f"/models/{model.id}", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
-@app.post("/papierkorb/{model_id}/loeschen")
-def purge_model(model_id: int, request: Request, session: DbSession):
-    model = _get_trashed(session, model_id, request)
+@app.post("/papierkorb/{model_uuid}/loeschen")
+def purge_model(model_uuid: str, request: Request, session: DbSession):
+    model = _get_trashed(session, model_uuid, request)
     title = model.title
     _purge(session, [model])
     return RedirectResponse("/papierkorb?msg=" + quote(f"„{title}“ ist endgültig gelöscht."), status_code=303)
 
 
-@app.get("/papierkorb/{model_id}/vorschau")
-def trash_preview(model_id: int, request: Request, session: DbSession):
-    return _preview_response(_get_trashed(session, model_id, request))
+@app.get("/papierkorb/{model_uuid}/vorschau")
+def trash_preview(model_uuid: str, request: Request, session: DbSession):
+    return _preview_response(_get_trashed(session, model_uuid, request))
 
 
 # --- Tags ----------------------------------------------------------------------
@@ -1218,9 +1218,9 @@ class TagsBody(BaseModel):
     tags: list[str]
 
 
-@app.post("/api/models/{model_id}/tags")
-def api_set_tags(model_id: int, body: TagsBody, session: DbSession, request: Request):
-    model = _get_editable_model(session, model_id, request)
+@app.post("/api/models/{model_uuid}/tags")
+def api_set_tags(model_uuid: str, body: TagsBody, session: DbSession, request: Request):
+    model = _get_editable_model(session, model_uuid, request)
     model.tags = get_or_create_tags(session, parse_tags(",".join(body.tags)))
     session.flush()
     _delete_orphan_tags(session)
@@ -1229,7 +1229,7 @@ def api_set_tags(model_id: int, body: TagsBody, session: DbSession, request: Req
 
 
 class BulkBody(BaseModel):
-    ids: list[int]
+    ids: list[str]  # UUIDs der Modelle
     add_tags: list[str] = []
     remove_tags: list[str] = []
     status: str | None = None
@@ -1240,7 +1240,7 @@ class BulkBody(BaseModel):
 def api_bulk(body: BulkBody, session: DbSession, request: Request):
     if body.status is not None and body.status not in STATUSES:
         raise HTTPException(400, "Unbekannter Status")
-    visible = session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()
+    visible = session.scalars(select(Model).where(Model.uuid.in_(body.ids), _visible(request))).all()
     models = [m for m in visible if _can_edit(request, m)]
     add = get_or_create_tags(session, parse_tags(",".join(body.add_tags)))
     remove = {tag_key(t) for t in body.remove_tags}
@@ -1264,10 +1264,10 @@ class FavoriteBody(BaseModel):
     favorite: bool
 
 
-@app.post("/api/models/{model_id}/favorit")
-def api_favorite(model_id: int, body: FavoriteBody, session: DbSession, request: Request):
+@app.post("/api/models/{model_uuid}/favorit")
+def api_favorite(model_uuid: str, body: FavoriteBody, session: DbSession, request: Request):
     """Persönlichen Favoriten setzen oder entfernen (darf jeder, der das Modell sieht)."""
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     key = (model.id, _viewer_id(request) or 0)
     current = session.get(Favorite, key)
     if body.favorite and current is None:
@@ -1282,8 +1282,8 @@ def api_favorite(model_id: int, body: FavoriteBody, session: DbSession, request:
 
 
 class MergeBody(BaseModel):
-    ids: list[int]
-    target_id: int
+    ids: list[str]  # UUIDs der Modelle
+    target_id: str
 
 
 @app.post("/api/models/merge")
@@ -1294,7 +1294,7 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
         raise HTTPException(400, "Mindestens zwei Modelle inkl. Ziel auswählen")
     target = _get_editable_model(session, body.target_id, request)
     sources = [
-        m for m in session.scalars(select(Model).where(Model.id.in_(ids), _visible(request))).all() if m.id != target.id
+        m for m in session.scalars(select(Model).where(Model.uuid.in_(ids), _visible(request))).all() if m.id != target.id
     ]
     if not all(_can_edit(request, m) for m in sources):
         raise HTTPException(403, "Zusammenführen nur mit Modellen, die du ändern darfst")
@@ -1332,7 +1332,7 @@ def api_merge(body: MergeBody, session: DbSession, request: Request):
     session.commit()
     if not _has_preview(target):
         _try_3mf_thumbnail(target)
-    return {"id": target.id}
+    return {"id": target.uuid}
 
 
 @app.get("/tags", response_class=HTMLResponse)
@@ -1380,9 +1380,9 @@ def delete_tag(tag_id: int, request: Request, session: DbSession):
     return RedirectResponse("/tags?msg=" + quote(f"„{name}“ wurde gelöscht."), status_code=303)
 
 
-@app.get("/models/{model_id}", response_class=HTMLResponse)
-def model_detail(model_id: int, request: Request, session: DbSession):
-    model = _get_model(session, model_id, request)
+@app.get("/models/{model_uuid}", response_class=HTMLResponse)
+def model_detail(model_uuid: str, request: Request, session: DbSession):
+    model = _get_model(session, model_uuid, request)
     viewable = [f for f in model.files if Path(f.filename).suffix.lower() in VIEWABLE]
     images = [f for f in model.files if f.kind == "image"]
     embedded = []
@@ -1410,12 +1410,12 @@ def model_detail(model_id: int, request: Request, session: DbSession):
     duplicates = []
     if digests:
         rows = session.execute(
-            select(File.filename, Model.id, Model.title)
+            select(File.filename, Model.uuid, Model.title)
             .join(Model, File.model_id == Model.id)
             .where(File.sha256.in_(digests), File.model_id != model.id, _visible(request))
             .order_by(Model.title)
         ).all()
-        duplicates = [{"filename": r[0], "model_id": r[1], "title": r[2]} for r in rows]
+        duplicates = [{"filename": r[0], "model_uuid": r[1], "title": r[2]} for r in rows]
     return templates.TemplateResponse(
         request,
         "detail.html",
@@ -1637,12 +1637,12 @@ def _spool_order(s: Spool) -> tuple:
 
 
 def _print_url(entry: Print) -> str:
-    return f"/models/{entry.model_id}#druck-{entry.id}"
+    return f"/models/{entry.model.uuid}#druck-{entry.id}"
 
 
-@app.post("/models/{model_id}/drucke")
+@app.post("/models/{model_uuid}/drucke")
 def add_print(
-    model_id: int,
+    model_uuid: str,
     request: Request,
     session: DbSession,
     printed_on: Annotated[str, Form()] = "",
@@ -1656,7 +1656,7 @@ def add_print(
     photo: UploadFile | None = None,
 ):
     """Druck eintragen: darf jeder, der das Modell sieht. Den Status ändert das nur, wenn er es bearbeiten darf."""
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     job = _parse_job(session, auftrag, request, model)
     usages = _parse_usages(session, request, usage_spool, usage_grams)
     entry = Print(model=model, user_id=_viewer_id(request), printer_id=_parse_printer(session, printer_id))
@@ -1670,9 +1670,9 @@ def add_print(
     return RedirectResponse(_print_url(entry), status_code=303)
 
 
-@app.post("/models/{model_id}/gedruckt")
+@app.post("/models/{model_uuid}/gedruckt")
 def quick_print(
-    model_id: int,
+    model_uuid: str,
     request: Request,
     session: DbSession,
     printed_on: Annotated[str, Form()] = "",
@@ -1683,7 +1683,7 @@ def quick_print(
 
     Ist nicht eindeutig, welche Spulen das sind oder wie viel verbraucht wurde, wird erst nachgefragt.
     """
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     job = _parse_job(session, auftrag, request, model)
     day = _parse_date(printed_on)
     usages: dict[Spool, float] = {}
@@ -1694,7 +1694,7 @@ def quick_print(
         several_owners = len({s.created_by_id for s in spools}) > 1 and not _can_produce(request)
         if several_owners or _several_parts(model) or any(n.problem for n in needs):
             job_param = f"&auftrag={job.id}" if job else ""
-            return RedirectResponse(f"/models/{model.id}/gedruckt?printed_on={day}{job_param}", status_code=303)
+            return RedirectResponse(f"/models/{model.uuid}/gedruckt?printed_on={day}{job_param}", status_code=303)
         for need in needs:
             usages[need.spool] = usages.get(need.spool, 0) + need.grams
     entry = Print(model=model, user_id=_viewer_id(request), printed_on=day, result="gut", filament=_print_filament(model, job))
@@ -1719,10 +1719,10 @@ def _several_parts(model: Model) -> bool:
     return len(model.gram_files) > 1 and not model.grams_manual
 
 
-@app.get("/models/{model_id}/gedruckt", response_class=HTMLResponse)
-def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: str = "", auftrag: str = ""):
+@app.get("/models/{model_uuid}/gedruckt", response_class=HTMLResponse)
+def ask_spools(model_uuid: str, request: Request, session: DbSession, printed_on: str = "", auftrag: str = ""):
     """Nachfrage, von welchen Spulen der Druck abgezogen werden soll."""
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     job = _parse_job(session, auftrag, request, model)
     spools = _print_spools(session, request)
     needs = job_needs(job) if job else model_needs(model)
@@ -1748,14 +1748,14 @@ def ask_spools(model_id: int, request: Request, session: DbSession, printed_on: 
     )
 
 
-@app.post("/models/{model_id}/status")
-def set_status(model_id: int, request: Request, session: DbSession, status: Annotated[str, Form()] = ""):
-    model = _get_editable_model(session, model_id, request)
+@app.post("/models/{model_uuid}/status")
+def set_status(model_uuid: str, request: Request, session: DbSession, status: Annotated[str, Form()] = ""):
+    model = _get_editable_model(session, model_uuid, request)
     if status not in STATUSES:
         raise HTTPException(400, "Unbekannter Status")
     model.status = status
     session.commit()
-    return RedirectResponse(f"/models/{model.id}", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}", status_code=303)
 
 
 @app.get("/drucke/{print_id}/bearbeiten", response_class=HTMLResponse)
@@ -1807,11 +1807,11 @@ def update_print(
 @app.post("/drucke/{print_id}/loeschen")
 def delete_print(print_id: int, request: Request, session: DbSession):
     entry = _get_editable_print(session, print_id, request)
-    model_id, photo_path = entry.model_id, entry.photo_path
+    model_uuid, photo_path = entry.model.uuid, entry.photo_path
     session.delete(entry)
     session.commit()
     _delete_stored(photo_path)
-    return RedirectResponse(f"/models/{model_id}#drucke", status_code=303)
+    return RedirectResponse(f"/models/{model_uuid}#drucke", status_code=303)
 
 
 @app.get("/drucke/{print_id}/foto")
@@ -1823,10 +1823,10 @@ def print_photo(print_id: int, request: Request, session: DbSession):
     return FileResponse(path, content_disposition_type="inline")
 
 
-@app.get("/models/{model_id}/preview")
-def model_preview(model_id: int, session: DbSession, request: Request):
+@app.get("/models/{model_uuid}/preview")
+def model_preview(model_uuid: str, session: DbSession, request: Request):
     """Vorschaubild: von Hand gewähltes Bild, sonst Foto aus den Dateien, sonst gespeichertes Vorschaubild."""
-    return _preview_response(_get_model(session, model_id, request))
+    return _preview_response(_get_model(session, model_uuid, request))
 
 
 def _preview_response(model: Model) -> Response:
@@ -1851,14 +1851,14 @@ def _preview_response(model: Model) -> Response:
     raise HTTPException(404, "Kein Vorschaubild")
 
 
-@app.post("/api/models/{model_id}/thumbnail")
-async def upload_thumbnail(model_id: int, request: Request, session: DbSession):
-    _get_model(session, model_id, request)
+@app.post("/api/models/{model_uuid}/thumbnail")
+async def upload_thumbnail(model_uuid: str, request: Request, session: DbSession):
+    model = _get_model(session, model_uuid, request)
     data = await request.body()
     if len(data) > MAX_THUMBNAIL_BYTES:
         raise HTTPException(413, "Bild zu groß")
     try:
-        save_thumbnail(model_id, data)
+        save_thumbnail(model.id, data)
     except ValueError:
         raise HTTPException(400, "Kein gültiges PNG") from None
     return Response(status_code=204)
@@ -1868,10 +1868,10 @@ class CoverBody(BaseModel):
     cover: str = ""  # leer = wieder automatisch
 
 
-@app.post("/api/models/{model_id}/cover")
-def api_set_cover(model_id: int, body: CoverBody, session: DbSession, request: Request):
+@app.post("/api/models/{model_uuid}/cover")
+def api_set_cover(model_uuid: str, body: CoverBody, session: DbSession, request: Request):
     """Eines der vorhandenen Bilder als Vorschaubild festlegen."""
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     if body.cover and body.cover not in _cover_choices(model):
         raise HTTPException(400, "Dieses Bild gehört nicht zum Modell")
     _set_cover(session, model, body.cover)
@@ -1886,15 +1886,15 @@ def _cover_choices(model: Model) -> set[str]:
     return choices
 
 
-@app.post("/api/models/{model_id}/cover/ansicht")
-async def api_cover_from_view(model_id: int, request: Request, session: DbSession):
+@app.post("/api/models/{model_uuid}/cover/ansicht")
+async def api_cover_from_view(model_uuid: str, request: Request, session: DbSession):
     """Die im Browser gerenderte 3D-Ansicht (PNG) als Vorschaubild festlegen."""
-    model = _get_editable_model(session, model_id, request)
+    model = _get_editable_model(session, model_uuid, request)
     data = await request.body()
     if len(data) > MAX_THUMBNAIL_BYTES:
         raise HTTPException(413, "Bild zu groß")
     try:
-        save_snapshot(model_id, data)
+        save_snapshot(model.id, data)
     except ValueError:
         raise HTTPException(400, "Kein gültiges PNG") from None
     # Der Zeitstempel ändert die Bildadresse, damit der Browser kein altes Bild zeigt
@@ -1919,7 +1919,7 @@ def missing_thumbnails(session: DbSession, request: Request):
             if Path(f.filename).suffix.lower() in VIEWABLE
         ]
         if viewable:
-            result.append({"id": model.id, "title": model.title, "files": viewable})
+            result.append({"id": model.uuid, "title": model.title, "files": viewable})
     return {"models": result}
 
 
@@ -1940,10 +1940,10 @@ def thumbnails_rest(session: DbSession, request: Request):
     )
 
 
-@app.get("/models/{model_id}/zip")
-def download_zip(model_id: int, session: DbSession, request: Request):
+@app.get("/models/{model_uuid}/zip")
+def download_zip(model_uuid: str, session: DbSession, request: Request):
     """Alle Dateien eines Modells als ein ZIP."""
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     files = [(f.filename, absolute_path(f.stored_path)) for f in model.files]
     files = [(name, path) for name, path in files if path.is_file()]
     if not files:
@@ -2534,9 +2534,9 @@ def unload_spool(printer_id: int, spool_id: int, request: Request, session: DbSe
     return RedirectResponse(f"/drucker#drucker-{printer.id}", status_code=303)
 
 
-@app.post("/models/{model_id}/auftraege")
+@app.post("/models/{model_uuid}/auftraege")
 def add_job(
-    model_id: int,
+    model_uuid: str,
     request: Request,
     session: DbSession,
     filament: FilamentChoices,
@@ -2544,22 +2544,22 @@ def add_job(
     note: Annotated[str, Form()] = "",
 ):
     """Druck bei einem Producer beauftragen: darf jeder, der das Modell sieht."""
-    model = _get_model(session, model_id, request)
+    model = _get_model(session, model_uuid, request)
     producer = _parse_producer(session, request, producer_id, [model])
     _add_job(session, request, model, producer, note, _parse_changes(session, filament, producer, []))
     session.commit()
-    return RedirectResponse(f"/models/{model.id}#auftraege", status_code=303)
+    return RedirectResponse(f"/models/{model.uuid}#auftraege", status_code=303)
 
 
 class JobsBody(BaseModel):
-    ids: list[int]
+    ids: list[str]  # UUIDs der Modelle
     producer_id: int | None = None
 
 
 @app.post("/api/auftraege")
 def api_add_jobs(body: JobsBody, session: DbSession, request: Request):
     """Mehrere Vorlagen auf einmal beauftragen, in der Reihenfolge der Auswahl."""
-    models = {m.id: m for m in session.scalars(select(Model).where(Model.id.in_(body.ids), _visible(request))).all()}
+    models = {m.uuid: m for m in session.scalars(select(Model).where(Model.uuid.in_(body.ids), _visible(request))).all()}
     chosen = [models[i] for i in dict.fromkeys(body.ids) if i in models]
     producer = _parse_producer(session, request, str(body.producer_id or ""), chosen)
     for model in chosen:
@@ -2624,7 +2624,7 @@ def delete_job(job_id: int, request: Request, session: DbSession, zurueck: Annot
     job = _get_editable_job(session, job_id, request)
     target = f"/drucker#drucker-{job.printer_id}" if job.printer_id else "/drucker"
     if zurueck == "modell":
-        target = f"/models/{job.model_id}#auftraege"
+        target = f"/models/{job.model.uuid}#auftraege"
     session.delete(job)
     session.commit()
     return RedirectResponse(target, status_code=303)

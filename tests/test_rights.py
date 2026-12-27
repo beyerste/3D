@@ -39,7 +39,7 @@ def create(client, title, tags=""):
         files=[("files", ("teil.stl", io.BytesIO(title.encode() + b"\nsolid\nendsolid\n")))],
         follow_redirects=False,
     )
-    return int(r.headers["location"].rsplit("/", 1)[1])
+    return r.headers["location"].rsplit("/", 1)[1]
 
 
 def test_only_creator_and_admin_may_edit(clients):
@@ -78,11 +78,11 @@ def test_only_creator_and_admin_may_edit(clients):
 
 def test_overview_locks_foreign_models(clients):
     _, anna, ben = clients
-    create(anna, "Annas")
+    annas = create(anna, "Annas")
     create(ben, "Bens")
     html = ben.get("/?sort=az").text
     assert html.count('class="card locked"') == 1
-    assert 'class="card locked" data-id="1"' in html
+    assert f'class="card locked" data-id="{annas}"' in html
 
 
 def test_merge_needs_rights_on_all_models(clients):

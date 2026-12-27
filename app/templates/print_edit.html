@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Druck bearbeiten – {{ model.title }}{% endblock %}
 {% block content %}
-<p><a href="/models/{{ model.id }}#druck-{{ entry.id }}">← Zurück zum Modell</a></p>
+<p><a href="/models/{{ model.uuid }}#druck-{{ entry.id }}">← Zurück zum Modell</a></p>
 <h1>Druck bearbeiten</h1>
 <p class="muted">{{ model.title }}</p>
 <form method="post" action="/drucke/{{ entry.id }}/bearbeiten" enctype="multipart/form-data" class="form">
