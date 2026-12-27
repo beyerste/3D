@@ -307,11 +307,14 @@
 <section class="description">{{ model.description }}</section>
 {% endif %}
 {% macro filament_use(filaments) %}{% for f in filaments if f.grams %}<span class="use">{% if f.color %}<span class="color-dot" style="background: {{ f.color }}"></span>{% endif %}{{ f.type }} {{ f.grams|grams }}</span>{% endfor %}{% endmacro %}
+{# Genau ein Filament mit der Gesamtmenge: nur Farbe und Material nennen, die Menge steht schon davor #}
+{% macro only_filament(f) %}{% if f.color %}<span class="color-dot" style="background: {{ f.color }}"></span> {% endif %}{{ f.type }}{% endmacro %}
 {% macro time_and_weight(seconds, grams) %}{% if seconds %}{{ seconds|duration }}{% endif %}{% if seconds and grams %} · {% endif %}{% if grams %}{{ grams|grams }}{% endif %}{% endmacro %}
 {% for s in slices %}
 <section class="slice-info">
   <p><strong>Druckzeit und Filament:</strong> {{ time_and_weight(s.seconds, s.grams) }}
-    {% if s.plates|length == 1 %}{{ filament_use(s.plates[0].filaments) }}{% endif %}
+    {% if s.plates|length == 1 %}{% set used = s.plates[0].filaments|selectattr("grams")|list %}
+    {% if used|length == 1 and used[0].grams|grams == s.grams|grams %}{{ only_filament(used[0]) }}{% else %}{{ filament_use(used) }}{% endif %}{% endif %}
     <span class="muted small">laut Slicer{% if slices|length > 1 %}, {{ s.file }}{% endif %}</span></p>
   {% if s.plates|length > 1 %}
   <ul>
@@ -324,12 +327,13 @@
 {% set pending = gram_files|selectattr("grams_state", "equalto", "")|list if slicing_available else [] %}
 {% set failed = gram_files|selectattr("grams_state", "in", ["fehler", "speicher"])|list %}
 {% set estimated = gram_files|selectattr("grams_state", "equalto", "orca")|list %}
+{% set single = needs.filaments[0] if needs.filaments|length == 1 and model.grams_total and needs.filaments[0].grams|grams == model.grams_total|grams else none %}
 {% if model.grams_manual or estimated or pending or failed %}
 <section class="slice-info" id="filamentmenge">
   <p><strong>Filamentmenge:</strong>
     {% if model.grams_manual %}{{ model.grams_manual|grams }} <span class="muted small">von Hand eingetragen</span>
     {% else %}
-    {% if model.grams_total %}ca. {{ model.grams_total|grams }}
+    {% if model.grams_total %}ca. {{ model.grams_total|grams }}{% if single %} {{ only_filament(single) }}{% if single.meters %} <span class="muted small">({{ single.meters|meters }})</span>{% endif %}{% endif %}
     <span class="muted small">{% if gram_files|length > 1 %}alle Teile zusammen, {% endif %}geschätzt{% if estimated|rejectattr("is_3mf")|list %}; STL mit 15 % Füllung und 2 Wänden{% endif %}</span>{% endif %}
     {% if pending %}<span class="muted small">{{ "Wird berechnet …" if gram_files|length == 1 else "Wird noch berechnet: " ~ pending|length ~ " von " ~ gram_files|length ~ " Dateien" }}</span>{% endif %}
     {% if failed %}<span class="muted small">{{ "Nicht berechenbar" if gram_files|length == 1 else "Nicht berechenbar: " ~ failed|map(attribute="filename")|join(", ") }}{% if failed|selectattr("grams_state", "equalto", "speicher")|list %} (zu wenig Arbeitsspeicher auf dem Server){% endif %}</span>{% endif %}
@@ -349,7 +353,7 @@
   </script>
   {% endif %}
   {% if estimated and not model.grams_manual %}
-  {% if needs.filaments %}
+  {% if needs.filaments and not single %}
   <ul>
     {% for f in needs.filaments %}<li>{% if f.color %}<span class="color-dot" style="background: {{ f.color }}"></span> {% endif %}{{ f.type }}: {{ f.grams|grams }}{% if f.meters %} <span class="muted small">({{ f.meters|meters }})</span>{% endif %}</li>{% endfor %}
   </ul>
@@ -388,15 +392,18 @@
   </ul>
 </div>
 {% endif %}
+{# Menge je Datei nur, wenn sie nicht schon oben steht (dort: Gesamtmenge und jede geslicte 3MF einzeln) #}
+{% set with_grams = model.files|selectattr("grams")|list %}
+{% set show_grams = with_grams|rejectattr("grams_state", "equalto", "datei")|list and (with_grams|length > 1 or model.grams_manual) %}
 <table class="files">
-  <thead><tr><th>Name</th><th>Art</th><th>Größe</th><th>Filament</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Art</th><th>Größe</th>{% if show_grams %}<th>Filament</th>{% endif %}<th></th></tr></thead>
   <tbody>
   {% for file in model.files %}
     <tr>
       <td>{{ file.filename }}</td>
       <td>{{ {"model": "3D-Modell", "image": "Bild", "other": "Sonstiges"}[file.kind] }}</td>
       <td>{{ file.size|filesize }}</td>
-      <td>{% if file.grams %}{{ "ca. " if file.grams_state == "orca" }}{{ file.grams|grams }}{% endif %}</td>
+      {% if show_grams %}<td>{% if file.grams %}{{ "ca. " if file.grams_state == "orca" }}{{ file.grams|grams }}{% endif %}</td>{% endif %}
       <td class="file-actions">
         {% if file.filename.lower().endswith(".3mf") %}<button type="button" class="button small secondary" data-bambu-file="{{ file.id }}">In Bambu Studio öffnen</button>{% endif %}
         <a class="button small" href="/files/{{ file.id }}/download">Download</a>
