@@ -5,6 +5,7 @@ import hmac
 import os
 import secrets
 import time
+from collections import Counter
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -110,8 +111,6 @@ def validate_new_user(session: Session, username: str, password: str) -> str | N
         return "Der Anmeldename darf höchstens 100 Zeichen lang sein und keinen Doppelpunkt enthalten."
     if find_user(session, username):
         return f"Den Benutzer „{username}“ gibt es schon."
-    if _name_taken(session, username):
-        return f"„{username}“ ist schon der Anzeigename eines anderen Benutzers."
     return validate_password(password)
 
 
@@ -120,24 +119,45 @@ def users_by_name(session: Session, *where) -> list[User]:
     return sorted(session.scalars(select(User).where(*where)), key=lambda u: (user_key(u.name), u.id))
 
 
-def _name_taken(session: Session, name: str, user: User | None = None) -> bool:
-    """Trägt ein anderer Benutzer den Namen schon, als Anmelde- oder Anzeigenamen?"""
-    key = user_key(name)
-    return any(key in (u.key, user_key(u.display_name)) for u in session.scalars(select(User)) if u is not user)
+def distinct_labels(users: list[User], attr: str = "name") -> list[tuple[User, str]]:
+    """Namen für Auswahllisten; kommt einer doppelt vor, steht der Anmeldename dahinter."""
+    count = Counter(user_key(getattr(u, attr)) for u in users)
+    return [
+        (u, f"{name} ({u.username})" if count[user_key(name)] > 1 else name)
+        for u in users
+        for name in [getattr(u, attr)]
+    ]
 
 
-def clean_display_name(name: str) -> str:
+def clean_name(name: str) -> str:
     return " ".join(name.split())
 
 
-def validate_display_name(session: Session, name: str, user: User | None = None) -> str | None:
-    """Fehlermeldung für ungültige Eingaben, sonst None. Leer ist erlaubt, dann gilt der Anmeldename."""
-    name = clean_display_name(name)
-    if len(name) > 100:
-        return "Der Anzeigename darf höchstens 100 Zeichen lang sein."
-    if name and _name_taken(session, name, user):
-        return f"Den Namen „{name}“ verwendet schon ein anderer Benutzer."
+def validate_names(display_name: str, producer_name: str = "") -> str | None:
+    """Fehlermeldung für ungültige Eingaben, sonst None. Leer und doppelt ist erlaubt."""
+    for label, name in (("Anzeigename", display_name), ("Producername", producer_name)):
+        if len(clean_name(name)) > 100:
+            return f"Der {label} darf höchstens 100 Zeichen lang sein."
     return None
+
+
+def set_names(user: User, display_name: str, producer_name: str | None) -> None:
+    """Producername nur bei Producern und Admins; None lässt ihn, wie er ist."""
+    user.display_name = clean_name(display_name)
+    if producer_name is not None and user.can_produce:
+        user.producer_name = clean_name(producer_name)
+
+
+def producer_name_hint(session: Session, user: User) -> str:
+    """Hinweis, wenn der gespeicherte Producername bei Druckaufträgen auch für andere steht."""
+    if not user.producer_name or not user.can_produce:
+        return ""
+    key = user_key(user.producer_name)
+    others = [
+        u.name for u in users_by_name(session)
+        if u.id != user.id and u.can_produce and user_key(u.producer_label) == key
+    ]
+    return f"Der Producername „{user.producer_name}“ wird auch von {', '.join(others)} verwendet." if others else ""
 
 
 def validate_password(password: str) -> str | None:
@@ -151,15 +171,13 @@ def set_role(user: User, role: str) -> None:
     user.is_producer = role == "producer"
 
 
-def create_user(session: Session, username: str, password: str, role: str, display_name: str = "") -> User:
+def create_user(
+    session: Session, username: str, password: str, role: str, display_name: str = "", producer_name: str = ""
+) -> User:
     username = username.strip()
-    user = User(
-        username=username,
-        key=user_key(username),
-        display_name=clean_display_name(display_name),
-        password_hash=hash_password(password),
-    )
+    user = User(username=username, key=user_key(username), password_hash=hash_password(password))
     set_role(user, role)
+    set_names(user, display_name, producer_name)
     session.add(user)
     session.commit()
     return user

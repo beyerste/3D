@@ -29,18 +29,21 @@ from .auth import (
     SESSION_SECONDS,
     admin_count,
     check_file_link_token,
-    clean_display_name,
     create_user,
+    distinct_labels,
     ensure_initial_admin,
     find_user,
     hash_password,
     make_file_link_token,
     make_session_cookie,
+    producer_name_hint,
+    set_names,
     set_role,
     user_count,
     user_from_cookie,
+    user_key,
     users_by_name,
-    validate_display_name,
+    validate_names,
     validate_new_user,
     validate_password,
     verify_password,
@@ -326,6 +329,7 @@ def _open_job_count(request: Request) -> tuple[int, int]:
 
 templates.env.globals["open_job_count"] = _open_job_count
 templates.env.globals["can_produce"] = _can_produce
+templates.env.globals["distinct_labels"] = distinct_labels
 templates.env.globals["can_edit_printer"] = _can_edit_printer
 templates.env.globals["can_edit_spool"] = _can_edit_spool
 templates.env.globals["belongs_to"] = _belongs_to
@@ -2081,7 +2085,8 @@ def spools_page(
     # Jede Gruppe zählt mit den Filtern der anderen Gruppen, so lässt sich direkt umschalten
     materials = Counter(s.material for s in active if matches(s, skip="material"))
     colors = Counter(s.color_group for s in active if matches(s, skip="farbe"))
-    owners = {str(s.created_by_id or 0): s.created_by.name if s.created_by else "Admins" for s in active}
+    owners = {"0": "Admins"} if any(s.created_by is None for s in active) else {}
+    owners |= {str(u.id): label for u, label in distinct_labels(list({s.created_by for s in active if s.created_by}))}
     owner_counts = Counter(str(s.created_by_id or 0) for s in active if matches(s, skip="producer"))
     if material:
         materials.setdefault(material, 0)
@@ -2248,7 +2253,7 @@ def _producers(session: Session, request: Request, model: Model | None = None) -
     result = result or [u for u in users if u.is_admin]
     if model is not None and model.is_private:
         result = [u for u in result if u.id == _viewer_id(request)]
-    return result
+    return sorted(result, key=lambda u: user_key(u.producer_label))
 
 
 def _parse_producer(session: Session, request: Request, raw: str, models: list[Model]) -> int | None:
@@ -2701,25 +2706,33 @@ def logout():
 
 
 @app.get("/konto", response_class=HTMLResponse)
-def account_page(request: Request, msg: str = ""):
+def account_page(request: Request, msg: str = "", hinweis: str = ""):
     user = _current_user(request)
-    return templates.TemplateResponse(request, "account.html", {"account": user, "error": None, "msg": msg})
+    context = {"account": user, "error": None, "msg": msg, "hint": hinweis}
+    return templates.TemplateResponse(request, "account.html", context)
 
 
-@app.post("/konto/anzeigename", response_class=HTMLResponse)
-def change_own_display_name(request: Request, session: DbSession, display_name: Annotated[str, Form()] = ""):
+def _saved(page: str, msg: str, hint: str = "") -> RedirectResponse:
+    url = f"{page}?msg={quote(msg)}" + (f"&hinweis={quote(hint)}" if hint else "")
+    return RedirectResponse(url, status_code=303)
+
+
+@app.post("/konto/namen", response_class=HTMLResponse)
+def change_own_names(
+    request: Request,
+    session: DbSession,
+    display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str | None, Form()] = None,
+):
     user = session.get(User, _current_user(request).id)
-    error = validate_display_name(session, display_name, user)
+    error = validate_names(display_name, producer_name or "")
     if error:
         return templates.TemplateResponse(
-            request,
-            "account.html",
-            {"account": user, "error": error, "msg": "", "display_name": display_name},
-            status_code=400,
+            request, "account.html", {"account": user, "error": error, "msg": ""}, status_code=400
         )
-    user.display_name = clean_display_name(display_name)
+    set_names(user, display_name, producer_name)
     session.commit()
-    return RedirectResponse("/konto?msg=" + quote(f"Du wirst jetzt als „{user.name}“ angezeigt."), status_code=303)
+    return _saved("/konto", "Gespeichert.", producer_name_hint(session, user))
 
 
 @app.post("/konto/passwort", response_class=HTMLResponse)
@@ -2748,20 +2761,23 @@ def change_own_password(
     return _login_response(request, user, "/konto?msg=" + quote("Passwort geändert."))
 
 
-def _users_page(request: Request, session: Session, error: str | None = None, msg: str = "", form=None, status=200):
+def _users_page(
+    request: Request, session: Session, error: str | None = None, msg: str = "", hint: str = "", form=None, status=200
+):
     users = users_by_name(session)
     return templates.TemplateResponse(
         request,
         "users.html",
-        {"users": users, "error": error, "msg": msg, "form": form or {}, "first_user": not users, "roles": ROLES},
+        {"users": users, "error": error, "msg": msg, "hint": hint, "form": form or {}, "first_user": not users,
+         "roles": ROLES},
         status_code=status,
     )
 
 
 @app.get("/benutzer", response_class=HTMLResponse)
-def users_page(request: Request, session: DbSession, msg: str = ""):
+def users_page(request: Request, session: DbSession, msg: str = "", hinweis: str = ""):
     _require_admin(request)
-    return _users_page(request, session, msg=msg)
+    return _users_page(request, session, msg=msg, hint=hinweis)
 
 
 @app.post("/benutzer", response_class=HTMLResponse)
@@ -2770,21 +2786,22 @@ def add_user(
     session: DbSession,
     username: Annotated[str, Form()] = "",
     display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
     rolle: Annotated[str, Form()] = "benutzer",
 ):
     _require_admin(request)
     first_user = user_count(session) == 0
     _check_role(rolle)
-    error = validate_new_user(session, username, password) or validate_display_name(session, display_name)
+    error = validate_new_user(session, username, password) or validate_names(display_name, producer_name)
     if error:
-        form = {"username": username, "display_name": display_name, "role": rolle}
+        form = {"username": username, "display_name": display_name, "producer_name": producer_name, "role": rolle}
         return _users_page(request, session, error=error, form=form, status=400)
-    user = create_user(session, username, password, "admin" if first_user else rolle, display_name)
+    user = create_user(session, username, password, "admin" if first_user else rolle, display_name, producer_name)
     if first_user:
         # Wer den ersten Benutzer anlegt, wird gleich damit angemeldet
-        return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.name}“ angelegt."))
-    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.name}“ angelegt."), status_code=303)
+        return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.username}“ angelegt."))
+    return _saved("/benutzer", f"Benutzer „{user.username}“ angelegt.", producer_name_hint(session, user))
 
 
 def _check_role(role: str) -> None:
@@ -2799,19 +2816,22 @@ def _get_user(session: Session, user_id: int) -> User:
     return user
 
 
-@app.post("/benutzer/{user_id}/anzeigename", response_class=HTMLResponse)
-def set_user_display_name(
-    request: Request, user_id: int, session: DbSession, display_name: Annotated[str, Form()] = ""
+@app.post("/benutzer/{user_id}/namen", response_class=HTMLResponse)
+def set_user_names(
+    request: Request,
+    user_id: int,
+    session: DbSession,
+    display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str | None, Form()] = None,
 ):
     _require_admin(request)
     user = _get_user(session, user_id)
-    error = validate_display_name(session, display_name, user)
+    error = validate_names(display_name, producer_name or "")
     if error:
         return _users_page(request, session, error=f"{user.username}: {error}", status=400)
-    user.display_name = clean_display_name(display_name)
+    set_names(user, display_name, producer_name)
     session.commit()
-    msg = f"„{user.username}“ wird jetzt als „{user.name}“ angezeigt."
-    return RedirectResponse("/benutzer?msg=" + quote(msg), status_code=303)
+    return _saved("/benutzer", f"Namen für „{user.username}“ gespeichert.", producer_name_hint(session, user))
 
 
 @app.post("/benutzer/{user_id}/passwort", response_class=HTMLResponse)
@@ -2825,7 +2845,7 @@ def set_user_password(request: Request, user_id: int, session: DbSession, passwo
     session.commit()
     if request.state.user is not None and request.state.user.id == user.id:
         return _login_response(request, user, "/benutzer?msg=" + quote("Dein Passwort wurde geändert."))
-    return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.name}“ geändert."), status_code=303)
+    return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.username}“ geändert."), status_code=303)
 
 
 def _hand_over(session: Session, user: User, admin_id: int | None) -> None:
@@ -2853,7 +2873,7 @@ def change_role(request: Request, user_id: int, session: DbSession, rolle: Annot
     if rolle == "benutzer":
         _hand_over(session, user, _viewer_id(request))
     session.commit()
-    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.name}“ ist jetzt {user.role_label}."), status_code=303)
+    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ ist jetzt {user.role_label}."), status_code=303)
 
 
 @app.post("/benutzer/{user_id}/delete", response_class=HTMLResponse)
@@ -2864,7 +2884,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         return _users_page(request, session, error="Du kannst dich nicht selbst löschen.", status=400)
     if user.is_admin and admin_count(session) <= 1:
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
-    name = user.name
+    name = user.username
     # Private Modelle gehen an den löschenden Admin über und bleiben privat
     private = session.scalars(select(Model).where(Model.private_owner_id == user.id)).all()
     for model in private:

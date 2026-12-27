@@ -384,6 +384,8 @@ class User(Base):
     key: Mapped[str] = mapped_column(String(100), unique=True)  # klein geschrieben, für Eindeutigkeit
     # Wird auf den Seiten gezeigt; leer = Anmeldename
     display_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    # Steht bei Druckaufträgen; leer = Anzeigename. Nur für Producer und Admins
+    producer_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
     password_hash: Mapped[str] = mapped_column(String(300))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     # Verwaltet Drucker, Filamentlager und Druckaufträge; Admins dürfen das auch ohne diese Rolle
@@ -393,6 +395,14 @@ class User(Base):
     @property
     def name(self) -> str:
         return self.display_name or self.username
+
+    @property
+    def producer_label(self) -> str:
+        return self.producer_name or self.name
+
+    @property
+    def can_produce(self) -> bool:
+        return self.is_admin or self.is_producer
 
     @property
     def role(self) -> str:

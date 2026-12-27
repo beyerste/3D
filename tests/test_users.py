@@ -182,28 +182,49 @@ def test_display_name(make_client, monkeypatch):
     assert "von Anna Muster" in page and ">Anna Muster</option>" in page
 
     # Selbst ändern, leeren stellt den Anmeldenamen wieder her
-    assert "als „Anni“ angezeigt" in anna.post("/konto/anzeigename", data={"display_name": "Anni"}).text
+    anna.post("/konto/namen", data={"display_name": "Anni"})
     assert "von Anni" in admin.get("/models/1").text
-    anna.post("/konto/anzeigename", data={"display_name": " "})
+    anna.post("/konto/namen", data={"display_name": " "})
     assert "von anna" in admin.get("/models/1").text
 
     # Der Admin darf ihn für andere setzen, andere nicht
-    assert anna.post("/benutzer/1/anzeigename", data={"display_name": "x"}).status_code == 403
-    assert "als „Anna M.“ angezeigt" in admin.post("/benutzer/2/anzeigename", data={"display_name": "Anna M."}).text
+    assert anna.post("/benutzer/1/namen", data={"display_name": "x"}).status_code == 403
+    admin.post("/benutzer/2/namen", data={"display_name": "Anna M."})
+    assert "von Anna M." in admin.get("/models/1").text
+    assert admin.post("/konto/namen", data={"display_name": "x" * 101}).status_code == 400
 
 
-def test_display_name_is_unique(make_client, monkeypatch):
+def test_producer_name(make_client, monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "geheim")
     admin = make_client()
     login(admin, "admin", "geheim")
-    admin.post("/benutzer", data={"username": "anna", "display_name": "Anna M.", "password": "annas-pw"})
-    for taken in ("ANNA", "anna m."):
-        r = admin.post("/konto/anzeigename", data={"display_name": taken})
-        assert r.status_code == 400 and "verwendet schon ein anderer" in r.text
-        r = admin.post("/benutzer", data={"username": "neu", "display_name": taken, "password": "123456"})
-        assert r.status_code == 400
-    r = admin.post("/benutzer", data={"username": "Anna M.", "password": "123456"})
-    assert r.status_code == 400 and "Anzeigename eines anderen" in r.text
-    assert admin.post("/konto/anzeigename", data={"display_name": "x" * 101}).status_code == 400
-    # Der eigene Name ist nicht vergeben
-    assert admin.post("/konto/anzeigename", data={"display_name": "Admin"}).status_code == 200
+    for name, rolle in (("anna", "producer"), ("ben", "producer"), ("tom", "benutzer")):
+        admin.post("/benutzer", data={"username": name, "display_name": "Alex", "password": "123456", "rolle": rolle})
+    anna, tom = make_client(), make_client()
+    login(anna, "anna", "123456")
+    login(tom, "tom", "123456")
+    tom.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
+
+    # Gleiche Namen sind in der Auswahl am Anmeldenamen zu unterscheiden
+    page = tom.get("/models/1").text
+    assert ">Alex (anna)</option>" in page and ">Alex (ben)</option>" in page
+
+    r = anna.post("/konto/namen", data={"display_name": "Alex", "producer_name": "Werkstatt"})
+    assert "Gespeichert" in r.text and "wird auch von" not in r.text
+    page = tom.get("/models/1").text
+    assert ">Werkstatt</option>" in page and ">Alex</option>" in page
+    tom.post("/models/1/auftraege", data={"producer_id": "2"})
+    assert "Producer: Werkstatt" in tom.get("/drucker").text
+    assert "bei Werkstatt" in tom.get("/models/1").text
+
+    # Doppelt wird gespeichert, mit Hinweis
+    r = admin.post("/benutzer/3/namen", data={"display_name": "Ben", "producer_name": "werkstatt"})
+    assert "Der Producername „werkstatt“ wird auch von Alex verwendet." in r.text
+    assert ">werkstatt (ben)</option>" in tom.get("/models/1").text
+
+    # Benutzer haben keinen Producernamen
+    assert "Producername" not in tom.get("/konto").text
+    tom.post("/konto/namen", data={"display_name": "Tom", "producer_name": "Werkstatt"})
+    assert "wird auch von Alex verwendet" in admin.post(
+        "/benutzer/3/namen", data={"display_name": "Ben", "producer_name": "Werkstatt"}
+    ).text

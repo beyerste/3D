@@ -164,7 +164,7 @@
     {% endif %}
     <select id="bulk-jobs" aria-label="Druckauftrag">
       <option value="">Druckauftrag an …</option>
-      {% for u in producers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
+      {% for u, label in distinct_labels(producers, "producer_label") %}<option value="{{ u.id }}">{{ label }}</option>{% endfor %}
       {% if not request.state.auth_active %}<option value="0">Liste der neuen Aufträge</option>{% endif %}
     </select>
     <button type="button" class="button secondary" id="bulk-merge">Zusammenführen …</button>
