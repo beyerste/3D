@@ -29,6 +29,7 @@ from .auth import (
     SESSION_SECONDS,
     admin_count,
     check_file_link_token,
+    clean_display_name,
     create_user,
     ensure_initial_admin,
     find_user,
@@ -38,6 +39,8 @@ from .auth import (
     set_role,
     user_count,
     user_from_cookie,
+    users_by_name,
+    validate_display_name,
     validate_new_user,
     validate_password,
     verify_password,
@@ -2078,7 +2081,7 @@ def spools_page(
     # Jede Gruppe zählt mit den Filtern der anderen Gruppen, so lässt sich direkt umschalten
     materials = Counter(s.material for s in active if matches(s, skip="material"))
     colors = Counter(s.color_group for s in active if matches(s, skip="farbe"))
-    owners = {str(s.created_by_id or 0): s.created_by.username if s.created_by else "Admins" for s in active}
+    owners = {str(s.created_by_id or 0): s.created_by.name if s.created_by else "Admins" for s in active}
     owner_counts = Counter(str(s.created_by_id or 0) for s in active if matches(s, skip="producer"))
     if material:
         materials.setdefault(material, 0)
@@ -2240,7 +2243,7 @@ def _producers(session: Session, request: Request, model: Model | None = None) -
     """
     viewer = _viewer_id(request) if _can_produce(request) else None
     owners = set(session.scalars(select(Printer.created_by_id)))
-    users = session.scalars(select(User).order_by(User.key)).all()
+    users = users_by_name(session)
     result = [u for u in users if u.is_producer or (u.is_admin and u.id in owners) or u.id == viewer]
     result = result or [u for u in users if u.is_admin]
     if model is not None and model.is_private:
@@ -2444,7 +2447,7 @@ def _possible_owners(session: Session, request: Request) -> list[User]:
     """An wen Drucker und Spulen übergeben werden können; das machen nur Admins."""
     if request.state.user is None or not request.state.user.is_admin:
         return []
-    return list(session.scalars(select(User).where(or_(User.is_producer, User.is_admin)).order_by(User.key)))
+    return users_by_name(session, or_(User.is_producer, User.is_admin))
 
 
 def _parse_owner(session: Session, request: Request, raw: str) -> User:
@@ -2684,7 +2687,7 @@ def login(
         return templates.TemplateResponse(
             request,
             "login.html",
-            {"next": _safe_next(next), "error": "Benutzername oder Passwort stimmt nicht.", "username": username},
+            {"next": _safe_next(next), "error": "Anmeldename oder Passwort stimmt nicht.", "username": username},
             status_code=401,
         )
     return _login_response(request, user, _safe_next(next))
@@ -2701,6 +2704,22 @@ def logout():
 def account_page(request: Request, msg: str = ""):
     user = _current_user(request)
     return templates.TemplateResponse(request, "account.html", {"account": user, "error": None, "msg": msg})
+
+
+@app.post("/konto/anzeigename", response_class=HTMLResponse)
+def change_own_display_name(request: Request, session: DbSession, display_name: Annotated[str, Form()] = ""):
+    user = session.get(User, _current_user(request).id)
+    error = validate_display_name(session, display_name, user)
+    if error:
+        return templates.TemplateResponse(
+            request,
+            "account.html",
+            {"account": user, "error": error, "msg": "", "display_name": display_name},
+            status_code=400,
+        )
+    user.display_name = clean_display_name(display_name)
+    session.commit()
+    return RedirectResponse("/konto?msg=" + quote(f"Du wirst jetzt als „{user.name}“ angezeigt."), status_code=303)
 
 
 @app.post("/konto/passwort", response_class=HTMLResponse)
@@ -2730,7 +2749,7 @@ def change_own_password(
 
 
 def _users_page(request: Request, session: Session, error: str | None = None, msg: str = "", form=None, status=200):
-    users = session.scalars(select(User).order_by(func.lower(User.username))).all()
+    users = users_by_name(session)
     return templates.TemplateResponse(
         request,
         "users.html",
@@ -2750,21 +2769,22 @@ def add_user(
     request: Request,
     session: DbSession,
     username: Annotated[str, Form()] = "",
+    display_name: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
     rolle: Annotated[str, Form()] = "benutzer",
 ):
     _require_admin(request)
     first_user = user_count(session) == 0
     _check_role(rolle)
-    error = validate_new_user(session, username, password)
+    error = validate_new_user(session, username, password) or validate_display_name(session, display_name)
     if error:
-        form = {"username": username, "role": rolle}
+        form = {"username": username, "display_name": display_name, "role": rolle}
         return _users_page(request, session, error=error, form=form, status=400)
-    user = create_user(session, username, password, "admin" if first_user else rolle)
+    user = create_user(session, username, password, "admin" if first_user else rolle, display_name)
     if first_user:
         # Wer den ersten Benutzer anlegt, wird gleich damit angemeldet
-        return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.username}“ angelegt."))
-    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.username}“ angelegt."), status_code=303)
+        return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.name}“ angelegt."))
+    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.name}“ angelegt."), status_code=303)
 
 
 def _check_role(role: str) -> None:
@@ -2779,6 +2799,21 @@ def _get_user(session: Session, user_id: int) -> User:
     return user
 
 
+@app.post("/benutzer/{user_id}/anzeigename", response_class=HTMLResponse)
+def set_user_display_name(
+    request: Request, user_id: int, session: DbSession, display_name: Annotated[str, Form()] = ""
+):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    error = validate_display_name(session, display_name, user)
+    if error:
+        return _users_page(request, session, error=f"{user.username}: {error}", status=400)
+    user.display_name = clean_display_name(display_name)
+    session.commit()
+    msg = f"„{user.username}“ wird jetzt als „{user.name}“ angezeigt."
+    return RedirectResponse("/benutzer?msg=" + quote(msg), status_code=303)
+
+
 @app.post("/benutzer/{user_id}/passwort", response_class=HTMLResponse)
 def set_user_password(request: Request, user_id: int, session: DbSession, password: Annotated[str, Form()] = ""):
     _require_admin(request)
@@ -2790,7 +2825,7 @@ def set_user_password(request: Request, user_id: int, session: DbSession, passwo
     session.commit()
     if request.state.user is not None and request.state.user.id == user.id:
         return _login_response(request, user, "/benutzer?msg=" + quote("Dein Passwort wurde geändert."))
-    return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.username}“ geändert."), status_code=303)
+    return RedirectResponse("/benutzer?msg=" + quote(f"Passwort für „{user.name}“ geändert."), status_code=303)
 
 
 def _hand_over(session: Session, user: User, admin_id: int | None) -> None:
@@ -2818,7 +2853,7 @@ def change_role(request: Request, user_id: int, session: DbSession, rolle: Annot
     if rolle == "benutzer":
         _hand_over(session, user, _viewer_id(request))
     session.commit()
-    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.username}“ ist jetzt {user.role_label}."), status_code=303)
+    return RedirectResponse("/benutzer?msg=" + quote(f"„{user.name}“ ist jetzt {user.role_label}."), status_code=303)
 
 
 @app.post("/benutzer/{user_id}/delete", response_class=HTMLResponse)
@@ -2829,7 +2864,7 @@ def delete_user(request: Request, user_id: int, session: DbSession):
         return _users_page(request, session, error="Du kannst dich nicht selbst löschen.", status=400)
     if user.is_admin and admin_count(session) <= 1:
         return _users_page(request, session, error="Es muss mindestens einen Admin geben.", status=400)
-    name = user.username
+    name = user.name
     # Private Modelle gehen an den löschenden Admin über und bleiben privat
     private = session.scalars(select(Model).where(Model.private_owner_id == user.id)).all()
     for model in private:

@@ -105,12 +105,39 @@ def validate_new_user(session: Session, username: str, password: str) -> str | N
     """Fehlermeldung für ungültige Eingaben, sonst None."""
     username = username.strip()
     if not username:
-        return "Bitte einen Benutzernamen angeben."
+        return "Bitte einen Anmeldenamen angeben."
     if len(username) > 100 or ":" in username:
-        return "Der Benutzername darf höchstens 100 Zeichen lang sein und keinen Doppelpunkt enthalten."
+        return "Der Anmeldename darf höchstens 100 Zeichen lang sein und keinen Doppelpunkt enthalten."
     if find_user(session, username):
         return f"Den Benutzer „{username}“ gibt es schon."
+    if _name_taken(session, username):
+        return f"„{username}“ ist schon der Anzeigename eines anderen Benutzers."
     return validate_password(password)
+
+
+def users_by_name(session: Session, *where) -> list[User]:
+    """Benutzer, sortiert nach dem Namen, der auf den Seiten steht."""
+    return sorted(session.scalars(select(User).where(*where)), key=lambda u: (user_key(u.name), u.id))
+
+
+def _name_taken(session: Session, name: str, user: User | None = None) -> bool:
+    """Trägt ein anderer Benutzer den Namen schon, als Anmelde- oder Anzeigenamen?"""
+    key = user_key(name)
+    return any(key in (u.key, user_key(u.display_name)) for u in session.scalars(select(User)) if u is not user)
+
+
+def clean_display_name(name: str) -> str:
+    return " ".join(name.split())
+
+
+def validate_display_name(session: Session, name: str, user: User | None = None) -> str | None:
+    """Fehlermeldung für ungültige Eingaben, sonst None. Leer ist erlaubt, dann gilt der Anmeldename."""
+    name = clean_display_name(name)
+    if len(name) > 100:
+        return "Der Anzeigename darf höchstens 100 Zeichen lang sein."
+    if name and _name_taken(session, name, user):
+        return f"Den Namen „{name}“ verwendet schon ein anderer Benutzer."
+    return None
 
 
 def validate_password(password: str) -> str | None:
@@ -124,9 +151,14 @@ def set_role(user: User, role: str) -> None:
     user.is_producer = role == "producer"
 
 
-def create_user(session: Session, username: str, password: str, role: str) -> User:
+def create_user(session: Session, username: str, password: str, role: str, display_name: str = "") -> User:
     username = username.strip()
-    user = User(username=username, key=user_key(username), password_hash=hash_password(password))
+    user = User(
+        username=username,
+        key=user_key(username),
+        display_name=clean_display_name(display_name),
+        password_hash=hash_password(password),
+    )
     set_role(user, role)
     session.add(user)
     session.commit()

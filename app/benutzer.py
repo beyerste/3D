@@ -32,7 +32,8 @@ def main(argv: list[str]) -> int:
     with open_session() as session:
         if argv[0] == "liste":
             for user in session.query(User).order_by(User.key):
-                print(f"{user.username}{f'  ({user.role_label})' if user.role != 'benutzer' else ''}")
+                shown = f" – {user.display_name}" if user.display_name else ""
+                print(f"{user.username}{shown}{f'  ({user.role_label})' if user.role != 'benutzer' else ''}")
             return 0
         name = argv[1]
         user = find_user(session, name)

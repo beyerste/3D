@@ -164,3 +164,46 @@ def test_import_only_for_admins(make_client, monkeypatch):
     )
     assert r.status_code == 403
     assert "/models/new" in anna.get("/").text  # Hochladen bleibt erlaubt
+
+
+def test_display_name(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    admin = make_client()
+    login(admin, "admin", "geheim")
+    new = {"username": "anna", "display_name": "  Anna   Muster ", "password": "annas-pw", "rolle": "producer"}
+    admin.post("/benutzer", data=new)
+
+    anna = make_client()
+    assert login(anna, "Anna Muster", "annas-pw").status_code == 401  # angemeldet wird mit dem Anmeldenamen
+    assert login(anna, "anna", "annas-pw").status_code == 303
+    assert '>Anna Muster</a>' in anna.get("/").text
+    anna.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
+    page = admin.get("/models/1").text
+    assert "von Anna Muster" in page and ">Anna Muster</option>" in page
+
+    # Selbst ändern, leeren stellt den Anmeldenamen wieder her
+    assert "als „Anni“ angezeigt" in anna.post("/konto/anzeigename", data={"display_name": "Anni"}).text
+    assert "von Anni" in admin.get("/models/1").text
+    anna.post("/konto/anzeigename", data={"display_name": " "})
+    assert "von anna" in admin.get("/models/1").text
+
+    # Der Admin darf ihn für andere setzen, andere nicht
+    assert anna.post("/benutzer/1/anzeigename", data={"display_name": "x"}).status_code == 403
+    assert "als „Anna M.“ angezeigt" in admin.post("/benutzer/2/anzeigename", data={"display_name": "Anna M."}).text
+
+
+def test_display_name_is_unique(make_client, monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    admin = make_client()
+    login(admin, "admin", "geheim")
+    admin.post("/benutzer", data={"username": "anna", "display_name": "Anna M.", "password": "annas-pw"})
+    for taken in ("ANNA", "anna m."):
+        r = admin.post("/konto/anzeigename", data={"display_name": taken})
+        assert r.status_code == 400 and "verwendet schon ein anderer" in r.text
+        r = admin.post("/benutzer", data={"username": "neu", "display_name": taken, "password": "123456"})
+        assert r.status_code == 400
+    r = admin.post("/benutzer", data={"username": "Anna M.", "password": "123456"})
+    assert r.status_code == 400 and "Anzeigename eines anderen" in r.text
+    assert admin.post("/konto/anzeigename", data={"display_name": "x" * 101}).status_code == 400
+    # Der eigene Name ist nicht vergeben
+    assert admin.post("/konto/anzeigename", data={"display_name": "Admin"}).status_code == 200

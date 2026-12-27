@@ -32,7 +32,7 @@
       <a class="button" href="/models/new">+ Hochladen</a>
       {% if current_user %}
       <span class="user-menu">
-        <a class="navlink" href="/konto" title="Mein Konto">{{ current_user.username }}</a>
+        <a class="navlink" href="/konto" title="Mein Konto">{{ current_user.name }}</a>
         <form method="post" action="/logout" class="inline-form"><button type="submit" class="linklike">Abmelden</button></form>
       </span>
       {% endif %}
