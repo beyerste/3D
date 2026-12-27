@@ -2,9 +2,23 @@
 {% block title %}Mein Konto – 3D-Druckvorlagen{% endblock %}
 {% block content %}
 <h1>Mein Konto</h1>
-<p>Angemeldet als <strong>{{ account.username }}</strong>{% if account.role != "benutzer" %} <span class="badge">{{ account.role_label }}</span>{% endif %}.</p>
+<p>Angemeldet als <strong>{{ account.name }}</strong>{% if account.role != "benutzer" %} <span class="badge">{{ account.role_label }}</span>{% endif %}.</p>
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
+{% if hint %}<p class="notice">{{ hint }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/konto/namen" class="form narrow">
+  <h2>Namen</h2>
+  <p class="muted small">Zum Anmelden brauchst du weiterhin <strong>{{ account.username }}</strong>.</p>
+  <label>Anzeigename <span class="muted small">(steht auf den Seiten, leer = Anmeldename)</span>
+    <input type="text" name="display_name" maxlength="100" value="{{ account.display_name }}" placeholder="{{ account.username }}" autocomplete="name">
+  </label>
+  {% if account.can_produce %}
+  <label>Producername <span class="muted small">(steht bei Druckaufträgen, leer = Anzeigename)</span>
+    <input type="text" name="producer_name" maxlength="100" value="{{ account.producer_name }}" placeholder="{{ account.name }}" autocomplete="off">
+  </label>
+  {% endif %}
+  <div class="actions"><button type="submit">Speichern</button></div>
+</form>
 <form method="post" action="/konto/passwort" class="form narrow">
   <h2>Passwort ändern</h2>
   <input type="text" name="username" value="{{ account.username }}" autocomplete="username" hidden>

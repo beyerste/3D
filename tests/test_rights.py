@@ -141,8 +141,9 @@ def test_migration_sets_creator_for_private_models(tmp_path, monkeypatch):
 
     db.get_engine()
     with db.open_session() as session:
-        from app.models import Model
+        from app.models import Model, User
 
+        assert session.get(User, 5).name == "u"  # noch ohne Anzeigenamen
         assert session.get(Model, 1).created_by_id is None
         assert session.get(Model, 2).created_by_id == 5
     db.reset_engine()

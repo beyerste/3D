@@ -405,7 +405,7 @@
   {% endfor %}
   </tbody>
 </table>
-<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}{% if model.created_by %} von {{ model.created_by.username }}{% endif %}
+<p class="muted small">Angelegt am {{ model.created_at.strftime("%d.%m.%Y") }}{% if model.created_by %} von {{ model.created_by.name }}{% endif %}
 {% if can_edit(request, model) %}
 {% if has_3mf %}
 · <form method="post" action="/models/{{ model.id }}/3mf-daten" class="inline-form">

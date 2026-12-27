@@ -10,7 +10,7 @@
     <a href="/models/{{ model.id }}" class="card-title">{{ model.title }}</a>
     <div class="meta">
       {% if model.is_private %}<span class="private-badge" title="Nur für dich sichtbar">🔒 privat</span>{% endif %}
-      <span class="muted small">{% if grams %}ca. {{ grams|grams }} · {% endif %}{{ "von " ~ job.user.username ~ " " if job.user }}am {{ job.created_at.strftime("%d.%m.%Y") }}{% if job.producer and not can_manage_job(request, job) %} · Producer: {{ job.producer.username }}{% endif %}</span>
+      <span class="muted small">{% if grams %}ca. {{ grams|grams }} · {% endif %}{{ "von " ~ job.user.name ~ " " if job.user }}am {{ job.created_at.strftime("%d.%m.%Y") }}{% if job.producer and not can_manage_job(request, job) %} · Producer: {{ job.producer.producer_label }}{% endif %}</span>
     </div>
     <p class="job-needs small">{% for row in job_rows[job.id] %}{% set c = row.change %}{% if c or row.type or row.color %}<span class="use">{% if (c or row).color %}<span class="color-dot" style="background: {{ (c or row).color }}"></span>{% endif %}<span>{% if c %}<strong>{{ c.label }}</strong>{% else %}{{ row.label }}{% endif %}{% if row.grams %} {{ row.grams|grams }}{% endif %}{% if c and (row.type or row.color) %} statt {{ row.label }}{% endif %}</span></span>{% endif %}{% endfor %}</p>
     {% if missing.get(job.id) %}<p class="small"><span class="usage-problem">nicht im Filamentwechsler: {{ missing[job.id]|join(", ") }}</span></p>{% endif %}
@@ -84,7 +84,7 @@
 <section class="panel printer" id="drucker-{{ p.id }}">
   <div class="title-row">
     <h2>{{ p.name }}{% if p.type and p.type != p.name %} <span class="muted small">{{ p.type }}</span>{% endif %}</h2>
-    <span class="small">{% if mine %}{{ jobs|length }} {{ "Auftrag" if jobs|length == 1 else "Aufträge" }}{% elif p.created_by %}<span class="muted">von {{ p.created_by.username }}</span>{% endif %}{% if editable %} · <a href="/drucker/{{ p.id }}/bearbeiten">Bearbeiten</a>{% endif %}</span>
+    <span class="small">{% if mine %}{{ jobs|length }} {{ "Auftrag" if jobs|length == 1 else "Aufträge" }}{% elif p.created_by %}<span class="muted">von {{ p.created_by.name }}</span>{% endif %}{% if editable %} · <a href="/drucker/{{ p.id }}/bearbeiten">Bearbeiten</a>{% endif %}</span>
   </div>
   {% if p.note %}<p class="print-note muted">{{ p.note }}</p>{% endif %}
   {% if spools or p.spools %}

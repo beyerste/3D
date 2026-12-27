@@ -68,6 +68,10 @@ def _migrate(engine) -> None:
             conn.execute(text(
                 "UPDATE users SET is_producer = 1 WHERE NOT is_admin AND id IN (SELECT created_by_id FROM printers)"
             ))
+        if "display_name" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN display_name VARCHAR(100) NOT NULL DEFAULT ''"))
+        if "producer_name" not in user_columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN producer_name VARCHAR(100) NOT NULL DEFAULT ''"))
         if "sha256" not in file_columns:
             conn.execute(text("ALTER TABLE files ADD COLUMN sha256 VARCHAR(64)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_files_sha256 ON files (sha256)"))

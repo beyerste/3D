@@ -30,14 +30,20 @@ from .auth import (
     admin_count,
     check_file_link_token,
     create_user,
+    distinct_labels,
     ensure_initial_admin,
     find_user,
     hash_password,
     make_file_link_token,
     make_session_cookie,
+    producer_name_hint,
+    set_names,
     set_role,
     user_count,
     user_from_cookie,
+    user_key,
+    users_by_name,
+    validate_names,
     validate_new_user,
     validate_password,
     verify_password,
@@ -323,6 +329,7 @@ def _open_job_count(request: Request) -> tuple[int, int]:
 
 templates.env.globals["open_job_count"] = _open_job_count
 templates.env.globals["can_produce"] = _can_produce
+templates.env.globals["distinct_labels"] = distinct_labels
 templates.env.globals["can_edit_printer"] = _can_edit_printer
 templates.env.globals["can_edit_spool"] = _can_edit_spool
 templates.env.globals["belongs_to"] = _belongs_to
@@ -2078,7 +2085,8 @@ def spools_page(
     # Jede Gruppe zählt mit den Filtern der anderen Gruppen, so lässt sich direkt umschalten
     materials = Counter(s.material for s in active if matches(s, skip="material"))
     colors = Counter(s.color_group for s in active if matches(s, skip="farbe"))
-    owners = {str(s.created_by_id or 0): s.created_by.username if s.created_by else "Admins" for s in active}
+    owners = {"0": "Admins"} if any(s.created_by is None for s in active) else {}
+    owners |= {str(u.id): label for u, label in distinct_labels(list({s.created_by for s in active if s.created_by}))}
     owner_counts = Counter(str(s.created_by_id or 0) for s in active if matches(s, skip="producer"))
     if material:
         materials.setdefault(material, 0)
@@ -2240,12 +2248,12 @@ def _producers(session: Session, request: Request, model: Model | None = None) -
     """
     viewer = _viewer_id(request) if _can_produce(request) else None
     owners = set(session.scalars(select(Printer.created_by_id)))
-    users = session.scalars(select(User).order_by(User.key)).all()
+    users = users_by_name(session)
     result = [u for u in users if u.is_producer or (u.is_admin and u.id in owners) or u.id == viewer]
     result = result or [u for u in users if u.is_admin]
     if model is not None and model.is_private:
         result = [u for u in result if u.id == _viewer_id(request)]
-    return result
+    return sorted(result, key=lambda u: user_key(u.producer_label))
 
 
 def _parse_producer(session: Session, request: Request, raw: str, models: list[Model]) -> int | None:
@@ -2444,7 +2452,7 @@ def _possible_owners(session: Session, request: Request) -> list[User]:
     """An wen Drucker und Spulen übergeben werden können; das machen nur Admins."""
     if request.state.user is None or not request.state.user.is_admin:
         return []
-    return list(session.scalars(select(User).where(or_(User.is_producer, User.is_admin)).order_by(User.key)))
+    return users_by_name(session, or_(User.is_producer, User.is_admin))
 
 
 def _parse_owner(session: Session, request: Request, raw: str) -> User:
@@ -2684,7 +2692,7 @@ def login(
         return templates.TemplateResponse(
             request,
             "login.html",
-            {"next": _safe_next(next), "error": "Benutzername oder Passwort stimmt nicht.", "username": username},
+            {"next": _safe_next(next), "error": "Anmeldename oder Passwort stimmt nicht.", "username": username},
             status_code=401,
         )
     return _login_response(request, user, _safe_next(next))
@@ -2698,9 +2706,33 @@ def logout():
 
 
 @app.get("/konto", response_class=HTMLResponse)
-def account_page(request: Request, msg: str = ""):
+def account_page(request: Request, msg: str = "", hinweis: str = ""):
     user = _current_user(request)
-    return templates.TemplateResponse(request, "account.html", {"account": user, "error": None, "msg": msg})
+    context = {"account": user, "error": None, "msg": msg, "hint": hinweis}
+    return templates.TemplateResponse(request, "account.html", context)
+
+
+def _saved(page: str, msg: str, hint: str = "") -> RedirectResponse:
+    url = f"{page}?msg={quote(msg)}" + (f"&hinweis={quote(hint)}" if hint else "")
+    return RedirectResponse(url, status_code=303)
+
+
+@app.post("/konto/namen", response_class=HTMLResponse)
+def change_own_names(
+    request: Request,
+    session: DbSession,
+    display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str | None, Form()] = None,
+):
+    user = session.get(User, _current_user(request).id)
+    error = validate_names(display_name, producer_name or "")
+    if error:
+        return templates.TemplateResponse(
+            request, "account.html", {"account": user, "error": error, "msg": ""}, status_code=400
+        )
+    set_names(user, display_name, producer_name)
+    session.commit()
+    return _saved("/konto", "Gespeichert.", producer_name_hint(session, user))
 
 
 @app.post("/konto/passwort", response_class=HTMLResponse)
@@ -2729,20 +2761,23 @@ def change_own_password(
     return _login_response(request, user, "/konto?msg=" + quote("Passwort geändert."))
 
 
-def _users_page(request: Request, session: Session, error: str | None = None, msg: str = "", form=None, status=200):
-    users = session.scalars(select(User).order_by(func.lower(User.username))).all()
+def _users_page(
+    request: Request, session: Session, error: str | None = None, msg: str = "", hint: str = "", form=None, status=200
+):
+    users = users_by_name(session)
     return templates.TemplateResponse(
         request,
         "users.html",
-        {"users": users, "error": error, "msg": msg, "form": form or {}, "first_user": not users, "roles": ROLES},
+        {"users": users, "error": error, "msg": msg, "hint": hint, "form": form or {}, "first_user": not users,
+         "roles": ROLES},
         status_code=status,
     )
 
 
 @app.get("/benutzer", response_class=HTMLResponse)
-def users_page(request: Request, session: DbSession, msg: str = ""):
+def users_page(request: Request, session: DbSession, msg: str = "", hinweis: str = ""):
     _require_admin(request)
-    return _users_page(request, session, msg=msg)
+    return _users_page(request, session, msg=msg, hint=hinweis)
 
 
 @app.post("/benutzer", response_class=HTMLResponse)
@@ -2750,21 +2785,23 @@ def add_user(
     request: Request,
     session: DbSession,
     username: Annotated[str, Form()] = "",
+    display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
     rolle: Annotated[str, Form()] = "benutzer",
 ):
     _require_admin(request)
     first_user = user_count(session) == 0
     _check_role(rolle)
-    error = validate_new_user(session, username, password)
+    error = validate_new_user(session, username, password) or validate_names(display_name, producer_name)
     if error:
-        form = {"username": username, "role": rolle}
+        form = {"username": username, "display_name": display_name, "producer_name": producer_name, "role": rolle}
         return _users_page(request, session, error=error, form=form, status=400)
-    user = create_user(session, username, password, "admin" if first_user else rolle)
+    user = create_user(session, username, password, "admin" if first_user else rolle, display_name, producer_name)
     if first_user:
         # Wer den ersten Benutzer anlegt, wird gleich damit angemeldet
         return _login_response(request, user, "/benutzer?msg=" + quote(f"Admin „{user.username}“ angelegt."))
-    return RedirectResponse("/benutzer?msg=" + quote(f"Benutzer „{user.username}“ angelegt."), status_code=303)
+    return _saved("/benutzer", f"Benutzer „{user.username}“ angelegt.", producer_name_hint(session, user))
 
 
 def _check_role(role: str) -> None:
@@ -2777,6 +2814,24 @@ def _get_user(session: Session, user_id: int) -> User:
     if user is None:
         raise HTTPException(404, "Benutzer nicht gefunden")
     return user
+
+
+@app.post("/benutzer/{user_id}/namen", response_class=HTMLResponse)
+def set_user_names(
+    request: Request,
+    user_id: int,
+    session: DbSession,
+    display_name: Annotated[str, Form()] = "",
+    producer_name: Annotated[str | None, Form()] = None,
+):
+    _require_admin(request)
+    user = _get_user(session, user_id)
+    error = validate_names(display_name, producer_name or "")
+    if error:
+        return _users_page(request, session, error=f"{user.username}: {error}", status=400)
+    set_names(user, display_name, producer_name)
+    session.commit()
+    return _saved("/benutzer", f"Namen für „{user.username}“ gespeichert.", producer_name_hint(session, user))
 
 
 @app.post("/benutzer/{user_id}/passwort", response_class=HTMLResponse)
