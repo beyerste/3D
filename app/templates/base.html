@@ -18,18 +18,29 @@
     {% set current_user = request.state.user %}
     {% if current_user or not request.state.auth_active %}
     <nav>
-      <a class="navlink" href="/tags">Tags</a>
-      <a class="navlink" href="/filament">Filament</a>
+      {% set menu_admin = not current_user or current_user.is_admin %}
       {% set open_jobs, unplanned_jobs = open_job_count(request) %}
-      <a class="navlink" href="/drucker"{% if open_jobs %} title="{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}{% if unplanned_jobs %}, davon {{ unplanned_jobs }} neu{% endif %}"{% endif %}>Drucker{% if open_jobs %} <span class="badge">{{ open_jobs }}</span>{% endif %}</a>
-      <a class="navlink" href="/papierkorb">Papierkorb</a>
-      {% if not current_user or current_user.is_admin %}<a class="navlink" href="/benutzer">Benutzer</a>{% endif %}
-      {% if not current_user or current_user.is_admin %}
-      {% set slice_status = slice_badge(request) %}
-      <a class="navlink" href="/slicen">Slicing <span id="slice-badge" class="badge badge-{{ slice_status.kind }}" title="{{ slice_status.title }}"{% if not slice_status.count %} hidden{% endif %}>{{ slice_status.count }}</span></a>
-      {% if update_hint() %}<a class="navlink" href="/update" title="{{ update_hint() }}">Update <span class="badge badge-waiting">neu</span></a>{% endif %}
-      {% endif %}
-      {% if not current_user or current_user.is_admin %}<a class="button secondary" href="/import">Ordner importieren</a>{% endif %}
+      {% set jobs_title %}{% if open_jobs %}{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}{% if unplanned_jobs %}, davon {{ unplanned_jobs }} neu{% endif %}{% endif %}{% endset %}
+      {% if menu_admin %}{% set slice_status = slice_badge(request) %}{% set menu_update = update_hint() %}{% endif %}
+      <details class="menu" id="main-menu">
+        <summary class="button secondary"><span aria-hidden="true">☰</span> Menü
+          {%- if open_jobs %} <span class="badge" title="{{ jobs_title }}">{{ open_jobs }}</span>{% endif %}
+          {%- if menu_admin and slice_status.count and slice_status.kind == "error" %} <span class="menu-dot menu-dot-error" role="img" aria-label="Slicing: {{ slice_status.title }}" title="Slicing: {{ slice_status.title }}"></span>
+          {%- elif menu_update %} <span class="menu-dot" role="img" aria-label="{{ menu_update }}" title="{{ menu_update }}"></span>{% endif %}
+        </summary>
+        <div class="menu-list">
+          <a href="/tags">Tags</a>
+          <a href="/filament">Filament</a>
+          <a href="/drucker"{% if open_jobs %} title="{{ jobs_title }}"{% endif %}>Drucker{% if open_jobs %} <span class="badge">{{ open_jobs }}</span>{% endif %}</a>
+          <a href="/papierkorb">Papierkorb</a>
+          {% if menu_admin %}
+          <a href="/benutzer">Benutzer</a>
+          <a href="/slicen">Slicing <span id="slice-badge" class="badge badge-{{ slice_status.kind }}" title="{{ slice_status.title }}"{% if not slice_status.count %} hidden{% endif %}>{{ slice_status.count }}</span></a>
+          {% if menu_update %}<a href="/update" title="{{ menu_update }}">Update <span class="badge badge-waiting">neu</span></a>{% endif %}
+          <a href="/import">Ordner importieren</a>
+          {% endif %}
+        </div>
+      </details>
       <a class="button" href="/models/new">+ Hochladen</a>
       {% if current_user %}
       <span class="user-menu">
@@ -51,6 +62,19 @@
       const set = () => document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px");
       set();
       new ResizeObserver(set).observe(header);
+    })();
+    // Menü bei Klick daneben, Fokuswechsel nach außen und Escape schließen
+    (() => {
+      const menu = document.getElementById("main-menu");
+      if (!menu) return;
+      const closeOutside = (e) => { if (!menu.contains(e.target)) menu.open = false; };
+      document.addEventListener("click", closeOutside);
+      document.addEventListener("focusin", closeOutside);
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !menu.open) return;
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      });
     })();
   </script>
   <script type="module">
