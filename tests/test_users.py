@@ -61,7 +61,8 @@ def test_existing_password_becomes_admin(make_client, monkeypatch):
     r = login(c, "Admin", "geheim", next="/models/new")
     assert r.status_code == 303 and r.headers["location"] == "/models/new"
     page = c.get("/").text
-    assert "Abmelden" in page and 'href="/benutzer"' in page
+    assert 'href="/konto"' in page and 'href="/benutzer"' in page
+    assert "Abmelden" not in page and 'action="/logout"' in c.get("/konto").text
     assert "Admin" in c.get("/benutzer").text
     # Später geändertes APP_PASSWORD legt keinen weiteren Admin an
     monkeypatch.setenv("APP_PASSWORD", "anders")

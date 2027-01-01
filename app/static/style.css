@@ -164,7 +164,8 @@ header { position: sticky; top: 0; z-index: 40; }
 .user-table .job-new { flex-wrap: nowrap; }
 .user-table .linklike { margin-left: 0.4rem; }
 .user-menu { margin-left: 0.75rem; padding-left: 0.75rem; border-left: 1px solid var(--border); white-space: nowrap; }
-.user-menu .linklike { color: var(--muted); }
+.user-menu .navlink { margin-right: 0; }
+.logout { margin-bottom: 1.5rem; }
 .user-menu .navlink { display: inline-flex; align-items: center; gap: 0.4rem; vertical-align: middle; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: hsl(var(--hue, 220) 45% 88%); color: hsl(var(--hue, 220) 60% 25%); font-size: 0.8rem; font-weight: 600; line-height: 1; }
 .user-menu .avatar { width: 1.6rem; height: 1.6rem; font-size: 0.7rem; }
@@ -193,8 +194,7 @@ header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; 
   /* Auf dem Handy über die ganze Breite unter dem Kopfbereich */
   header { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 1rem; }
   .user-menu { margin-left: 0; padding-left: 0.4rem; }
-  .user-menu .navlink { margin-right: 0.35rem; }
-  .user-menu .navlink > span:not(.avatar) { display: none; }
+  .user-menu .navlink > span:not(.avatar) { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
   .menu { position: static; }
   .menu-list { top: 100%; left: 1rem; right: 1rem; }
 }
