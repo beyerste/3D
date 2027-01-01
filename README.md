@@ -28,8 +28,21 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 
 **Update:** denselben Befehl erneut ausführen. Daten und Passwort bleiben erhalten.
 
+Gibt es auf GitHub etwas Neues, sehen Admins oben den Punkt **Update** mit allen Änderungen seit dem installierten
+Stand. Dort lässt sich wählen, woher Updates kommen: vom Zweig `main` (Standard, jede Änderung sofort) oder nur die
+letzte veröffentlichte Version. Der Update-Befehl richtet sich nach dieser Auswahl und bleibt derselbe; einmalig anders
+geht es mit `CHANNEL=main` oder `CHANNEL=version` davor. Auf eine ältere Version geht er nie zurück: Wer schon neuer
+ist, bleibt auf seinem Stand, bis die nächste Version erscheint. Die Seite fragt dafür alle 6 Stunden die
+GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die Versionsnummer unten auf der Seite.
+
+„Jetzt aktualisieren“ auf dieser Seite startet das Update direkt auf dem Server und zeigt die Ausgabe. Die Web-App hat
+dafür keine Root-Rechte: Sie legt nur die Datei `update-anfordern` im Datenverzeichnis an, worauf systemd
+(`3d-druckvorlagen-update.path`) das aktuelle `install.sh` als root ausführt. Das Protokoll steht in
+`/var/log/3d-druckvorlagen-update.log`. Abschalten: `systemctl disable --now 3d-druckvorlagen-update.path` (das nächste
+Update schaltet es wieder ein).
+
 **Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):
-`PORT`, `APP_USER`, `APP_PASSWORD`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang
+`PORT`, `APP_USER`, `APP_PASSWORD`, `UPDATE_CHECK`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang
 übernommen, solange es noch keine Benutzer gibt. Danach werden Benutzer auf der Seite verwaltet.
 
 ## Benutzer
@@ -245,6 +258,7 @@ Versionen verwaltet [release-please](https://github.com/googleapis/release-pleas
 
 - `app/main.py` – Routen (FastAPI)
 - `app/models.py` – Datenmodell: Modell, Datei, Tag
+- `app/updates.py` – Prüfung auf eine neue Version bei GitHub
 - `app/importer.py` – Regeln für den Ordner-Import
 - `app/thumbnails.py` – Vorschaubilder (3MF auslesen, gerenderte Bilder speichern)
 - `app/static/viewer.js` – 3D-Ansicht

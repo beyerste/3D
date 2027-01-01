@@ -27,6 +27,7 @@
       {% if not current_user or current_user.is_admin %}
       {% set slice_status = slice_badge(request) %}
       <a class="navlink" href="/slicen">Slicing <span id="slice-badge" class="badge badge-{{ slice_status.kind }}" title="{{ slice_status.title }}"{% if not slice_status.count %} hidden{% endif %}>{{ slice_status.count }}</span></a>
+      {% if update_hint() %}<a class="navlink" href="/update" title="{{ update_hint() }}">Update <span class="badge badge-waiting">neu</span></a>{% endif %}
       {% endif %}
       {% if not current_user or current_user.is_admin %}<a class="button secondary" href="/import">Ordner importieren</a>{% endif %}
       <a class="button" href="/models/new">+ Hochladen</a>
@@ -42,7 +43,7 @@
   <main>
     {% block content %}{% endblock %}
   </main>
-  <footer class="app-version">Version {{ app_version }}</footer>
+  <footer class="app-version">{% if current_user.is_admin or not request.state.auth_active %}<a href="/update">Version {{ app_version }}</a>{% else %}Version {{ app_version }}{% endif %}</footer>
   <script>
     // Höhe des festen Kopfbereichs für darunter klebende Leisten bereitstellen
     (() => {

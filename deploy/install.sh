@@ -7,6 +7,8 @@ set -euo pipefail
 
 APP_NAME="3d-druckvorlagen"
 REPO_URL="${REPO_URL:-https://github.com/beyerste/3D.git}"
+CHANNEL="${CHANNEL:-}"  # main oder version (letzte veröffentlichte); leer = Auswahl auf der Update-Seite
+[[ -n "${BRANCH:-}" ]] && CHANNEL="main"  # ein ausdrücklich gewählter Zweig geht vor
 BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/opt/${APP_NAME}}"
 DATA_DIR="${DATA_DIR:-/var/lib/${APP_NAME}}"
@@ -24,6 +26,30 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
+# Auswahl der Update-Seite lesen; ohne Auswahl wie bisher der Zweig
+read_channel() {
+  local dir=""
+  [[ -f "${ENV_FILE}" ]] && dir="$(sed -n 's/^DATA_DIR=//p' "${ENV_FILE}" | tail -n 1)"
+  if [[ "$(cat "${dir:-${DATA_DIR}}/update-kanal" 2>/dev/null)" == "version" ]]; then echo version; else echo main; fi
+}
+
+# Stand, der installiert werden soll. Nie auf eine ältere Version zurück: die Datenbank ist schon weiter.
+choose_target() {
+  local tag=""
+  if [[ "${CHANNEL}" == "version" ]]; then
+    tag="$(git -C "${APP_DIR}" for-each-ref --count=1 --sort=-v:refname --merged "origin/${BRANCH}" --format='%(refname:short)' 'refs/tags/v[0-9]*')"
+  fi
+  if [[ -z "${tag}" ]]; then
+    echo "origin/${BRANCH}"
+  elif [[ -n "${OLD_REV}" ]] && git -C "${APP_DIR}" merge-base --is-ancestor "${tag}" HEAD; then
+    echo HEAD
+  else
+    echo "${tag}"
+  fi
+}
+
+CHANNEL="${CHANNEL:-$(read_channel)}"
+
 log "Pakete installieren"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -34,14 +60,18 @@ if ! id "${APP_USER}" >/dev/null 2>&1; then
   useradd --system --home-dir "${DATA_DIR}" --no-create-home --shell /usr/sbin/nologin "${APP_USER}"
 fi
 
-log "Code nach ${APP_DIR} holen (${BRANCH})"
+log "Code nach ${APP_DIR} holen ($([[ "${CHANNEL}" == "version" ]] && echo "letzte Version" || echo "${BRANCH}"))"
 OLD_REV=""
 if [[ -d "${APP_DIR}/.git" ]]; then
   OLD_REV="$(git -C "${APP_DIR}" rev-parse --short HEAD 2>/dev/null || true)"
-  git -C "${APP_DIR}" fetch --quiet origin "${BRANCH}"
-  git -C "${APP_DIR}" reset --quiet --hard "origin/${BRANCH}"
+  git -C "${APP_DIR}" fetch --quiet --tags origin "${BRANCH}"
 else
   git clone --quiet --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
+fi
+TARGET="$(choose_target)"
+git -C "${APP_DIR}" reset --quiet --hard "${TARGET}"
+if [[ "${TARGET}" == "HEAD" ]]; then
+  echo "  Die letzte Version ist schon enthalten, der Code bleibt unverändert."
 fi
 
 log "Python-Umgebung einrichten"
@@ -137,7 +167,17 @@ fi
 
 log "systemd-Dienst einrichten"
 install -m 644 "${APP_DIR}/deploy/${APP_NAME}.service" "${SERVICE_FILE}"
+# Update-Button der Seite; fehlt in älteren Versionen
+UPDATE_UNIT="${APP_NAME}-update"
+if [[ -f "${APP_DIR}/deploy/${UPDATE_UNIT}.path" ]]; then
+  install -m 644 "${APP_DIR}/deploy/${UPDATE_UNIT}.service" "${APP_DIR}/deploy/${UPDATE_UNIT}.path" /etc/systemd/system/
+  rm -f "${DATA_DIR}/update-anfordern"
+fi
 systemctl daemon-reload
+if [[ -f "${APP_DIR}/deploy/${UPDATE_UNIT}.path" ]]; then
+  systemctl enable --quiet "${UPDATE_UNIT}.path"
+  systemctl restart "${UPDATE_UNIT}.path"
+fi
 systemctl enable --quiet "${APP_NAME}"
 systemctl restart "${APP_NAME}"
 
