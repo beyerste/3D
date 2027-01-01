@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/beyerste/3D/compare/v1.3.0...v1.4.0) (2027-01-01)
+
+
+### Neue Funktionen
+
+* Menüleiste nur mit Icons, Abmelden auf der Kontoseite ([#73](https://github.com/beyerste/3D/issues/73)) ([d8db62d](https://github.com/beyerste/3D/commit/d8db62d33b6976e3ed9e6a12f4e3d9ae54f2db03))
+* Menüpunkte in einem Burgermenü zusammenfassen ([#71](https://github.com/beyerste/3D/issues/71)) ([2e7ae0b](https://github.com/beyerste/3D/commit/2e7ae0b7b1e4864098557dcb1a24085c0ccda42e))
+
 ## [1.3.0](https://github.com/beyerste/3D/compare/v1.2.0...v1.3.0) (2027-01-01)
 
 
