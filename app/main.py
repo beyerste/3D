@@ -2727,8 +2727,30 @@ def update_page(request: Request):
             "command": updates.UPDATE_COMMAND,
             "auto_check": updates.auto_check(),
             "channel": updates.channel(),
+            "can_install": request.state.auth_active and updates.can_install(),
+            "run": updates.last_run(),
         },
     )
+
+
+@app.post("/update/starten")
+def start_update(request: Request):
+    """Update auf dem Server anstoßen. Nie ohne Anmeldung, auch wenn es noch keine Benutzer gibt."""
+    _require_admin(request)
+    if not request.state.auth_active:
+        raise HTTPException(403, "Nur für Admins")
+    if not updates.can_install():
+        raise HTTPException(409, "Der Update-Dienst ist auf dem Server nicht eingerichtet")
+    if not updates.last_run().active:
+        updates.request_install()
+    return RedirectResponse("/update", status_code=303)
+
+
+@app.get("/api/update")
+def update_run(request: Request):
+    _require_admin(request)
+    run = updates.last_run()
+    return {"active": run.active, "log": run.log}
 
 
 @app.post("/update")

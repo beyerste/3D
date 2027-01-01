@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install-Skript (shellcheck)
-        run: shellcheck deploy/install.sh
+        run: shellcheck deploy/install.sh deploy/update.sh
       - uses: actions/setup-node@v5
         with:
           node-version: "22"

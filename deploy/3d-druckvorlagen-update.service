@@ -1,0 +1,11 @@
+# Läuft als root. Die Web-App selbst hat keine Root-Rechte: Sie legt nur die Datei update-anfordern an,
+# und was hier läuft, hängt nicht vom Inhalt dieser Datei ab.
+[Unit]
+Description=3D-Druckvorlagen: Update über die Seite
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/bin/bash /opt/3d-druckvorlagen/deploy/update.sh

@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, replace
@@ -74,6 +75,19 @@ class Update:
 
 
 @dataclass(frozen=True)
+class Run:
+    """Letzter Lauf des Updates, das über die Seite gestartet wurde."""
+
+    status: str = ""  # "", wartet, läuft, fertig, fehler
+    log: str = ""
+    at: datetime | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.status in ("wartet", "läuft")
+
+
+@dataclass(frozen=True)
 class State:
     update: Update | None = None  # None: noch nie erfolgreich geprüft
     checked_at: datetime | None = None  # letzte erfolgreiche Prüfung
@@ -136,6 +150,50 @@ def set_channel(name: str) -> None:
         if name != channel():
             _channel_file().write_text(name + "\n")
             _state = State()
+
+
+# Der Dienst darf selbst kein Update machen. Er legt nur die Datei an, auf die
+# 3d-druckvorlagen-update.path wartet; systemd startet dann deploy/update.sh als root.
+# (Verknüpfung in multi-user.target.wants: nur vorhanden, solange der Dienst eingeschaltet ist)
+UPDATE_UNIT = Path("/etc/systemd/system/multi-user.target.wants/3d-druckvorlagen-update.path")
+UPDATE_LOG = Path("/var/log/3d-druckvorlagen-update.log")
+START_SECONDS = 30
+MAX_RUN_SECONDS = 2 * 3600
+_END = re.compile(r"== Beendet: (\d+)\s*\Z")
+
+
+def _request_file() -> Path:
+    return data_dir() / "update-anfordern"
+
+
+def can_install() -> bool:
+    return UPDATE_UNIT.is_file()
+
+
+def request_install() -> None:
+    _request_file().touch()
+
+
+def last_run() -> Run:
+    try:
+        requested = _request_file().stat().st_mtime
+        at = datetime.fromtimestamp(requested, timezone.utc)
+        if time.time() - requested < START_SECONDS:
+            return Run("wartet", at=at)
+        return Run("fehler", "Der Update-Dienst auf dem Server hat nicht reagiert.", at)
+    except OSError:
+        pass
+    try:
+        text = UPDATE_LOG.read_text(errors="replace")
+        written = UPDATE_LOG.stat().st_mtime
+    except OSError:
+        return Run()
+    at = datetime.fromtimestamp(written, timezone.utc)
+    text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    if end := _END.search(text):
+        return Run("fertig" if end[1] == "0" else "fehler", text[: end.start()].strip(), at)
+    # Ohne Endzeile läuft es noch, außer der Container wurde mittendrin beendet
+    return Run("läuft" if time.time() - written < MAX_RUN_SECONDS else "fehler", text.strip(), at)
 
 
 def _fetch(url: str) -> dict:

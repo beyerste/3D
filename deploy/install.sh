@@ -167,7 +167,17 @@ fi
 
 log "systemd-Dienst einrichten"
 install -m 644 "${APP_DIR}/deploy/${APP_NAME}.service" "${SERVICE_FILE}"
+# Update-Button der Seite; fehlt in älteren Versionen
+UPDATE_UNIT="${APP_NAME}-update"
+if [[ -f "${APP_DIR}/deploy/${UPDATE_UNIT}.path" ]]; then
+  install -m 644 "${APP_DIR}/deploy/${UPDATE_UNIT}.service" "${APP_DIR}/deploy/${UPDATE_UNIT}.path" /etc/systemd/system/
+  rm -f "${DATA_DIR}/update-anfordern"
+fi
 systemctl daemon-reload
+if [[ -f "${APP_DIR}/deploy/${UPDATE_UNIT}.path" ]]; then
+  systemctl enable --quiet "${UPDATE_UNIT}.path"
+  systemctl restart "${UPDATE_UNIT}.path"
+fi
 systemctl enable --quiet "${APP_NAME}"
 systemctl restart "${APP_NAME}"
 

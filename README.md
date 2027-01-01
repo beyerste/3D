@@ -32,8 +32,14 @@ Gibt es auf GitHub etwas Neues, sehen Admins oben den Punkt **Update** mit allen
 Stand. Dort lässt sich wählen, woher Updates kommen: vom Zweig `main` (Standard, jede Änderung sofort) oder nur die
 letzte veröffentlichte Version. Der Update-Befehl richtet sich nach dieser Auswahl und bleibt derselbe; einmalig anders
 geht es mit `CHANNEL=main` oder `CHANNEL=version` davor. Auf eine ältere Version geht er nie zurück: Wer schon neuer
-ist, bleibt auf seinem Stand, bis die nächste Version erscheint. Die Seite fragt dafür alle 6 Stunden die GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die
-Versionsnummer unten auf der Seite.
+ist, bleibt auf seinem Stand, bis die nächste Version erscheint. Die Seite fragt dafür alle 6 Stunden die
+GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die Versionsnummer unten auf der Seite.
+
+„Jetzt aktualisieren“ auf dieser Seite startet das Update direkt auf dem Server und zeigt die Ausgabe. Die Web-App hat
+dafür keine Root-Rechte: Sie legt nur die Datei `update-anfordern` im Datenverzeichnis an, worauf systemd
+(`3d-druckvorlagen-update.path`) das aktuelle `install.sh` als root ausführt. Das Protokoll steht in
+`/var/log/3d-druckvorlagen-update.log`. Abschalten: `systemctl disable --now 3d-druckvorlagen-update.path` (das nächste
+Update schaltet es wieder ein).
 
 **Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):
 `PORT`, `APP_USER`, `APP_PASSWORD`, `UPDATE_CHECK`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang

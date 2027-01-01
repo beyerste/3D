@@ -1,5 +1,6 @@
 """Hinweis für Admins auf eine neue Version bei GitHub."""
 
+import os
 import re
 import subprocess
 import urllib.error
@@ -201,3 +202,74 @@ def test_install_script_follows_the_choice(tmp_path):
     git("tag", "-d", "v1.9.0")
     git("tag", "-d", "v1.10.0")
     assert target("version") == "origin/main"  # noch nie etwas veröffentlicht
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    """Server mit eingerichtetem Update-Dienst: (Anforderungsdatei, Protokoll)."""
+    unit = tmp_path / "update.path"
+    unit.touch()
+    monkeypatch.setattr(updates, "UPDATE_UNIT", unit)
+    monkeypatch.setattr(updates, "UPDATE_LOG", tmp_path / "update.log")
+    return tmp_path / "update-anfordern", tmp_path / "update.log"
+
+
+def test_start_button(clients, server):  # noqa: F811
+    admin, anna, ben = clients
+    request, log = server
+    assert "/update/starten" in admin.post("/update").text
+    for other in (anna, ben):
+        assert other.post("/update/starten").status_code == 403
+        assert other.get("/api/update").status_code == 403
+    assert not request.exists()
+    page = admin.post("/update/starten").text
+    assert request.exists() and "Update läuft" in page and "/update/starten" not in page
+    request.unlink()
+    log.write_text("Update gestartet\n\x1b[1;34m==>\x1b[0m Code <holen>\n")
+    assert admin.get("/api/update").json() == {"active": True, "log": "Update gestartet\n==> Code <holen>"}
+    admin.post("/update/starten")  # läuft schon: nicht noch einmal
+    assert not request.exists()
+    log.write_text("Update gestartet\n== Beendet: 0\n")
+    assert admin.get("/api/update").json()["active"] is False
+    assert "Letztes Update erfolgreich" in admin.get("/update").text
+    log.write_text("kaputt\n== Beendet: 1\n")
+    assert "Letztes Update fehlgeschlagen" in admin.get("/update").text
+
+
+def test_no_button_without_service(clients, monkeypatch, tmp_path):  # noqa: F811
+    admin, *_ = clients
+    monkeypatch.setattr(updates, "UPDATE_UNIT", tmp_path / "fehlt")
+    page = admin.post("/update").text
+    assert "/update/starten" not in page and "install.sh" in page
+    assert admin.post("/update/starten").status_code == 409
+
+
+def test_unanswered_request_and_aborted_run(server):
+    request, log = server
+    assert updates.last_run() == updates.Run()
+    log.write_text("Update gestartet\n")
+    os.utime(log, (1, 1))
+    assert updates.last_run().status == "fehler"
+    request.touch()
+    assert updates.last_run().status == "wartet"
+    os.utime(request, (1, 1))
+    assert updates.last_run().status == "fehler"
+
+
+@pytest.mark.parametrize("code, status", [(0, "fertig"), (3, "fehler")])
+def test_update_script(server, tmp_path, code, status):
+    """deploy/update.sh führt das install.sh von origin/main aus und räumt die Anforderung weg."""
+    request, log = server
+    request.touch()
+    origin, app_dir = tmp_path / "origin", tmp_path / "app"
+    (origin / "deploy").mkdir(parents=True)
+    (origin / "deploy/install.sh").write_text(f"echo Skript läuft\nexit {code}\n")
+    run = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-C", str(origin)]
+    for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-q", "-m", "x"], ["clone", "-q", ".", str(app_dir)]):
+        subprocess.run([*run, *args], check=True, capture_output=True)
+    script = Path(__file__).parent.parent / "deploy/update.sh"
+    env = {**os.environ, "APP_DIR": str(app_dir), "REQUEST_FILE": str(request), "LOG_FILE": str(log)}
+    assert subprocess.run(["bash", str(script)], env=env).returncode == code
+    assert not request.exists()
+    assert updates.last_run().status == status
+    assert updates.last_run().log == "Update gestartet\nSkript läuft"

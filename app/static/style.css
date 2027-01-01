@@ -379,9 +379,14 @@ body.selecting .favorite { display: none; }
 
 /* Update-Seite */
 .command { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+#update-run { margin-bottom: 1rem; }
+.update-changes { margin-top: 1rem; }
+.update-start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.75rem; }
+.update-manual { margin-bottom: 1rem; }
+.update-manual summary, #update-run summary { cursor: pointer; }
+#update-run .command { margin: 0.75rem 0 0; max-height: 24rem; overflow-y: auto; user-select: auto; }
 .update-channel { display: grid; gap: 0.4rem; justify-items: start; }
 .update-channel button { margin-top: 0.4rem; }
-.update-changes { margin-top: 1rem; }
 .update-changes h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
 .update-changes ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
 .app-version a { color: inherit; }

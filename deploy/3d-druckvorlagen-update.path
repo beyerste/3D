@@ -1,0 +1,9 @@
+[Unit]
+Description=3D-Druckvorlagen: wartet auf den Update-Button
+
+[Path]
+PathExists=/var/lib/3d-druckvorlagen/update-anfordern
+Unit=3d-druckvorlagen-update.service
+
+[Install]
+WantedBy=multi-user.target

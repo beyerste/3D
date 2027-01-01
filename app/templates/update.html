@@ -4,6 +4,19 @@
 {% set found = state.update %}
 <h1>Update</h1>
 {% if state.error %}<p class="notice">Die letzte Prüfung hat nicht geklappt: {{ state.error }}</p>{% endif %}
+{% if run.active %}
+<section class="panel" id="update-run">
+  <h2>Update läuft</h2>
+  <p id="update-run-text">Die Seite startet dabei neu und ist kurz nicht erreichbar. Danach lädt sie hier von selbst neu.</p>
+  <pre class="command" id="update-log">{{ run.log or "Warte auf den Server …" }}</pre>
+</section>
+{% elif run.status %}
+<details class="panel" id="update-run"{% if run.status == "fehler" %} open{% endif %}>
+  <summary>{% if run.status == "fertig" %}Letztes Update erfolgreich{% else %}Letztes Update fehlgeschlagen{% endif %} <time class="muted small" datetime="{{ run.at.isoformat() }}">{{ run.at.strftime("%d.%m.%Y, %H:%M") }} UTC</time></summary>
+  <pre class="command">{{ run.log }}</pre>
+</details>
+{% endif %}
+{% if not run.active %}
 <section class="panel">
   {% if found and found.available %}
   <h2>{% if found.version %}Version {{ found.version }} ist verfügbar{% else %}Auf GitHub gibt es einen neueren Stand{% endif %}</h2>
@@ -13,11 +26,19 @@
   <h2>Noch nicht geprüft</h2>
   {% endif %}
   <p>Installiert ist Version {{ app_version }}{% if commit %} (<a href="{{ repo_url }}/commit/{{ commit }}" target="_blank" rel="noopener">{{ commit[:7] }}</a>){% endif %}.
-    {% if state.checked_at %}<span class="muted">Zuletzt geprüft: <time id="checked-at" datetime="{{ state.checked_at.isoformat() }}">{{ state.checked_at.strftime("%d.%m.%Y, %H:%M") }} UTC</time></span>{% endif %}</p>
+    {% if state.checked_at %}<span class="muted">Zuletzt geprüft: <time datetime="{{ state.checked_at.isoformat() }}">{{ state.checked_at.strftime("%d.%m.%Y, %H:%M") }} UTC</time></span>{% endif %}</p>
   {% if found and found.newer_than %}<p>Das ist schon mehr als die letzte Version {{ found.newer_than }}. Der Hinweis kommt mit der nächsten Version.</p>{% endif %}
   {% if found and found.available %}
+  {% if can_install %}
+  <form method="post" action="/update/starten" class="update-start">
+    <button type="submit">Jetzt aktualisieren</button>
+    <span class="muted small">Daten und Passwörter bleiben erhalten. Die Seite ist kurz nicht erreichbar.</span>
+  </form>
+  <details class="update-manual"><summary>Lieber von Hand aktualisieren</summary>
+  {% endif %}
   <p>Zum Aktualisieren als root im Container ausführen. Daten und Passwörter bleiben erhalten.</p>
   <pre class="command">{{ command }}</pre>
+  {% if can_install %}</details>{% endif %}
   {% endif %}
   <form method="post" action="/update" class="update-channel">
     <strong>Woher sollen Updates kommen?</strong>
@@ -42,9 +63,20 @@
   {% if found.changes and found.internal %}<p class="muted small">Dazu {{ found.internal }} interne {{ "Änderung" if found.internal == 1 else "Änderungen" }} ohne Auswirkung auf die Bedienung.</p>{% endif %}
 </section>
 {% endif %}
+{% endif %}
 <script>
   // Der Container läuft oft in UTC: Uhrzeit in der Zeitzone des Browsers zeigen
-  const checked = document.getElementById("checked-at");
-  if (checked) checked.textContent = new Date(checked.dateTime).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  for (const time of document.querySelectorAll("time[datetime]")) {
+    time.textContent = new Date(time.dateTime).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  }
+  // Beim Update mitlesen; während des Neustarts schlagen die Abfragen kurz fehl
+  const log = document.getElementById("update-log");
+  if (log) setInterval(async () => {
+    const res = await fetch("/api/update").catch(() => null);
+    if (!res?.ok) return;
+    const run = await res.json();
+    if (!run.active) location.replace("/update");
+    else if (run.log) log.textContent = run.log;
+  }, 2000);
 </script>
 {% endblock %}
