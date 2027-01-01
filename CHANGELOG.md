@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.3.0](https://github.com/beyerste/3D/compare/v1.2.0...v1.3.0) (2027-01-01)
+
+
+### Neue Funktionen
+
+* Admins neue Version auf GitHub anzeigen und per Button installieren ([#70](https://github.com/beyerste/3D/issues/70)) ([6f0211e](https://github.com/beyerste/3D/commit/6f0211e45d1c22e8cb4b3e112d2b4bf5de6202ba))
+* Anzeigename für Benutzer und Producername für Druckaufträge ([#62](https://github.com/beyerste/3D/issues/62)) ([b8a1dd9](https://github.com/beyerste/3D/commit/b8a1dd9048c94e9d732e61697ca4beaf66702d08))
+* Drucker mit Druckaufträgen und Spulen im Filamentwechsler ([#54](https://github.com/beyerste/3D/issues/54)) ([fd7fa3e](https://github.com/beyerste/3D/commit/fd7fa3e73bf4a6c46c616d7dd237cd1d42ee19b9))
+* Druckvorlagen über UUID statt laufender Nummer ansprechen ([#67](https://github.com/beyerste/3D/issues/67)) ([21aa274](https://github.com/beyerste/3D/commit/21aa274f1de35c8d2124637da35d48ed870df447))
+* Fehler und Warteschlange als Zahl neben „Slicing“ anzeigen ([#56](https://github.com/beyerste/3D/issues/56)) ([5d9743c](https://github.com/beyerste/3D/commit/5d9743c2d3bc8d0f78fc56fe2a386e252599d954))
+* Filament beim Klick auf „Gedruckt“ von den passenden Spulen abziehen ([#53](https://github.com/beyerste/3D/issues/53)) ([d20a857](https://github.com/beyerste/3D/commit/d20a8579443821e13be11826d936c60215fa0266))
+* Filamentkacheln übersichtlicher und nach Material, Farbe und Füllmenge sortiert ([#49](https://github.com/beyerste/3D/issues/49)) ([977ffa1](https://github.com/beyerste/3D/commit/977ffa1f09c9f18dd19ab27d3eb74cd12e0d139e))
+* Filamentlager nach Material, Farbe und „fast leer“ filtern ([#48](https://github.com/beyerste/3D/issues/48)) ([123296a](https://github.com/beyerste/3D/commit/123296afba53e44b5c4199b36d71466495f047f8))
+* Filamentmenge automatisch mit OrcaSlicer berechnen ([#45](https://github.com/beyerste/3D/issues/45)) ([7c452e2](https://github.com/beyerste/3D/commit/7c452e2cd9dbf5ec4272fc1cee0904cbe441a01b))
+* Filamentmenge je Filament und Einzelteil, Materialkosten und „Jetzt slicen“ ([#50](https://github.com/beyerste/3D/issues/50)) ([c99bdf2](https://github.com/beyerste/3D/commit/c99bdf2e353949cc8bc557d42547c6240f9a4231))
+* Filamentspulen einem Producer zuordnen ([#61](https://github.com/beyerste/3D/issues/61)) ([405fe08](https://github.com/beyerste/3D/commit/405fe080a7e56898d0b7d938d834821be21459da))
+* Private Vorlagen pro Benutzer in der Übersicht ausblenden ([#68](https://github.com/beyerste/3D/issues/68)) ([d38cd31](https://github.com/beyerste/3D/commit/d38cd311368ef7e9b8f62b5e1047e9e373b57f27))
+* Producer-Rolle, Druckaufträge an einen Producer, Filament im Auftrag änderbar ([#60](https://github.com/beyerste/3D/issues/60)) ([aa14f90](https://github.com/beyerste/3D/commit/aa14f9076e9310155f6132aec752b00db1c911c3))
+* Profilbild für Benutzer ([#66](https://github.com/beyerste/3D/issues/66)) ([aecb122](https://github.com/beyerste/3D/commit/aecb1224ad3183dd9d93f39841b5ccfe3fe5ed63))
+* Seite „Slicing“ mit Fortschritt und „Alle neu slicen“ ([#51](https://github.com/beyerste/3D/issues/51)) ([2e9b198](https://github.com/beyerste/3D/commit/2e9b198d5d7213f21bb0122572dd8f88171b8bfb))
+* Vorlagen eines Producers nur bei ihm beauftragen ([#69](https://github.com/beyerste/3D/issues/69)) ([cab55bc](https://github.com/beyerste/3D/commit/cab55bc7a45b55979f656369749db311ad663e68))
+* Zahl der offenen Druckaufträge im Menü anzeigen ([#55](https://github.com/beyerste/3D/issues/55)) ([c0f10d6](https://github.com/beyerste/3D/commit/c0f10d6b596690ff0178daeb1e5365121ef049f4))
+
+
+### Fehlerbehebungen
+
+* Filament und Druckzeit auf der Detailseite nur einmal nennen ([#63](https://github.com/beyerste/3D/issues/63)) ([9921230](https://github.com/beyerste/3D/commit/99212309735226e2031e2169142c997ad202974b))
+* Ins Druckbett ragende Teile richtig slicen ([#58](https://github.com/beyerste/3D/issues/58)) ([232319c](https://github.com/beyerste/3D/commit/232319c2088579413b253cbad33da20b08e41c98))
+* Mehr 3MF-Dateien slicen, Limit je Datei auf 45 Minuten ([#57](https://github.com/beyerste/3D/issues/57)) ([c88d955](https://github.com/beyerste/3D/commit/c88d9559ce46b86138980b02c69f905d84d04654))
+* Quelle, Lizenz und Filament lassen sich wieder leeren ([#47](https://github.com/beyerste/3D/issues/47)) ([290a97b](https://github.com/beyerste/3D/commit/290a97b604afbea9e7ef1e9a504e06370a80ec6a))
+* Sehr große 3MF-Dateien in Portionen slicen ([#65](https://github.com/beyerste/3D/issues/65)) ([ca1060a](https://github.com/beyerste/3D/commit/ca1060a7c7c8030dbb561823c7f33e3e3142b13a))
+* Slicing bleibt nicht mehr an einzelnen Dateien hängen ([#52](https://github.com/beyerste/3D/issues/52)) ([f6171a8](https://github.com/beyerste/3D/commit/f6171a84dc209747782e0c5f0fb8f079180fb759))
+* STL-Dateien in Metern richtig slicen ([#64](https://github.com/beyerste/3D/issues/64)) ([1016ab8](https://github.com/beyerste/3D/commit/1016ab8bb3b693f509031cf852aaf035b8bc18f6))
+* Teile mit zu wenig Auflage sicher mit Stützen rechnen ([#59](https://github.com/beyerste/3D/issues/59)) ([9a4df47](https://github.com/beyerste/3D/commit/9a4df47a10db7d87d45bf1e5c2c849dc4c2ede46))
+
 ## [1.2.0](https://github.com/beyerste/3D/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
