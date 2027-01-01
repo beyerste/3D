@@ -48,7 +48,7 @@ from .auth import (
     validate_password,
     verify_password,
 )
-from . import __version__, estimates, slicing
+from . import __version__, estimates, slicing, updates
 from .db import get_engine, get_session, open_session
 from .importer import clean_title, parse_renames, plan_import, thingiverse_url
 from .meta3mf import list_3mf_images, read_3mf_image, read_3mf_meta, read_3mf_slices
@@ -116,7 +116,9 @@ BASE_DIR = Path(__file__).parent
 async def lifespan(_: FastAPI):
     get_engine()  # Datenbank anlegen/ergänzen, bevor Hintergrundarbeit und Anfragen gleichzeitig zugreifen
     estimates.start()
+    updates.start()
     yield
+    updates.stop()
     estimates.stop()
 
 
@@ -2699,6 +2701,40 @@ def _require_admin(request: Request) -> None:
     user = request.state.user
     if user is None or not user.is_admin:
         raise HTTPException(403, "Nur für Admins")
+
+
+def _update_hint() -> str:
+    """Kurztext für den Menüpunkt „Update“, leer solange nichts Neues bekannt ist."""
+    found = updates.state().update
+    if found is None or not found.available:
+        return ""
+    return f"Version {found.version} ist verfügbar" if found.version else "Auf GitHub gibt es einen neueren Stand"
+
+
+templates.env.globals["update_hint"] = _update_hint
+
+
+@app.get("/update", response_class=HTMLResponse)
+def update_page(request: Request):
+    _require_admin(request)
+    return templates.TemplateResponse(
+        request,
+        "update.html",
+        {
+            "state": updates.state(),
+            "commit": updates.COMMIT,
+            "repo_url": updates.REPO_URL,
+            "command": updates.UPDATE_COMMAND,
+            "auto_check": updates.auto_check(),
+        },
+    )
+
+
+@app.post("/update")
+def check_for_update(request: Request):
+    _require_admin(request)
+    updates.check()
+    return RedirectResponse("/update", status_code=303)
 
 
 @app.get("/login", response_class=HTMLResponse)

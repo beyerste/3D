@@ -28,8 +28,13 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 
 **Update:** denselben Befehl erneut ausführen. Daten und Passwort bleiben erhalten.
 
+Gibt es auf GitHub etwas Neues, sehen Admins oben den Punkt **Update** mit allen Änderungen seit dem installierten
+Stand. Verglichen wird der installierte Commit mit `main`, also genau mit dem, was der Befehl holen würde. Die Seite
+fragt dafür alle 6 Stunden die GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die
+Versionsnummer unten auf der Seite.
+
 **Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):
-`PORT`, `APP_USER`, `APP_PASSWORD`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang
+`PORT`, `APP_USER`, `APP_PASSWORD`, `UPDATE_CHECK`. `APP_USER`/`APP_PASSWORD` werden nur beim ersten Start als Admin-Zugang
 übernommen, solange es noch keine Benutzer gibt. Danach werden Benutzer auf der Seite verwaltet.
 
 ## Benutzer
@@ -245,6 +250,7 @@ Versionen verwaltet [release-please](https://github.com/googleapis/release-pleas
 
 - `app/main.py` – Routen (FastAPI)
 - `app/models.py` – Datenmodell: Modell, Datei, Tag
+- `app/updates.py` – Prüfung auf eine neue Version bei GitHub
 - `app/importer.py` – Regeln für den Ordner-Import
 - `app/thumbnails.py` – Vorschaubilder (3MF auslesen, gerenderte Bilder speichern)
 - `app/static/viewer.js` – 3D-Ansicht
