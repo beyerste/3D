@@ -1,6 +1,9 @@
 """Hinweis für Admins auf eine neue Version bei GitHub."""
 
+import re
+import subprocess
 import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -23,7 +26,7 @@ NEW = [
 
 
 @pytest.fixture(autouse=True)
-def github(monkeypatch):
+def github(monkeypatch, tmp_path):
     """Antwort von GitHub vorgeben: Liste der neuen Commits oder ein Fehler."""
     answer = {"commits": NEW, "status": "ahead", "error": None, "urls": []}
 
@@ -31,10 +34,13 @@ def github(monkeypatch):
         answer["urls"].append(url)
         if answer["error"]:
             raise answer["error"]
+        if url.endswith("/releases/latest"):
+            return {"tag_name": "v1.4.0"}
         page = int(url.rsplit("=", 1)[1])
         part = answer["commits"][(page - 1) * updates.PAGE_SIZE : page * updates.PAGE_SIZE]
         return {"status": answer["status"], "total_commits": len(answer["commits"]), "commits": part}
 
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setattr(updates, "_fetch", fetch)
     monkeypatch.setattr(updates, "_state", updates.State())
     monkeypatch.setattr(updates, "COMMIT", SHA)
@@ -138,3 +144,60 @@ def test_automatic_check_can_be_disabled(monkeypatch):
     updates._thread.join(0.5)
     updates.stop()
     assert updates.state().update.version == "1.3.0"
+
+
+def test_latest_version_channel(github, tmp_path):
+    updates.check()
+    updates.set_channel("version")
+    assert updates.state() == updates.State()  # altes Ergebnis galt für main
+    assert (tmp_path / "update-kanal").read_text() == "version\n"  # liest auch install.sh
+    found = updates.check().update
+    assert github["urls"][-1].startswith(f"https://api.github.com/repos/beyerste/3D/compare/{SHA}...v1.4.0?")
+    assert found.available and found.version == "1.4.0"
+    github["commits"] = []
+    github["status"] = "identical"
+    assert updates.check().update == updates.Update()
+    github["status"] = "behind"
+    newer = updates.check().update
+    assert not newer.available and newer.newer_than == "1.4.0"
+
+
+def test_choose_channel_on_page(clients):  # noqa: F811
+    admin, anna, _ = clients
+    assert 'value="main" checked' in admin.get("/update").text
+    page = admin.post("/update", data={"kanal": "version"}).text
+    assert 'value="version" checked' in page and "Version 1.4.0 ist verfügbar" in page
+    assert admin.post("/update", data={"kanal": "quatsch"}).status_code == 400
+    assert anna.post("/update", data={"kanal": "main"}).status_code == 403
+    assert updates.channel() == "version"
+
+
+def test_install_script_follows_the_choice(tmp_path):
+    script = (Path(__file__).parent.parent / "deploy/install.sh").read_text()
+    functions = "\n".join(re.search(rf"^{name}\(\) {{\n.*?^}}", script, re.M | re.S)[0] for name in ("read_channel", "choose_target"))
+    repo = tmp_path / "repo"
+
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, "-C", str(repo), *args], check=True, capture_output=True)
+
+    def target(channel, old="abc"):
+        (tmp_path / "update-kanal").write_text(channel)
+        run = f'set -euo pipefail\nAPP_DIR={repo} BRANCH=main OLD_REV={old} DATA_DIR={tmp_path} ENV_FILE=/gibt/es/nicht\n{functions}\nCHANNEL="$(read_channel)"\nchoose_target'
+        return subprocess.run(["bash", "-c", run], check=True, capture_output=True, text=True).stdout.strip()
+
+    repo.mkdir()
+    git("init", "-q", "-b", "main")
+    for tag in ("v1.9.0", "v1.10.0", ""):
+        git("commit", "-q", "--allow-empty", "-m", tag or "feat: neuer")
+        if tag:
+            git("tag", tag)
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    assert target("main") == "origin/main"
+    assert target("version") == "HEAD"  # schon neuer: nicht zurück
+    assert target("version", old="") == "v1.10.0"  # Neuinstallation
+    git("reset", "-q", "--hard", "v1.9.0")
+    assert target("version") == "v1.10.0"
+    git("tag", "-d", "v1.9.0")
+    git("tag", "-d", "v1.10.0")
+    assert target("version") == "origin/main"  # noch nie etwas veröffentlicht

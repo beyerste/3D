@@ -29,8 +29,10 @@ Private Web-App zum Ablegen und Wiederfinden von 3D-Druckdateien (STL, 3MF, …)
 **Update:** denselben Befehl erneut ausführen. Daten und Passwort bleiben erhalten.
 
 Gibt es auf GitHub etwas Neues, sehen Admins oben den Punkt **Update** mit allen Änderungen seit dem installierten
-Stand. Verglichen wird der installierte Commit mit `main`, also genau mit dem, was der Befehl holen würde. Die Seite
-fragt dafür alle 6 Stunden die GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die
+Stand. Dort lässt sich wählen, woher Updates kommen: vom Zweig `main` (Standard, jede Änderung sofort) oder nur die
+letzte veröffentlichte Version. Der Update-Befehl richtet sich nach dieser Auswahl und bleibt derselbe; einmalig anders
+geht es mit `CHANNEL=main` oder `CHANNEL=version` davor. Auf eine ältere Version geht er nie zurück: Wer schon neuer
+ist, bleibt auf seinem Stand, bis die nächste Version erscheint. Die Seite fragt dafür alle 6 Stunden die GitHub-API ab; `UPDATE_CHECK=0` schaltet das ab. Von Hand prüfen geht über die
 Versionsnummer unten auf der Seite.
 
 **Einstellungen** in `/etc/3d-druckvorlagen.env` (danach `systemctl restart 3d-druckvorlagen`):

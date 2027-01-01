@@ -2726,13 +2726,19 @@ def update_page(request: Request):
             "repo_url": updates.REPO_URL,
             "command": updates.UPDATE_COMMAND,
             "auto_check": updates.auto_check(),
+            "channel": updates.channel(),
         },
     )
 
 
 @app.post("/update")
-def check_for_update(request: Request):
+def check_for_update(request: Request, kanal: Annotated[str, Form()] = ""):
+    """Jetzt prüfen und dabei, wenn angegeben, den Weg wechseln (main oder letzte Version)."""
     _require_admin(request)
+    if kanal:
+        if kanal not in updates.CHANNELS:
+            raise HTTPException(400, "Unbekannte Auswahl")
+        updates.set_channel(kanal)
     updates.check()
     return RedirectResponse("/update", status_code=303)
 

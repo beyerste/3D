@@ -14,11 +14,17 @@
   {% endif %}
   <p>Installiert ist Version {{ app_version }}{% if commit %} (<a href="{{ repo_url }}/commit/{{ commit }}" target="_blank" rel="noopener">{{ commit[:7] }}</a>){% endif %}.
     {% if state.checked_at %}<span class="muted">Zuletzt geprüft: <time id="checked-at" datetime="{{ state.checked_at.isoformat() }}">{{ state.checked_at.strftime("%d.%m.%Y, %H:%M") }} UTC</time></span>{% endif %}</p>
+  {% if found and found.newer_than %}<p>Das ist schon mehr als die letzte Version {{ found.newer_than }}. Der Hinweis kommt mit der nächsten Version.</p>{% endif %}
   {% if found and found.available %}
   <p>Zum Aktualisieren als root im Container ausführen. Daten und Passwörter bleiben erhalten.</p>
   <pre class="command">{{ command }}</pre>
   {% endif %}
-  <form method="post" action="/update"><button type="submit" class="button secondary">Jetzt prüfen</button></form>
+  <form method="post" action="/update" class="update-channel">
+    <strong>Woher sollen Updates kommen?</strong>
+    <label><input type="radio" name="kanal" value="version"{% if channel == "version" %} checked{% endif %}> <span>Letzte Version <span class="muted small">nur veröffentlichte Versionen</span></span></label>
+    <label><input type="radio" name="kanal" value="main"{% if channel == "main" %} checked{% endif %}> <span>Zweig main <span class="muted small">jede Änderung, sobald sie fertig ist</span></span></label>
+    <button type="submit" class="button secondary">Speichern und prüfen</button>
+  </form>
   {% if not auto_check %}<p class="muted small">Die regelmäßige Prüfung ist abgeschaltet (UPDATE_CHECK=0).</p>{% endif %}
 </section>
 {% if found and (found.available or found.internal) %}

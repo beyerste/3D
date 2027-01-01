@@ -1,4 +1,4 @@
-"""Neue Version auf GitHub erkennen: installierten Commit mit dem Branch vergleichen, den install.sh holt."""
+"""Neue Version auf GitHub erkennen: installierten Commit mit dem Stand vergleichen, den install.sh holt."""
 
 import http.client
 import json
@@ -8,9 +8,11 @@ import re
 import threading
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .config import data_dir
 
 log = logging.getLogger("uvicorn.error")
 
@@ -24,6 +26,9 @@ CHECK_SECONDS = 6 * 3600
 RETRY_SECONDS = 3600
 PAGE_SIZE = 100
 MAX_PAGES = 10
+
+# Woher Updates kommen: jeder neue Stand auf main oder nur veröffentlichte Versionen
+CHANNELS = {"main": "Zweig main", "version": "Letzte Version"}
 
 # Wie im Changelog (release-please-config.json); alles andere sind interne Änderungen
 SECTIONS = {
@@ -56,6 +61,7 @@ class Update:
     changes: tuple[Change, ...] = ()
     internal: int = 0
     version: str = ""  # neueste veröffentlichte Version darin, falls es eine gibt
+    newer_than: str = ""  # installiert ist schon mehr als diese letzte Version
 
     @property
     def available(self) -> bool:
@@ -110,6 +116,28 @@ def auto_check() -> bool:
     return os.environ.get("UPDATE_CHECK", "1") != "0"
 
 
+def _channel_file() -> Path:
+    """Auch deploy/install.sh liest diese Datei, damit der Update-Befehl für beide Wege gleich bleibt."""
+    return data_dir() / "update-kanal"
+
+
+def channel() -> str:
+    try:
+        name = _channel_file().read_text().strip()
+    except OSError:
+        return "main"
+    return name if name in CHANNELS else "main"
+
+
+def set_channel(name: str) -> None:
+    """Auswahl speichern. Das bisherige Ergebnis galt für den anderen Weg und wird verworfen."""
+    global _state
+    with _lock:
+        if name != channel():
+            _channel_file().write_text(name + "\n")
+            _state = State()
+
+
 def _fetch(url: str) -> dict:
     request = urllib.request.Request(
         url, headers={"Accept": "application/vnd.github+json", "User-Agent": "3d-druckvorlagen"}
@@ -142,15 +170,21 @@ def _compare(commit: str) -> Update:
     if not commit:
         raise CheckError("Der installierte Stand ist nicht bekannt, weil die Seite nicht aus einem Git-Checkout läuft.")
     commits: list[dict] = []
+    release = ""
     try:
+        if channel() == "version":
+            release = _fetch(f"{API_URL}/releases/latest")["tag_name"]
         for page in range(1, MAX_PAGES + 1):
-            data = _fetch(f"{API_URL}/compare/{commit}...{BRANCH}?per_page={PAGE_SIZE}&page={page}")
+            data = _fetch(f"{API_URL}/compare/{commit}...{release or BRANCH}?per_page={PAGE_SIZE}&page={page}")
             if data["status"] == "diverged":
                 raise CheckError("Der installierte Stand enthält eigene Änderungen, die es auf GitHub nicht gibt.")
+            if release and data["status"] == "behind":
+                return Update(newer_than=release.removeprefix("v"))
             commits += data["commits"]
             if not data["commits"] or len(commits) >= data["total_commits"]:
                 break
-        return _parse(commits)
+        found = _parse(commits)
+        return replace(found, version=release.removeprefix("v")) if release and commits else found
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise CheckError("Der installierte Stand ist auf GitHub nicht zu finden.") from e
