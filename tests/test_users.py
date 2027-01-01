@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -272,3 +274,23 @@ def test_avatar(make_client, monkeypatch, tmp_path):
     anna.post("/konto/bild", files={"bild": ("a.jpg", jpeg, "image/jpeg")})
     admin.post("/benutzer/2/delete")
     assert stored() == []
+
+
+def menu_links(client):
+    menu = re.search(r'<details class="menu".*?</details>', client.get("/").text, re.S).group(0)
+    return re.findall(r'<a href="([^"]+)"', menu)
+
+
+def test_burger_menu_entries(make_client, monkeypatch):
+    everyone = ["/tags", "/filament", "/drucker", "/papierkorb"]
+    admins = everyone + ["/benutzer", "/slicen", "/import"]
+    assert menu_links(make_client()) == admins  # ohne Benutzer ist die Seite offen
+    monkeypatch.setenv("APP_PASSWORD", "geheim")
+    db.reset_engine()
+    admin, anna = make_client(), make_client()
+    login(admin, "admin", "geheim")
+    admin.post("/benutzer", data={"username": "anna", "password": "annas-pw"})
+    login(anna, "anna", "annas-pw")
+    assert menu_links(admin) == admins
+    assert menu_links(anna) == everyone
+    assert 'id="main-menu"' not in make_client().get("/login").text

@@ -114,6 +114,7 @@ Die Seite berechnet für jede 3MF- und STL-Datei im Hintergrund, wie viel Filame
 - „Jetzt slicen“ berechnet ein Modell neu und zieht es in der Warteschlange nach vorn.
 - Admins sehen unter „Slicing“ den Fortschritt und können alle oder nur die fehlgeschlagenen Dateien neu slicen.
   Die Zahl daneben im Menü ist rot bei nicht berechenbaren Dateien, sonst gelb, solange noch Dateien warten.
+  Bei Fehlern trägt auch der Menüknopf einen roten Punkt.
 - Große Modelle brauchen gut 2 GB RAM. Reicht der Speicher nicht, steht das beim Modell; die Seite läuft weiter.
 
 Ohne OrcaSlicer installieren: `INSTALL_ORCA=0` vor den Installationsbefehl setzen.
@@ -180,8 +181,8 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 
 ## Drucker und Druckaufträge
 
-- Unter „Drucker“ (oben) legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
-  Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind.
+- Unter „☰ Menü“ → „Drucker“ legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
+  Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind; sie steht auch am Menüknopf.
 - Auf der Seite einer Vorlage „Druckauftrag erstellen“ wählen. Je Filament der Vorlage lässt sich dabei ein anderes
   Material oder eine andere Farbe wünschen, aus dem Lager des Producers oder frei gewählt. Mehrere Vorlagen auf einmal gehen in der
   Übersicht über „Auswählen“ → „Druckauftrag an …“, dann ohne geänderte Filamente.
@@ -215,7 +216,7 @@ Bei Modellen mit mehreren Dateien lädt „Alles als ZIP“ auf der Detailseite 
 
 ## Papierkorb
 
-Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü) und lassen sich dort mit Dateien, Tags und
+Gelöschte Modelle liegen 30 Tage im Papierkorb (oben unter „☰ Menü“) und lassen sich dort mit Dateien, Tags und
 Druckprotokoll wiederherstellen. Danach werden sie beim nächsten Öffnen der Übersicht endgültig gelöscht.
 Beim Ordner-Import zählen Modelle im Papierkorb nicht als vorhanden.
 
