@@ -52,8 +52,8 @@ gespeichert). Admins sehen oben den Punkt **Benutzer**: dort neue Benutzer anleg
 setzen, Rollen vergeben und Benutzer löschen. Jeder Benutzer kann unter „Mein Konto“ sein Passwort
 und seinen Anzeigenamen ändern. Der Anzeigename steht auf den Seiten statt des Anmeldenamens; zum Anmelden
 gilt weiter der Anmeldename. Ist kein Anzeigename gesetzt, erscheint der Anmeldename.
-Ebenfalls unter „Mein Konto“ lässt sich ein Profilbild hochladen und der Ausschnitt wählen. Es steht oben im Menü und
-neben dem Namen bei Vorlagen, Drucken, Druckern, Aufträgen und Spulen; ohne Bild zeigen Menü, Konto und Benutzerliste
+Ebenfalls unter „Mein Konto“ lässt sich ein Profilbild hochladen und der Ausschnitt wählen. Es steht oben in der Leiste und
+neben dem Namen bei Vorlagen, Drucken, Druckern, Aufträgen und Spulen; ohne Bild zeigen Leiste, Konto und Benutzerliste
 die Anfangsbuchstaben. Admins können Profilbilder entfernen.
 Wer seine privaten Vorlagen nicht in der Übersicht sehen möchte, blendet sie dort für sich aus („Private Vorlagen
 anzeigen“). Die Übersicht nennt dann nur ihre Anzahl. Druckprotokoll, Aufträge und Papierkorb zeigen sie weiterhin.
@@ -181,7 +181,7 @@ Fall, wenn das Projekt in Bambu Studio oder OrcaSlicer erst gesliced und danach 
 
 ## Drucker und Druckaufträge
 
-- Unter „☰ Menü“ → „Drucker“ legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
+- Im Menü (☰) unter „Drucker“ legen Producer und Admins Drucker mit Name, Typ und Notiz an. Jeder hat eine eigene Warteschlange.
   Die Zahl neben „Drucker“ im Menü zeigt, wie viele Aufträge insgesamt noch offen sind; sie steht auch am Menüknopf.
 - Auf der Seite einer Vorlage „Druckauftrag erstellen“ wählen. Je Filament der Vorlage lässt sich dabei ein anderes
   Material oder eine andere Farbe wünschen, aus dem Lager des Producers oder frei gewählt. Mehrere Vorlagen auf einmal gehen in der
@@ -216,7 +216,7 @@ Bei Modellen mit mehreren Dateien lädt „Alles als ZIP“ auf der Detailseite 
 
 ## Papierkorb
 
-Gelöschte Modelle liegen 30 Tage im Papierkorb (oben unter „☰ Menü“) und lassen sich dort mit Dateien, Tags und
+Gelöschte Modelle liegen 30 Tage im Papierkorb (oben im Menü ☰) und lassen sich dort mit Dateien, Tags und
 Druckprotokoll wiederherstellen. Danach werden sie beim nächsten Öffnen der Übersicht endgültig gelöscht.
 Beim Ordner-Import zählen Modelle im Papierkorb nicht als vorhanden.
 
