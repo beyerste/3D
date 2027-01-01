@@ -61,7 +61,8 @@ def test_existing_password_becomes_admin(make_client, monkeypatch):
     r = login(c, "Admin", "geheim", next="/models/new")
     assert r.status_code == 303 and r.headers["location"] == "/models/new"
     page = c.get("/").text
-    assert "Abmelden" in page and 'href="/benutzer"' in page
+    assert 'href="/konto"' in page and 'href="/benutzer"' in page
+    assert "Abmelden" not in page and 'action="/logout"' in c.get("/konto").text
     assert "Admin" in c.get("/benutzer").text
     # Später geändertes APP_PASSWORD legt keinen weiteren Admin an
     monkeypatch.setenv("APP_PASSWORD", "anders")
@@ -179,7 +180,7 @@ def test_display_name(make_client, monkeypatch):
     anna = make_client()
     assert login(anna, "Anna Muster", "annas-pw").status_code == 401  # angemeldet wird mit dem Anmeldenamen
     assert login(anna, "anna", "annas-pw").status_code == 303
-    assert '>Anna Muster</span></a>' in anna.get("/").text
+    assert 'aria-label="Mein Konto (Anna Muster)"' in anna.get("/").text
     anna.post("/models", data={"title": "Vase"}, files={"files": ("vase.stl", b"solid x", "model/stl")})
     page = admin.get(f"/models/{uuid_of(1)}").text
     assert "von Anna Muster" in page and ">Anna Muster</option>" in page
@@ -293,4 +294,6 @@ def test_burger_menu_entries(make_client, monkeypatch):
     login(anna, "anna", "annas-pw")
     assert menu_links(admin) == admins
     assert menu_links(anna) == everyone
+    page = anna.get("/").text
+    assert 'aria-label="Menü"' in page and 'aria-label="Hochladen"' in page and 'aria-label="Mein Konto (anna)"' in page
     assert 'id="main-menu"' not in make_client().get("/login").text

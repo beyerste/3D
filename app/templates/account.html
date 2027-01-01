@@ -4,6 +4,7 @@
 {% block content %}
 <h1>Mein Konto</h1>
 <p>Angemeldet als <strong>{{ account.name }}</strong>{% if account.role != "benutzer" %} <span class="badge">{{ account.role_label }}</span>{% endif %}.</p>
+<form method="post" action="/logout" class="logout"><button type="submit" class="button secondary">Abmelden</button></form>
 {% if msg %}<p class="success">{{ msg }}</p>{% endif %}
 {% if hint %}<p class="notice">{{ hint }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}

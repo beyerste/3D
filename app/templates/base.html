@@ -23,10 +23,12 @@
       {% set jobs_title %}{% if open_jobs %}{{ open_jobs }} {{ "offener Druckauftrag" if open_jobs == 1 else "offene Druckaufträge" }}{% if unplanned_jobs %}, davon {{ unplanned_jobs }} neu{% endif %}{% endif %}{% endset %}
       {% if menu_admin %}{% set slice_status = slice_badge(request) %}{% set menu_update = update_hint() %}{% endif %}
       <details class="menu" id="main-menu">
-        <summary class="button secondary"><span aria-hidden="true">☰</span> Menü
-          {%- if open_jobs %} <span class="badge" title="{{ jobs_title }}">{{ open_jobs }}</span>{% endif %}
-          {%- if menu_admin and slice_status.count and slice_status.kind == "error" %} <span class="menu-dot menu-dot-error" role="img" aria-label="Slicing: {{ slice_status.title }}" title="Slicing: {{ slice_status.title }}"></span>
-          {%- elif menu_update %} <span class="menu-dot" role="img" aria-label="{{ menu_update }}" title="{{ menu_update }}"></span>{% endif %}
+        {% set menu_error = "Slicing: " ~ slice_status.title if menu_admin and slice_status.count and slice_status.kind == "error" else "" %}
+        {% set menu_title = ["Menü", jobs_title|string, menu_error or menu_update]|select|join(" – ") %}
+        <summary class="icon-button" title="{{ menu_title }}" aria-label="{{ menu_title }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          {% if open_jobs %}<span class="badge">{{ open_jobs }}</span>{% endif %}
+          {% if menu_error or menu_update %}<span class="menu-dot{% if menu_error %} menu-dot-error{% endif %}"></span>{% endif %}
         </summary>
         <div class="menu-list">
           <a href="/tags">Tags</a>
@@ -41,12 +43,11 @@
           {% endif %}
         </div>
       </details>
-      <a class="button" href="/models/new">+ Hochladen</a>
+      <a class="icon-button icon-button-main" href="/models/new" title="Hochladen" aria-label="Hochladen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
       {% if current_user %}
-      <span class="user-menu">
-        <a class="navlink" href="/konto" title="Mein Konto">{{ avatar(current_user) }}<span>{{ current_user.name }}</span></a>
-        <form method="post" action="/logout" class="inline-form"><button type="submit" class="linklike">Abmelden</button></form>
-      </span>
+      <a class="account-link" href="/konto" title="Mein Konto ({{ current_user.name }})" aria-label="Mein Konto ({{ current_user.name }})">{{ avatar(current_user) }}</a>
       {% endif %}
     </nav>
     {% endif %}
